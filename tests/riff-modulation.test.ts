@@ -1,4 +1,4 @@
-import { triggerModulationPulse } from '../src/lib/riffCycleAudio.ts';
+import { triggerModulationPulse, triggerReferencePulse } from '../src/lib/riffCycleAudio.ts';
 import { buildRiffCycleMidiFile } from '../src/lib/riffCycleMidi.ts';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -183,7 +183,7 @@ test('both pulse streams remain distinct at coincidences and across riff boundar
   assert.ok(modulationClickEvents(muted,-1e-6,12).every(e=>e.role==='new'));
 });
 
-test('the two metronomes synthesize contrasting pitches and waveforms at the same scheduled time', () => {
+test('the original metronome matches the reference voice and the proposed pulse remains distinct', () => {
   const oscillators:Array<{type:string; pitch:number; startTime:number; stopTime:number}>=[];
   const param=()=>({setValueAtTime(){},exponentialRampToValueAtTime(){}});
   const context={currentTime:2,
@@ -198,10 +198,18 @@ test('the two metronomes synthesize contrasting pitches and waveforms at the sam
   triggerModulationPulse('source',.055,3,target);
   triggerModulationPulse('new',.055,3,target);
   assert.equal(oscillators[0].startTime,3);assert.equal(oscillators[1].startTime,3);
-  assert.notEqual(oscillators[0].type,oscillators[1].type);
-  assert.ok(oscillators[1].pitch>oscillators[0].pitch*2);
+  triggerReferencePulse(undefined,.055,3,target);
+  assert.deepEqual(oscillators[0],oscillators[2]);
+  assert.notEqual(oscillators[0].pitch,oscillators[1].pitch);
   assert.ok(oscillators[1].stopTime<oscillators[0].stopTime);
-  triggerModulationPulse('new',0,3,target);assert.equal(oscillators.length,2);
+  triggerModulationPulse('new',0,3,target);assert.equal(oscillators.length,3);
+  for (const palette of ['architectural','deep-architectural','metal-tick','muted-djent','low-pulse','dry-synth'] as const) {
+    const sound={...fixture().soundSettings,palette,referenceReverbAmount:0};
+    const index=oscillators.length;
+    triggerReferencePulse(sound,.055,3,target);
+    triggerModulationPulse('source',.055,3,target,sound);
+    assert.deepEqual(oscillators[index],oscillators[index+1],palette);
+  }
 });
 
 
@@ -240,4 +248,14 @@ test('Morph bloom follows fractional hits without cutting off the preceding rele
   assert.ok(second.strength>0);
   assert.ok(modulationRiffBloom(morph,2/3+.01,0).remaining>0);
   assert.equal(modulationRiffBloom(morph,.1,1).remaining,0);
+});
+
+
+test('opening Modulate preserves reference metronome volume and its mute setting',()=>{
+  const initial=fixture();
+  const selected=chooseModulationSpan(initial,0,3);
+  assert.ok(modulationClickEvents(selected,-1e-6,4).every(event=>event.gain===1));
+  const muted=chooseModulationSpan({...initial,referenceSoundEnabled:false},0,3);
+  assert.equal(muted.modulation?.sourceSoundEnabled,false);
+  assert.deepEqual(modulationClickEvents(muted,-1e-6,4),[]);
 });

@@ -3102,7 +3102,7 @@ export default function RiffCycleCanvas({
         if (!modulationWasPlaying || progress < previousModulationProgress) previousModulationProgress = progress - 1e-6;
         if (audioEnabledRef.current && currentStudy.soundEnabled) {
           modulationClickEvents(currentStudy, previousModulationProgress, progress).forEach(event => {
-            triggerModulationPulse(event.voice, currentStudy.referenceGain * event.gain);
+            triggerModulationPulse(event.voice, currentStudy.referenceGain * event.gain, undefined, undefined, currentStudy.soundSettings);
           });
         }
         previousModulationProgress = progress;

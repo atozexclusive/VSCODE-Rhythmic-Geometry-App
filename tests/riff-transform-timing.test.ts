@@ -1,7 +1,7 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {type RiffCycleStudy,createRiffCycleStudy,getResetStepCount,getRiffStepIndexAtReferenceStep,getReferenceStepsPerSecond,getPhraseProgressAtReferenceProgress} from '../src/lib/riffCycleStudy.ts';
-import {chooseModulationSpan,adoptModulation,reverseModulation,nextModulationBpm,exitModulation,modulationClickEvents,modulationRelationship,fitModulationRiff,keepModulationRiffTiming} from '../src/lib/riffModulation.ts';
+import {chooseModulationSpan,adoptModulation,reverseModulation,nextModulationBpm,exitModulation,modulationClickEvents,modulationRelationship,fitModulationRiff,keepModulationRiffTiming,resetModulation,modulationBeatCaption,currentModulationGrid,currentModulationStepCount,chooseModulationSteps,modulationNoteName,modulationNoteEquation,modulationSharedGridCaption,normalizeModulationBeat} from '../src/lib/riffModulation.ts';
 import {startRiffMorph,setRiffMorphLevel,riffMorphEvents} from '../src/lib/riffMorph.ts';
 import {transformationProgress,transformedRiffEvents} from '../src/lib/riffTransformTiming.ts';
 
@@ -149,4 +149,105 @@ test('quarter-note fitting survives exit and scene restoration without becoming 
   const restored=createRiffCycleStudy(JSON.parse(JSON.stringify(exitModulation(fitted))));
   assert.equal(restored.reference.subdivision,4);
   assert.equal(getReferenceStepsPerSecond(restored.reference),160/60);
+});
+
+
+test('back to original restores the session entry after fitting and chained modulation',()=>{
+  const initial=base();
+  const selected=chooseModulationSpan(initial,1,4,4);
+  const first=fitModulationRiff(adoptModulation(selected),16);
+  const chained=adoptModulation(chooseModulationSpan(first,0,2));
+  const reset=resetModulation(chained);
+  assert.deepEqual(reset.reference,initial.reference);
+  assert.deepEqual(reset.riff,initial.riff);
+  assert.equal(reset.showReferenceRing,initial.showReferenceRing);
+  assert.equal(reset.modulation?.adopted,false);
+  assert.equal(reset.modulation?.preview,false);
+  assert.equal(reset.modulation?.riffGrid,undefined);
+  assert.equal(reset.modulation?.start,1);
+  assert.equal(reset.modulation?.end,4);
+  assert.equal(reset.modulation?.pulseSteps,3);
+  assert.equal(reset.modulation?.resetVersion,1);
+  assert.deepEqual(transformedRiffEvents(reset,-1e-6,2).map(e=>e.time),[0,1,2]);
+  const again=resetModulation(adoptModulation(reset));
+  assert.equal(again.reference.bpm,120);
+  assert.equal(again.modulation?.resetVersion,2);
+  assert.equal(createRiffCycleStudy(JSON.parse(JSON.stringify(again))).modulation?.entry?.initialSpan?.start,1);
+});
+
+test('canvas caption describes equal durations rather than unexplained grid counts',()=>{
+  const selected=chooseModulationSpan(base(),0,3);
+  assert.equal(modulationBeatCaption(selected),'Same time: 3 old beats = 4 new beats');
+  assert.equal(modulationBeatCaption(chooseModulationSpan(base(),0,4)),'Same time: 1 old beat = 1 new beat');
+});
+
+
+test('each adopted pulse becomes the step ruler for subsequent modulation',()=>{
+  const first=adoptModulation(chooseModulationSpan(base(),0,3));
+  assert.equal(first.reference.bpm,160);
+  assert.equal(currentModulationGrid(first).stepSteps,.75);
+  assert.equal(currentModulationStepCount(first),4);
+  const five=chooseModulationSteps(first,5);
+  assert.equal(currentModulationStepCount(five),5);
+  assert.equal(five.modulation?.pulseSteps,3.75);
+  assert.equal(five.modulation?.sourceMeter?.quarterSteps,3);
+  const second=adoptModulation(five);
+  assert.equal(second.reference.bpm,128);
+  assert.equal(currentModulationStepCount(second),4);
+  const third=adoptModulation(chooseModulationSteps(second,3));
+  assert.ok(Math.abs(third.reference.bpm-128*4/3)<1e-8);
+  assert.equal(currentModulationStepCount(third),4);
+  assert.ok(Math.abs(getReferenceStepsPerSecond(third.reference)-8)<1e-10);
+});
+
+test('current-grid grouping respects the selected subdivision and is independent of riff length',()=>{
+  const fitted=fitModulationRiff(adoptModulation(chooseModulationSpan(base(),0,3)),8);
+  assert.equal(currentModulationStepCount(fitted),2);
+  assert.equal(currentModulationGrid(fitted).stepSteps,1.5);
+  const three=chooseModulationSteps(fitted,3);
+  assert.equal(three.modulation?.pulseSteps,4.5);
+  assert.equal(adoptModulation(three).reference.bpm,320/3);
+  assert.deepEqual(three.riff,fitted.riff);
+  const twelve=chooseModulationSteps(fitted,12);
+  assert.equal(currentModulationStepCount(twelve),12);
+  assert.equal(twelve.riff.stepCount,7);
+  const half=chooseModulationSteps(fitted,3,2);
+  assert.equal(half.modulation?.pulseSteps,2.25);
+  assert.equal(currentModulationStepCount(half),3);
+  assert.equal(chooseModulationSteps(fitted,0),fitted);
+  assert.equal(chooseModulationSteps(fitted,1.5),fitted);
+  assert.equal(resetModulation(adoptModulation(three)).reference.bpm,120);
+});
+
+
+test('note wording distinguishes the conversion from the current step grid',()=>{
+  const selected=chooseModulationSteps(chooseModulationSpan(base(),0,3),5);
+  assert.equal(modulationNoteName(16,5),'sixteenth notes');
+  assert.equal(modulationNoteName(8,1),'eighth note');
+  assert.equal(modulationNoteEquation(selected),'5 sixteenths → 1 new beat');
+  assert.equal(modulationSharedGridCaption(selected),'Shared grid: 20 subdivisions connecting both pulses');
+  const adopted=adoptModulation(selected);
+  assert.equal(modulationNoteEquation(adopted),'5 sixteenths → 1 new beat');
+  assert.equal(currentModulationStepCount(adopted),4);
+  const eighths=fitModulationRiff(adopted,8);
+  const next=chooseModulationSteps(eighths,3,8);
+  assert.equal(modulationNoteEquation(next),'3 eighths → 1 eighth');
+  assert.equal(modulationNoteEquation(adoptModulation(next)),'3 eighths → 1 eighth');
+});
+
+
+test('the fixed-beat workflow normalizes old choices without changing an adopted tempo',()=>{
+  const legacy=chooseModulationSpan(base(),0,3,8);
+  assert.equal(legacy.modulation?.pulseSteps,6);
+  const pending=normalizeModulationBeat(legacy);
+  assert.equal(pending.modulation?.beatValue,4);
+  assert.equal(pending.modulation?.pulseSteps,3);
+  assert.equal(adoptModulation(pending).reference.bpm,160);
+  assert.equal(pending.modulation?.entry?.initialSpan?.beatValue,4);
+  const adopted=adoptModulation(legacy);
+  const restored=normalizeModulationBeat(adopted);
+  assert.equal(restored.reference.bpm,80);
+  assert.equal(restored.modulation?.pulseSteps,6);
+  assert.equal(restored.modulation?.beatValue,4);
+  assert.equal(normalizeModulationBeat(restored),restored);
 });

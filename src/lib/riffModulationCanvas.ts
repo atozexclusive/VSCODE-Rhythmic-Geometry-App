@@ -2,7 +2,7 @@ import { transformationProgress } from './riffTransformTiming';
 import { getVoiceImpactIntensity, drawVoiceImpactBloom, REFERENCE_BEAT_FLASH_DURATION, riffAttackDuration, impactRemaining } from './riffImpact';
 import type { RiffCycleStudy } from './riffCycleStudy';
 import { getReferenceStepsPerSecond, getRiffPhrasePoints, getPhraseProgressAtReferenceProgress } from './riffCycleStudy';
-import { modulationBpm, modulationRelationship, modulationShapeLayout, modulationPlaybackStage, modulationRiffBloom, modulationRiffSubdivisions } from './riffModulation';
+import { modulationBpm, modulationRelationship, modulationShapeLayout, modulationPlaybackStage, modulationRiffBloom, modulationBeatCaption, modulationSharedGridCaption } from './riffModulation';
 
 const TAU = Math.PI * 2;
 const wrap = (n: number) => ((n % 1) + 1) % 1;
@@ -80,7 +80,6 @@ export function drawRiffModulationGeometry(ctx: CanvasRenderingContext2D, study:
   drawPulse(relation.newBeats,relation.newSteps,m.origin,newRadius,stage === 'original' ? '#94a3b8' : m.newVoice === 'source' ? '#cbd5e1' : CYAN,stage === 'original' ? .17 : .9,stage !== 'original',newLive);
   // Give the riff its own protected space. Its revolution remains the actual riff cycle.
   const grid = m.riffGrid;
-  const fitsCurrentPulse = grid && Math.abs(grid.stepSteps-m.pulseSteps*4/grid.subdivision)<1e-8;
   const riffRadius = outerRadius * .245;
   ctx.fillStyle = 'rgba(16,16,23,.97)';
   ctx.beginPath(); ctx.arc(cx,cy,outerRadius*.31,0,TAU); ctx.fill();
@@ -111,15 +110,14 @@ export function drawRiffModulationGeometry(ctx: CanvasRenderingContext2D, study:
     ctx.fillStyle=`${color}80`; dot(wrap(riffPhase+study.riff.rotationOffset/360),riffRadius,1.7);
   }
   ctx.font = '9px "SF Mono", monospace'; ctx.fillStyle = `${color}aa`;
-  ctx.fillText(`RIFF · ${study.riff.stepCount} STEPS`,cx,cy+riffRadius+13);
-  if (grid) {
-    ctx.fillStyle = 'rgba(125,211,252,.65)';
-    ctx.fillText(`${fitsCurrentPulse ? 'LOCKED' : 'FITTED'} · ${modulationRiffSubdivisions.find(o=>o.value===grid.subdivision)?.short ?? ''}`,cx,cy+riffRadius+25);
-  }
+  const riffLabel = `RIFF · ${study.riff.stepCount} STEPS`;
+  const riffLabelY = cy + riffRadius + 28;
+  ctx.fillText(riffLabel,cx,riffLabelY);
   const labelY = cy + outerRadius + 25;
   ctx.font = '11px "SF Mono", monospace'; ctx.fillStyle = '#7dd3fc';
   ctx.fillText(`${stage === 'original' ? 'ORIGINAL PULSE' : stage === 'preview' ? 'BOTH PULSES' : 'MAIN PULSE'} · ${stage !== 'adopted' ? `${Number(study.reference.bpm.toFixed(2))} → ${Number(modulationBpm(study).toFixed(2))}` : Number(modulationBpm(study).toFixed(2))} BPM`,cx,labelY);
   ctx.font = '9px "SF Mono", monospace'; ctx.fillStyle='rgba(255,255,255,.48)';
-  ctx.fillText(`${relation.sourceBeats} ORIGINAL · ${relation.newBeats} NEW · ${relation.gridCount} SHARED DIVISIONS`,cx,labelY+17);
+  ctx.fillText(modulationBeatCaption(study),cx,labelY+17,Math.max(220,outerRadius*2.2));
+  ctx.fillText(modulationSharedGridCaption(study),cx,labelY+31,Math.max(220,outerRadius*2.2));
   ctx.restore();
 }

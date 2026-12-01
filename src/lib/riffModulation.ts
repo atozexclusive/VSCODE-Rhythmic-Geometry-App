@@ -1,6 +1,6 @@
 import { transformationEvents, transformationProgress } from './riffTransformTiming';
 import { impactRemaining, getVoiceImpactIntensity, riffAttackDuration } from './riffImpact';
-import { getReferenceStepsPerSecond, getPhraseProgressAtReferenceProgress, RIFF_REFERENCE_TEMPO_MIN_BPM, RIFF_REFERENCE_TEMPO_MAX_BPM, type RiffCycleStudy, type RiffCycleSubdivision } from './riffCycleStudy';
+import { getReferenceStepsPerSecond, getPhraseProgressAtReferenceProgress, RIFF_REFERENCE_TEMPO_MIN_BPM, RIFF_REFERENCE_TEMPO_MAX_BPM, RIFF_MAX_STEP_COUNT, type RiffCycleStudy, type RiffCycleSubdivision } from './riffCycleStudy';
 import { riffStepPosition } from './riffMorph';
 
 export interface RiffModulationState {
@@ -10,11 +10,13 @@ export interface RiffModulationState {
   preview: boolean;
   adopted: boolean;
   pulseSteps: number;
+  groupingSubdivision?: RiffCycleSubdivision;
   origin: number;
   riffGrid?: { subdivision: RiffCycleSubdivision; stepSteps: number; origin: number };
+  resetVersion?: number;
   direction?: number;
   proposalKind?: 'reverse' | 'custom';
-  entry?: { reference: RiffCycleStudy['reference']; showReferenceRing: boolean; referenceSoundEnabled: boolean; backbeatSoundEnabled: boolean };
+  entry?: { initialSpan?: { start: number; end: number; beatValue: 2 | 4 | 8 }; reference: RiffCycleStudy['reference']; showReferenceRing: boolean; referenceSoundEnabled: boolean; backbeatSoundEnabled: boolean };
   sourceOrigin?: number;
   sourceVoice?: ModulationPulseRole;
   newVoice?: ModulationPulseRole;
@@ -39,16 +41,44 @@ export function chooseModulationSpan(study: RiffCycleStudy, start: number, end: 
   const base = study.modulation?.adopted ? reverseModulation(study) : study;
   const span = modulationSpan(base, start, end);
   return { ...base, modulation: {
-    entry: base.modulation?.entry ?? { reference:{...study.reference},showReferenceRing:study.showReferenceRing,referenceSoundEnabled:study.referenceSoundEnabled,backbeatSoundEnabled:study.backbeatSoundEnabled },
+    entry: base.modulation?.entry ?? { initialSpan:{start,end,beatValue},reference:{...study.reference},showReferenceRing:study.showReferenceRing,referenceSoundEnabled:study.referenceSoundEnabled,backbeatSoundEnabled:study.backbeatSoundEnabled },
     riffGrid:base.modulation?.riffGrid,
+    resetVersion:base.modulation?.resetVersion,
     direction:base.modulation?.direction,proposalKind:'custom',
     sourceVoice:base.modulation?.sourceVoice,newVoice:base.modulation?.newVoice,
+    groupingSubdivision:study.modulation?.riffGrid?.subdivision ?? study.reference.subdivision,
     start, end, beatValue, preview: false, adopted: false,
     pulseSteps: span.duration * beatValue / 4, origin: span.origin,
     sourceOrigin:base.modulation?.sourceOrigin,
-    sourceSoundEnabled: base.modulation?.sourceSoundEnabled, newSoundEnabled: base.modulation?.newSoundEnabled,
+    sourceSoundEnabled: base.modulation?.sourceSoundEnabled ?? study.referenceSoundEnabled, newSoundEnabled: base.modulation?.newSoundEnabled,
     sourceMeter: base.modulation?.sourceMeter ?? { numerator: study.reference.numerator, denominator: study.reference.denominator,
       quarterSteps: getReferenceStepsPerSecond(study.reference) * 60 / study.reference.bpm },
+  } };
+}
+
+/** The active tempo and subdivision define the grid for the next modulation. */
+export function currentModulationGrid(study: RiffCycleStudy) {
+  const subdivision = study.modulation?.riffGrid?.subdivision ?? study.reference.subdivision;
+  const quarterSteps = getReferenceStepsPerSecond(study.reference) * 60 / study.reference.bpm;
+  return { subdivision, stepSteps: quarterSteps * 4 / subdivision };
+}
+
+export function currentModulationStepCount(study: RiffCycleStudy): number {
+  const m = study.modulation;
+  if (!m) return 0;
+  return m.pulseSteps * 4 / m.beatValue / currentModulationGrid(study).stepSteps;
+}
+
+/** Whole steps on today's grid, independent of the riff's original node positions. */
+export function chooseModulationSteps(study: RiffCycleStudy, steps: number, beatValue: 2 | 4 | 8 = 4): RiffCycleStudy {
+  if (!Number.isInteger(steps) || steps < 1 || steps > RIFF_MAX_STEP_COUNT ||
+    study.riffSequenceEnabled || study.landingEditEnabled || study.overlay.enabled) return study;
+  const base = study.modulation?.adopted ? reverseModulation(study)
+    : study.modulation ? study : chooseModulationSpan(study,0,Math.min(3,study.riff.stepCount-1));
+  if (!base.modulation) return study;
+  return { ...base, modulation: { ...base.modulation, beatValue, adopted: false, preview: false,
+    proposalKind: 'custom', groupingSubdivision:currentModulationGrid(study).subdivision, pulseSteps: steps * currentModulationGrid(study).stepSteps * beatValue / 4,
+    origin: base.modulation.sourceOrigin ?? 0,
   } };
 }
 
@@ -167,7 +197,7 @@ export function modulationClickEvents(study: RiffCycleStudy, after: number, thro
   const stage = modulationPlaybackStage(study);
   if (stage !== 'adopted' && m.sourceSoundEnabled !== false) {
     const interval = modulationRelationship(study).sourceSteps;
-    for (const event of transformationEvents(study,after,through,interval,[m.sourceOrigin ?? 0])) events.push({ time:event.time, role:'source', voice:m.sourceVoice ?? 'source', gain:.75 });
+    for (const event of transformationEvents(study,after,through,interval,[m.sourceOrigin ?? 0])) events.push({ time:event.time, role:'source', voice:m.sourceVoice ?? 'source', gain:1 });
   }
   if (stage !== 'original' && m.newSoundEnabled !== false) for (const time of modulationEvents(study, after, through)) events.push({ time, role: 'new', voice:m.newVoice ?? 'new', gain: 1 });
   return events.sort((a,b) => a.time-b.time);
@@ -197,7 +227,7 @@ export function reverseModulation(study: RiffCycleStudy, preview = false): RiffC
     .find(i=>Math.abs((m.riffGrid ? m.riffGrid.origin+i*m.riffGrid.stepSteps : riffStepPosition(study,i)*period)-((position%period)+period)%period)<1e-8);
   const entry=m.entry ?? {reference:{...study.reference,bpm:m.previous?.bpm ?? study.reference.bpm,clockScale:m.previous?.clockScale},
     showReferenceRing:m.previous?.showReferenceRing ?? true,referenceSoundEnabled:m.previous?.referenceSoundEnabled ?? true,backbeatSoundEnabled:m.previous?.backbeatSoundEnabled ?? false};
-  return {...study,modulation:{...m,entry,adopted:false,preview,origin,sourceOrigin:m.origin,beatValue:4,
+  return {...study,modulation:{...m,entry,adopted:false,preview,origin,sourceOrigin:m.origin,beatValue:4,groupingSubdivision:currentModulationGrid(study).subdivision,
     start:indexAt(origin) ?? m.start,end:indexAt(origin+pair.sourceSteps) ?? m.end,
     pulseSteps:pair.sourceSteps,
     sourceMeter:{numerator:study.reference.numerator,denominator:study.reference.denominator,quarterSteps:pair.newSteps},
@@ -223,4 +253,62 @@ export function exitModulation(study: RiffCycleStudy): RiffCycleStudy {
     referenceSoundEnabled:entry?.referenceSoundEnabled ?? fallback?.referenceSoundEnabled ?? true,
     backbeatSoundEnabled:entry?.backbeatSoundEnabled ?? fallback?.backbeatSoundEnabled ?? false,
   };
+}
+
+
+/** Restore the session's starting pulse and riff spacing, while staying in Modulate. */
+export function resetModulation(study: RiffCycleStudy): RiffCycleStudy {
+  const m = study.modulation;
+  if (!m?.entry) return study;
+  const entry = m.entry;
+  const original = { ...study, reference: { ...entry.reference }, modulation: undefined,
+    showReferenceRing: entry.showReferenceRing, referenceSoundEnabled: entry.referenceSoundEnabled,
+    backbeatSoundEnabled: entry.backbeatSoundEnabled };
+  const initial = entry.initialSpan;
+  const restored = chooseModulationSpan(original,
+    Math.min(initial?.start ?? 0, study.riff.stepCount - 1),
+    Math.min(initial?.end ?? 3, study.riff.stepCount - 1), initial?.beatValue ?? 4);
+  if (!restored.modulation) return study;
+  return { ...restored, modulation: { ...restored.modulation, entry,
+    resetVersion: (m.resetVersion ?? 0) + 1, direction: (m.direction ?? 0) + 1 } };
+}
+
+export function modulationBeatCaption(study: RiffCycleStudy): string {
+  const { sourceBeats, newBeats } = modulationRelationship(study);
+  return `Same time: ${sourceBeats} old ${sourceBeats === 1 ? 'beat' : 'beats'} = ${newBeats} new ${newBeats === 1 ? 'beat' : 'beats'}`;
+}
+
+
+export function modulationNoteName(subdivision: number, count: number, compact = false): string {
+  const names: Record<number, string> = { 4:'quarter',8:'eighth',12:'eighth-note triplet',16:'sixteenth',20:'quintuplet',32:'thirty-second' };
+  const name = names[subdivision] ?? 'subdivision';
+  if (subdivision === 12 || subdivision === 20) return `${name}${count === 1 ? '' : 's'}`;
+  return compact ? `${name}${count === 1 ? '' : 's'}` : `${name} ${count === 1 ? 'note' : 'notes'}`;
+}
+
+/** The note-value equation keeps the pre-adoption unit, even after its pulse is adopted. */
+export function modulationNoteEquation(study: RiffCycleStudy): string {
+  const m = study.modulation;
+  if (!m) return '';
+  const subdivision = m.groupingSubdivision ?? study.reference.subdivision;
+  const duration = m.pulseSteps * 4 / m.beatValue;
+  const count = Number((duration / (modulationRelationship(study).sourceSteps * 4 / subdivision)).toFixed(2));
+  const target = m.beatValue === 2 ? 'half' : m.beatValue === 8 ? 'eighth' : 'quarter';
+  return `${count} ${modulationNoteName(subdivision,count,true)} → 1 ${m.beatValue === 4 ? 'new beat' : target}`;
+}
+
+export function modulationSharedGridCaption(study: RiffCycleStudy): string {
+  return `Shared grid: ${modulationRelationship(study).gridCount} subdivisions connecting both pulses`;
+}
+
+
+/** Earlier note-value choices become the fixed quarter-note beat workflow. */
+export function normalizeModulationBeat(study: RiffCycleStudy): RiffCycleStudy {
+  const m = study.modulation;
+  if (!m || (m.beatValue === 4 && (!m.entry?.initialSpan || m.entry.initialSpan.beatValue === 4))) return study;
+  return { ...study, modulation: { ...m, beatValue: 4,
+    // An adopted pulse already defines quarter-note BPM; preserve its exact timing.
+    pulseSteps: m.adopted ? m.pulseSteps : m.pulseSteps * 4 / m.beatValue,
+    entry: m.entry ? { ...m.entry, initialSpan: m.entry.initialSpan ? { ...m.entry.initialSpan, beatValue: 4 } : undefined } : undefined,
+  } };
 }

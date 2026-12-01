@@ -15695,7 +15695,7 @@ function OrbitalPolymeter() {
     value={riffEditableColor} onChange={handleSetRiffEditableColor}
     label="Edit riff color" popoverZIndex={180} locked={colorEditingLocked} onLockedClick={() => openProPrompt('color-editing')} />;
   const handleRiffMorphChange = (next: RiffCycleStudy) => {
-    if (Boolean(next.morph) !== Boolean(riffCycleStudy.morph) || next.morph?.groups.join('-') !== riffCycleStudy.morph?.groups.join('-')) setRiffCycleRestartToken(value => value + 1);
+    if (Boolean(next.morph) !== Boolean(riffCycleStudy.morph) || next.morph?.groups.join('-') !== riffCycleStudy.morph?.groups.join('-') || (next.modulation?.resetVersion ?? 0) > (riffCycleStudy.modulation?.resetVersion ?? 0)) setRiffCycleRestartToken(value => value + 1);
     setRiffCycleStudy(next);
     setSelectedRiffCycleStep(null);
   };

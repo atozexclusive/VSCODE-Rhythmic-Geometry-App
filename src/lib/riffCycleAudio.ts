@@ -684,7 +684,7 @@ export function createRiffCycleExportAudioStream(
   }
   if (study.soundEnabled) {
     for (const event of modulationClickEvents(study, -1e-6, totalSteps)) {
-      triggerModulationPulse(event.voice, study.referenceGain * event.gain, scheduleStartTime + event.time / stepsPerSecond, target);
+      triggerModulationPulse(event.voice, study.referenceGain * event.gain, scheduleStartTime + event.time / stepsPerSecond, target, study.soundSettings);
     }
   }
   return destination.stream;
@@ -867,11 +867,13 @@ export function triggerResetCue(sound?: RiffCycleSoundSettings, atTime?: number,
   oscillator.stop(now + 0.11);
 }
 
-/** Dry, contrasting metronomes stay distinct regardless of the riff's sound palette. */
-export function triggerModulationPulse(role: ModulationPulseRole, gain = .055, atTime?: number, target?: VoiceTarget): void {
+/** The starting pulse uses the Riff reference voice; the new pulse has a distinct tick. */
+export function triggerModulationPulse(role: ModulationPulseRole, gain = .055, atTime?: number, target?: VoiceTarget, sound?: RiffCycleSoundSettings): void {
   if (gain <= 0) return;
-  const voice = role === 'source'
-    ? { type: 'triangle' as const, frequency: 760, release: .055, filterFrequency: 1500 }
-    : { type: 'square' as const, frequency: 2300, release: .022, filterFrequency: 4500 };
-  withVoice({ ...voice, gain: clamp(gain, 0, .16), attack: .001, atTime }, target);
+  if (role === 'source') {
+    triggerReferencePulse(sound, gain, atTime, target);
+    return;
+  }
+  withVoice({ type: 'square', frequency: 2300, release: .022, filterFrequency: 4500,
+    gain: clamp(gain, 0, .16), attack: .001, atTime }, target);
 }
