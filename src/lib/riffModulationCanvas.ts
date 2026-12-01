@@ -11,7 +11,7 @@ const transitions = new WeakMap<CanvasRenderingContext2D, { target: number; from
 
 /** Both regular polygons use one time window and one shared subdivision grid. */
 export function drawRiffModulationGeometry(ctx: CanvasRenderingContext2D, study: RiffCycleStudy, progress: number,
-  metrics: { circleCenterX: number; circleCenterY: number; outerRadius: number; innerRadius: number }, glow = 1, animate = true, riffProgress = progress, riffAttackUntil?: readonly number[]) {
+  metrics: { circleCenterX: number; circleCenterY: number; outerRadius: number; innerRadius: number }, glow = 1, animate = true, riffProgress = progress, riffAttackUntil?: readonly number[], showCaptions = true) {
   const m = study.modulation;
   if (!m) return;
   const relation = modulationRelationship(study);
@@ -134,6 +134,7 @@ export function drawRiffModulationGeometry(ctx: CanvasRenderingContext2D, study:
   if(study.playing) {
     ctx.fillStyle=`${color}80`; dot(wrap(riffPhase+study.riff.rotationOffset/360),riffRadius,1.7);
   }
+  if (!showCaptions) { ctx.restore(); return; }
   ctx.font = '9px "SF Mono", monospace'; ctx.fillStyle = `${color}aa`;
   const riffLabel = `RIFF · ${study.riff.stepCount} STEPS`;
   const riffLabelY = cy + riffRadius + 26;

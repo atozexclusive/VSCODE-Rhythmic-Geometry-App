@@ -1,0 +1,41 @@
+@media (max-width: 767px) {
+  /* Overlay the transport instead of raising the panel over the geometry. */
+  [data-mobile-mode-editor="true"] {
+    padding: 8px 10px max(8px, env(safe-area-inset-bottom)) !important;
+    background: transparent;
+  }
+  [data-mobile-mode-editor="true"] [data-canvas-editor-dialog] {
+    max-width: 420px;
+    max-height: min(52dvh, 390px);
+    padding: 10px;
+    border-radius: 18px;
+    overscroll-behavior: contain;
+    scrollbar-width: thin;
+  }
+  [data-mobile-mode-editor="true"] [data-canvas-editor-dialog] > div:first-child {
+    padding-bottom: 7px;
+    margin-bottom: 7px;
+  }
+  [data-mobile-mode-editor="true"] .instrument-actions { gap: 6px; }
+  [data-mobile-mode-editor="true"] .instrument-actions .instrument-action {
+    min-height: 42px;
+    padding: 6px;
+    gap: 6px;
+    border-radius: 10px;
+  }
+  [data-mobile-mode-editor="true"] .instrument-action-icon {
+    flex-basis: 25px;
+    width: 25px;
+    height: 25px;
+    border-radius: 7px;
+  }
+  [data-mobile-mode-editor="true"] .instrument-action-copy strong { font-size: 10px; }
+  [data-mobile-mode-editor="true"] .instrument-action-copy small { font-size: 8px; }
+  [data-mobile-mode-editor="true"] .instrument-actions .instrument-action[data-density="compact"] { min-height: 36px; }
+  [data-mobile-mode-editor="true"] [data-morph-controls] > div:first-child { padding: 8px; }
+  [data-mobile-mode-editor="true"] [aria-label="Modulate editor"] > fieldset > div:first-child { padding: 8px; }
+  [data-mobile-mode-editor="true"] [data-morph-controls] > * + *,
+  [data-mobile-mode-editor="true"] [aria-label="Modulate editor"] > * + * { margin-top: 6px; }
+  [data-mobile-mode-editor="true"] summary { min-height: 30px; padding-top: 6px; padding-bottom: 6px; }
+  [data-mobile-mode-editor="true"] [data-morph-controls] output { padding-top: 5px; padding-bottom: 5px; }
+}

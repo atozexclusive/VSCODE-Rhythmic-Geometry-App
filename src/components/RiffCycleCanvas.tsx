@@ -739,7 +739,7 @@ export default function RiffCycleCanvas({
       },
     );
     if (currentStudy.modulation) {
-      drawRiffModulationGeometry(ctx, currentStudy, referenceProgress, metrics, glowMultiplier, !(exportLayoutMode || exportRecordingMode || exportSnapshot), riffReferenceProgress, riffAttackUntilRef.current);
+      drawRiffModulationGeometry(ctx, currentStudy, referenceProgress, metrics, glowMultiplier, !(exportLayoutMode || exportRecordingMode || exportSnapshot), riffReferenceProgress, riffAttackUntilRef.current, !isMobileRef.current);
       return;
     }
     const stepsPerBar = getReferenceStepsPerBar(renderStudy.reference);
@@ -2954,7 +2954,7 @@ export default function RiffCycleCanvas({
       ctx.restore();
     }
     const morphCaption = riffMorphCaption(currentStudy);
-    if (morphCaption) {
+    if (morphCaption && !isMobileRef.current) {
       const labelY = metrics.circleCenterY + metrics.innerRadius + 34;
       const labelWidth = Math.max(220, metrics.innerRadius * 2.5);
       ctx.save();
@@ -3938,7 +3938,7 @@ export default function RiffCycleCanvas({
       style={{ touchAction: 'none' }}
     />
     {(guideEditorOpen ?? shapeEditorOpen) && shapeEditor && createPortal(
-      <CanvasEditorDialog guideMode={guideEditorOpen === true || shapeEditorGuideActive} title={study.modulation ? "Modulate" : study.morph ? "Morph" : "Edit Riff"} color={study.riff.color} colorControl={shapeColorControl} onClose={() => setShapeEditorOpen(false)}>
+      <CanvasEditorDialog mobileCompact={Boolean(study.modulation || study.morph)} guideMode={guideEditorOpen === true || shapeEditorGuideActive} title={study.modulation ? "Modulate" : study.morph ? "Morph" : "Edit Riff"} color={study.riff.color} colorControl={shapeColorControl} onClose={() => setShapeEditorOpen(false)}>
         {shapeEditor}
       </CanvasEditorDialog>, document.body)}
     {denseCenter != null && isMobile && magnifiedRiff.stepCount > 60 && (
