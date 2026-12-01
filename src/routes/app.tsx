@@ -17437,6 +17437,7 @@ function OrbitalPolymeter() {
       minHeight: layoutViewportHeight < 720 ? '350px' : '430px',
     } as const;
     const studyLayerEditor = (embedded = false) => selectedPolyrhythmLayer ? (<RadialMenu embedded={embedded}
+          headerActions={isMobile ? <button type="button" aria-label={polyrhythmStudy.playing ? 'Pause playback' : 'Play playback'} aria-pressed={polyrhythmStudy.playing} onClick={handleTogglePolyrhythmPlayback} className="flex h-8 w-8 items-center justify-center rounded-lg border" style={{color:selectedPolyrhythmLayer.color,borderColor:`${selectedPolyrhythmLayer.color}35`,background:`${selectedPolyrhythmLayer.color}08`}}>{polyrhythmStudy.playing ? <Pause size={14} /> : <Play size={14} />}</button> : undefined}
           x={layoutViewportWidth / 2}
           y={isMobile ? 80 : layoutViewportHeight / 2}
           entityLabel="Layer"
@@ -17456,11 +17457,11 @@ function OrbitalPolymeter() {
             <div className="text-[10px] text-white">Layer Steps</div>
             <StepCountControl value={selectedPolyrhythmLayer.beatCount} color={selectedPolyrhythmLayer.color}
               label="Layer steps" max={64} onChange={count => handleSetPolyrhythmLayerBeatCount(selectedPolyrhythmLayer.id, count)} />
-            <RiffRollEditor compact activeSteps={selectedPolyrhythmLayer.activeSteps} accents={selectedPolyrhythmLayer.accents ?? []}
+            <div className="riff-step-notes"><RiffRollEditor compact activeSteps={selectedPolyrhythmLayer.activeSteps} accents={selectedPolyrhythmLayer.accents ?? []}
               color={selectedPolyrhythmLayer.color} selectedStepIndex={selectedPolyrhythmStep?.layerId === selectedPolyrhythmLayer.id ? selectedPolyrhythmStep.stepIndex : null}
               labelPrefix="layer" onPressStep={index => handleTogglePolyrhythmLayerStep(selectedPolyrhythmLayer.id, index)}
-              onLongPressStep={index => handleTogglePolyrhythmLayerAccent(selectedPolyrhythmLayer.id, index)} />
-          </section>
+              onLongPressStep={index => handleTogglePolyrhythmLayerAccent(selectedPolyrhythmLayer.id, index)} /></div>
+            <div className="riff-step-tools">
             <RiffPatternToolbar guideTarget="canvas-editor-tools"
               patternToolsLocked={studyPatternToolsLocked}
               showVoices={false}
@@ -17470,7 +17471,7 @@ function OrbitalPolymeter() {
               onMirror={() => handleMirrorPolyrhythmLayerSteps(selectedPolyrhythmLayer.id)}
               onClear={() => handleClearPolyrhythmLayer(selectedPolyrhythmLayer.id)}
               onLockedPatternTools={() => openProPrompt('study-pattern-tools')}
-            />
+            /></div></section>
 
           </>}
           radius={selectedPolyrhythmLayer.radius}
@@ -24254,6 +24255,7 @@ function OrbitalPolymeter() {
 
         {radialMenu && (
           <RadialMenu
+            headerActions={isMobile ? <button type="button" aria-label={engineState.playing ? 'Pause playback' : 'Play playback'} aria-pressed={engineState.playing} onClick={handleTogglePlay} className="flex h-8 w-8 items-center justify-center rounded-lg border border-white/15 text-white/80">{engineState.playing ? <Pause size={14} /> : <Play size={14} />}</button> : undefined}
             guideMode={helpOpen && helpContext === 'surface' && Boolean(currentGuideStep?.target.startsWith('canvas-editor-'))}
             x={radialMenu.x}
             y={radialMenu.y}
@@ -24757,6 +24759,7 @@ function OrbitalPolymeter() {
       {/* Radial Menu */}
       {radialMenu && !presentationMode && (
         <RadialMenu
+            headerActions={isMobile ? <button type="button" aria-label={engineState.playing ? 'Pause playback' : 'Play playback'} aria-pressed={engineState.playing} onClick={handleTogglePlay} className="flex h-8 w-8 items-center justify-center rounded-lg border border-white/15 text-white/80">{engineState.playing ? <Pause size={14} /> : <Play size={14} />}</button> : undefined}
           guideMode={helpOpen && helpContext === 'surface' && Boolean(currentGuideStep?.target.startsWith('canvas-editor-'))}
           x={radialMenu.x}
           y={radialMenu.y}

@@ -43,7 +43,7 @@
 
 /* The toolbar itself also has a legacy footer margin; keep it flush in the step panel. */
 :is([data-canvas-editor-dialog],[data-canvas-editor-inline]) .riff-step-tools [data-pattern-tools] {
-  margin-top: 2px !important;
+  margin-top: 6px !important;
 }
 
 /* One instrument selector, with a softly lit active segment. */

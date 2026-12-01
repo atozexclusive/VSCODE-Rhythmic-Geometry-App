@@ -46,6 +46,7 @@ interface RadialMenuProps {
   layerStepEditor?: ReactNode;
   layerSequencer?: ReactNode;
   colorControl?: ReactNode;
+  headerActions?: ReactNode;
   radius?: number;
   onChangeRadius?: (id: string, radius: number) => void;
   colorEditingLocked?: boolean;
@@ -87,6 +88,7 @@ export default function RadialMenu({
   layerStepEditor,
   layerSequencer,
   colorControl,
+  headerActions,
   radius,
   onChangeRadius,
   colorEditingLocked = false,
@@ -100,7 +102,7 @@ export default function RadialMenu({
   onClose,
 }: RadialMenuProps) {
   const mobileViewport = useIsMobile();
-  const docked = entityLabel === 'Layer' || guideMode;
+  const docked = entityLabel === 'Layer' || guideMode || mobileViewport;
   // Layer contents stay compact from the first frame; mounting the viewport
   // hook must not resize or reposition the shared dialog after it opens.
   const isMobile = embedded || docked || mobileViewport;
@@ -352,7 +354,7 @@ export default function RadialMenu({
         </div>
       ) : null}
 
-{(!docked || (guideMode && entityLabel === 'Orbit')) && !allOrbits ? (      <div data-guide="canvas-editor-color" className={isMobile ? 'mt-1.5 rounded-lg border p-1.5' : 'mt-3'} style={isMobile ? mobileSectionStyle : undefined}>
+{(!docked || entityLabel === 'Orbit') && !allOrbits ? (      <div data-guide="canvas-editor-color" className={isMobile ? 'mt-1.5 rounded-lg border p-1.5' : 'mt-3'} style={isMobile ? mobileSectionStyle : undefined}>
         <div
           className="text-[10px] font-mono uppercase tracking-[0.2em]"
           style={isMobile ? mobileSectionTitleStyle : { color: 'rgba(255,255,255,0.45)' }}
@@ -411,8 +413,8 @@ export default function RadialMenu({
       </div>) : null}
 </>;
   if (embedded && !docked) return <div className="space-y-2">{controls}</div>;
-  if (docked) return <CanvasEditorDialog embedded={embedded} guideMode={guideMode} title={`Edit ${selectedOrbitLabel}`} color={orbitColor} colorControl={colorControl} onClose={onClose}
-    headerActions={<button type="button" onClick={() => { onDelete(orbitId); onClose(); }} aria-label={`Delete ${entityLabel.toLowerCase()}`} className="rounded-lg p-2 text-red-400 hover:bg-red-400/10"><Trash2 size={16} /></button>}>
+  if (docked) return <CanvasEditorDialog mobileCompact embedded={embedded} guideMode={guideMode} title={`Edit ${selectedOrbitLabel}`} color={orbitColor} colorControl={colorControl} onClose={onClose}
+    headerActions={<>{headerActions}<button type="button" onClick={() => { onDelete(orbitId); onClose(); }} aria-label={`Delete ${entityLabel.toLowerCase()}`} className="rounded-lg p-2 text-red-400 hover:bg-red-400/10"><Trash2 size={16} /></button></>}>
     {controls}
   </CanvasEditorDialog>;
   return <div ref={menuRef} data-orbit-quick-editor
