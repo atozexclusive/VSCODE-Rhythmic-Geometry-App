@@ -7,7 +7,7 @@ export const MORPH_GUIDE = [
   {
     target: 'morph-grouping', title: '1. Start with an accent rhythm',
     text: 'Morph uses the accents in your riff as group boundaries. A grouping such as 2 – 2 – 3 means two steps, two steps, then three steps between accents.',
-    notice: 'If your riff has too few accents, Morph starts with a suggested grouping. Starting grouping lets you choose another preset.',
+    notice: 'If your riff has too few accents, Morph starts with a suggested grouping. The Accent rhythm menu at the top lets you choose another preset.',
   },
   {
     target: 'morph-density', title: '2. Add or remove subdivisions',
@@ -16,13 +16,13 @@ export const MORPH_GUIDE = [
   },
   {
     target: 'riff-mode-canvas', title: '3. See the shape and hear the detail',
-    text: 'The canvas connects the accents to show their fixed shape. The smaller notes are the subdivisions. Tap those notes to turn their sound on or off without reshaping the accents.',
+    text: 'The canvas connects the accents to show their fixed shape. The smaller notes are the subdivisions. They start active; tap them on the canvas to turn their sound on or off without reshaping the accents.',
     notice: 'In Tools, Grouping shows or hides the grouping labels. Subdivision sound switches the notes between accents on or off.',
   },
   {
     target: 'morph-presets', title: '4. Try another starting shape',
-    text: 'Open Starting grouping and choose a preset to explore a different accent rhythm. Then use Contract and Expand again.',
-    notice: 'Each preset starts a new base grouping. The canvas caption shows your current step count and grouping.',
+    text: 'Open Accent rhythm at the top and choose a preset to explore a different accent rhythm. Then use Contract and Expand again.',
+    notice: 'Each preset starts a new base grouping. The grouping pill shows the current subdivisions between accents.',
   },
   {
     target: 'morph-return', title: '5. Compare and return',

@@ -1,0 +1,22 @@
+.riff-editor-tabs { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 6px; }
+.riff-editor-tab {
+  display: flex; align-items: center; justify-content: center; gap: 6px;
+  min-width: 0; min-height: 36px; padding: 5px 6px;
+  border: 1px solid color-mix(in srgb,var(--tab-accent) 13%,transparent); border-radius: 10px;
+  background: linear-gradient(145deg,color-mix(in srgb,var(--tab-accent) 4%,transparent),#ffffff01);
+  color: #cbd5e180; font-size: 10px; font-weight: 500; cursor: pointer;
+  transition: background 160ms,border-color 160ms,color 160ms;
+}
+.riff-editor-tab-icon { display: grid; place-items: center; flex: 0 0 22px; width: 22px; height: 22px; border-radius: 6px; color: var(--tab-accent); background: color-mix(in srgb,var(--tab-accent) 6%,transparent); }
+.riff-editor-tab[aria-selected="true"] { border-color: color-mix(in srgb,var(--tab-accent) 40%,transparent); background: linear-gradient(130deg,color-mix(in srgb,var(--tab-accent) 14%,transparent),color-mix(in srgb,var(--tab-accent) 3%,transparent)); color: var(--tab-accent); box-shadow: inset 0 1px 0 #ffffff08; }
+.riff-editor-tab:hover { border-color: color-mix(in srgb,var(--tab-accent) 45%,transparent); }
+.riff-editor-tab:focus-visible { outline: 2px solid var(--tab-accent); outline-offset: 2px; }
+.riff-shape-editor .riff-standalone-step-editor { padding: 10px 10px 7px; }
+.riff-step-notes > div { padding-bottom: 0; }
+.riff-shape-editor .riff-step-tools { margin: 4px 0 0 !important; padding-top: 0; }
+.riff-shape-editor .riff-standalone-step-editor > .riff-step-notes { margin-bottom: 4px; }
+.riff-step-tools [data-pattern-tools] { padding: 0; border: 0; border-radius: 0; background: none; }
+.riff-step-tools [data-pattern-tools] > button,
+.riff-step-tools [data-pattern-tools] > [aria-haspopup="menu"] { height: 27px; min-height: 27px; padding: 3px 7px; border-radius: 7px; font-size: 10px; }
+.riff-step-tools [data-pattern-tools] button svg { width: 13px; height: 13px; }
+@media (prefers-reduced-motion: reduce) { .riff-editor-tab { transition:none; } }

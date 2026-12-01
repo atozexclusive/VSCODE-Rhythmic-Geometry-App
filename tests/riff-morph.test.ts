@@ -24,13 +24,15 @@ test('3–3–4 becomes 4–4–5 with the same accent times and loop duration',
   assert.deepEqual(stopRiffMorph(morphed),base);
 });
 
-test('contraction is bounded and Original restores rests and accents', () => {
+test('Morph activates all subdivisions, Original restores its base, and exit restores rests', () => {
   const base=fixture();base.riff.activeSteps[1]=false;
   const start=startRiffMorph(base);
+  assert.ok(start.riff.activeSteps.every(Boolean));
   assert.ok(setRiffMorphLevel(start,-100).riff.stepCount>=3);
   assert.ok(setRiffMorphLevel(start,100).riff.stepCount<=96);
   const restored=setRiffMorphLevel(setRiffMorphLevel(start,2),0);
-  assert.deepEqual(restored.riff,base.riff);
+  assert.deepEqual(restored.riff,{...base.riff,activeSteps:Array(10).fill(true)});
+  assert.deepEqual(stopRiffMorph(restored).riff,base.riff);
   const sequence={...base,riffSequenceEnabled:true};
   assert.equal(startRiffMorph(sequence),sequence);
 });
@@ -51,6 +53,7 @@ test('direct Morph entry skips setup and preserves an unaccented riff on exit',(
   const entered=enterRiffMorph(unaccented);
   assert.equal(entered.riff.stepCount,7);
   assert.deepEqual(entered.morph?.groups,[2,2,3]);
+  assert.ok(entered.riff.activeSteps.every(Boolean));
   assert.deepEqual(stopRiffMorph(setRiffMorphLevel(entered,1)).riff,unaccented.riff);
   const existing=enterRiffMorph(source);
   assert.deepEqual(existing.morph?.anchors,[0,3,6]);

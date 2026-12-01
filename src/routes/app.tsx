@@ -15637,6 +15637,14 @@ function OrbitalPolymeter() {
   const riffShapeColorControl = <LimitedColorPickerButton colors={RIFF_CYCLE_COLORS}
     value={riffEditableColor} onChange={handleSetRiffEditableColor}
     label="Edit riff color" popoverZIndex={180} locked={colorEditingLocked} onLockedClick={() => openProPrompt('color-editing')} />;
+  const riffShapeHeaderActions = isMobile ? <button type="button"
+    aria-label={riffCycleStudy.playing ? 'Pause playback' : 'Play playback'}
+    title={riffCycleStudy.playing ? 'Pause playback' : 'Play playback'} aria-pressed={riffCycleStudy.playing}
+    onClick={handleToggleRiffCyclePlayback}
+    className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border transition-colors focus-visible:outline-2 focus-visible:outline-sky-300"
+    style={{color:riffEditableColor,borderColor:`${riffEditableColor}40`,background:riffCycleStudy.playing ? `${riffEditableColor}18` : `${riffEditableColor}08`}}>
+    {riffCycleStudy.playing ? <Pause size={14} aria-hidden="true" /> : <Play size={14} aria-hidden="true" />}
+  </button> : undefined;
   const handleRiffMorphChange = (next: RiffCycleStudy) => {
     if (next.morph || next.modulation) { setRiffVoicesOpen(false); setActiveRiffVoice('riff'); }
     if (Boolean(next.morph) !== Boolean(riffCycleStudy.morph) || next.morph?.groups.join('-') !== riffCycleStudy.morph?.groups.join('-') || (next.modulation?.resetVersion ?? 0) > (riffCycleStudy.modulation?.resetVersion ?? 0)) setRiffCycleRestartToken(value => value + 1);
@@ -15664,13 +15672,7 @@ function OrbitalPolymeter() {
     </div>;
   const modulationTransition = useModulationTransition(riffCycleStudy, appSurface === 'riff-cycle-study' && Boolean(riffCycleStudy.modulation),
     riffCyclePlaybackStateRef, setRiffCycleStudy, () => { resumeRiffCycleAudio(); setRiffCycleRestartToken(value => value + 1); });
-  const riffMorphEditor = <RiffMorphControls study={riffCycleStudy} onChange={handleRiffMorphChange} onOpenGuide={() => openStartGuide('morph')} timingControls={riffTransformationBarEditor}>
-    <div className="pt-2" aria-label="Morph subdivisions">
-      <RiffRollEditor compact activeSteps={riffCycleStudy.riff.activeSteps} accents={riffCycleStudy.riff.accents}
-        color={riffCycleStudy.riff.color} selectedStepIndex={selectedRiffCycleStep} labelPrefix="morph"
-        onPressStep={index => { handleSelectRiffCycleStep(index); handleToggleRiffCycleStep(index); }} />
-    </div>
-  </RiffMorphControls>;
+  const riffMorphEditor = <RiffMorphControls study={riffCycleStudy} onChange={handleRiffMorphChange} onOpenGuide={() => openStartGuide('morph')} timingControls={riffTransformationBarEditor} />;
   const riffModulationEditor = <RiffModulationControls study={riffCycleStudy} transition={modulationTransition} onChange={handleRiffMorphChange} onOpenGuide={() => openStartGuide('modulation')} timingControls={riffTransformationBarEditor}>
     <RiffRollEditor compact activeSteps={riffCycleStudy.riff.activeSteps} accents={riffCycleStudy.riff.accents}
       color={riffCycleStudy.riff.color} selectedStepIndex={selectedRiffCycleStep} labelPrefix="modulation"
@@ -19866,6 +19868,7 @@ function OrbitalPolymeter() {
                 guideEditorOpen={riffModeGuideOpen ? isMobile && currentGuideStep?.target !== 'riff-mode-canvas' : helpOpen && helpContext === 'surface' ? currentGuideStep?.actionId === 'canvas-open-editor' ? undefined : currentGuideStep?.target.startsWith('canvas-editor-') : undefined}
                 onShapeEditorOpen={() => { if (helpOpen && currentGuideStep?.actionId === 'canvas-open-editor') setHelpStepIndex(index => index + 1); }}
                 shapeColorControl={riffShapeColorControl}
+                shapeHeaderActions={riffShapeHeaderActions}
                 dockCellStripAboveControls
                 viewModeOverride={riffMobileLanePanelActive ? 'unwrapped' : 'circular'}
                 laneWindowStartStep={
@@ -21699,6 +21702,7 @@ function OrbitalPolymeter() {
                 guideEditorOpen={riffModeGuideOpen ? isMobile && currentGuideStep?.target !== 'riff-mode-canvas' : helpOpen && helpContext === 'surface' ? currentGuideStep?.actionId === 'canvas-open-editor' ? undefined : currentGuideStep?.target.startsWith('canvas-editor-') : undefined}
                 onShapeEditorOpen={() => { if (helpOpen && currentGuideStep?.actionId === 'canvas-open-editor') setHelpStepIndex(index => index + 1); }}
                 shapeColorControl={riffShapeColorControl}
+                shapeHeaderActions={riffShapeHeaderActions}
                             viewModeOverride="unwrapped"
                             laneWindowStartStep={
                               riffMobileLaneShouldFollowPlayback ? undefined : riffMobileLaneStartStep
@@ -22212,6 +22216,7 @@ function OrbitalPolymeter() {
                 guideEditorOpen={riffModeGuideOpen ? isMobile && currentGuideStep?.target !== 'riff-mode-canvas' : helpOpen && helpContext === 'surface' ? currentGuideStep?.actionId === 'canvas-open-editor' ? undefined : currentGuideStep?.target.startsWith('canvas-editor-') : undefined}
                 onShapeEditorOpen={() => { if (helpOpen && currentGuideStep?.actionId === 'canvas-open-editor') setHelpStepIndex(index => index + 1); }}
                 shapeColorControl={riffShapeColorControl}
+                shapeHeaderActions={riffShapeHeaderActions}
             selectedSequencePhraseIndex={selectedRiffSequencePhraseIndex}
             selectedSequenceCellLabel={selectedRiffSequenceCellLabel}
             viewModeOverride={
@@ -22581,6 +22586,7 @@ function OrbitalPolymeter() {
                 guideEditorOpen={riffModeGuideOpen ? isMobile && currentGuideStep?.target !== 'riff-mode-canvas' : helpOpen && helpContext === 'surface' ? currentGuideStep?.actionId === 'canvas-open-editor' ? undefined : currentGuideStep?.target.startsWith('canvas-editor-') : undefined}
                 onShapeEditorOpen={() => { if (helpOpen && currentGuideStep?.actionId === 'canvas-open-editor') setHelpStepIndex(index => index + 1); }}
                 shapeColorControl={riffShapeColorControl}
+                shapeHeaderActions={riffShapeHeaderActions}
                   viewModeOverride="circular"
                   landingReferenceOverlayMode="auto"
                   playbackStateRef={riffCyclePlaybackStateRef}

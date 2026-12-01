@@ -144,6 +144,7 @@ interface RiffCycleCanvasProps {
   onShapeEditorOpen?: () => void;
   onRequestShapeEditor?: () => void;
   shapeColorControl?: ReactNode;
+  shapeHeaderActions?: ReactNode;
   onSelectStep: (stepIndex: number | null) => void;
   onSetStepActive: (stepIndex: number, active: boolean) => void;
   onToggleAccent: (stepIndex: number) => void;
@@ -522,6 +523,7 @@ export default function RiffCycleCanvas({
   onShapeEditorOpen,
   onRequestShapeEditor,
   shapeColorControl,
+  shapeHeaderActions,
   onSetStepActive,
   onToggleAccent,
   onAddDetachedNote,
@@ -3957,7 +3959,7 @@ export default function RiffCycleCanvas({
       style={{ touchAction: 'none' }}
     />
     {(guideEditorOpen ?? shapeEditorOpen) && shapeEditor && createPortal(
-      <CanvasEditorDialog mobileCompact guideMode={guideEditorOpen === true || shapeEditorGuideActive} title={study.modulation ? "Modulate" : study.morph ? "Morph" : "Edit Riff"} color={study.riff.color} colorControl={shapeColorControl} onClose={() => setShapeEditorOpen(false)}>
+      <CanvasEditorDialog mobileCompact headerActions={shapeHeaderActions} guideMode={guideEditorOpen === true || shapeEditorGuideActive} title={study.modulation ? "Modulate" : study.morph ? "Morph" : "Edit Riff"} color={study.riff.color} colorControl={shapeColorControl} onClose={() => setShapeEditorOpen(false)}>
         {shapeEditor}
       </CanvasEditorDialog>, document.body)}
     {denseCenter != null && isMobile && magnifiedRiff.stepCount > 60 && (

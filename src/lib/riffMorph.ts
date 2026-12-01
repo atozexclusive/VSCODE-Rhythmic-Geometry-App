@@ -20,10 +20,12 @@ export function startRiffMorph(study: RiffCycleStudy): RiffCycleStudy {
   const n = study.riff.stepCount;
   const groups = anchors.map((a, i) => ((anchors[(i + 1) % anchors.length] - a + n) % n) || n);
   const { showReferenceRing, referenceSoundEnabled, backbeatSoundEnabled, subdivisionSoundEnabled, pulseLayerVisible, pulseLayerEnabled, viewMode, showPhraseBounds, showAlignmentMarkers, showPhraseGroupings } = study;
-  return { ...study, morph: {
-    original: { ...study.riff, activeSteps: [...study.riff.activeSteps], accents: [...study.riff.accents] },
+  const activeRiff = { ...study.riff, activeSteps: Array(n).fill(true), accents: [...study.riff.accents] };
+  return { ...study, riff: activeRiff, morph: {
+    original: { ...activeRiff, activeSteps: [...activeRiff.activeSteps], accents: [...activeRiff.accents] },
+    entryRiff: study.riff.activeSteps.some(on => !on) ? { ...study.riff, activeSteps: [...study.riff.activeSteps], accents: [...study.riff.accents] } : undefined,
     settings: { showReferenceRing, referenceSoundEnabled, backbeatSoundEnabled, subdivisionSoundEnabled, pulseLayerVisible, pulseLayerEnabled, viewMode, showPhraseBounds, showAlignmentMarkers, showPhraseGroupings },
-    reference: { ...study.reference }, anchors, groups, positions: Array.from({ length: n }, (_, i) => i), level: 0,
+    reference: { ...study.reference }, anchors, groups, positions: Array.from({ length: n }, (_, i) => i), level: 0, subdivisionsEnabled: true,
   }, showReferenceRing: false, referenceSoundEnabled: false, backbeatSoundEnabled: false,
     subdivisionSoundEnabled: false, pulseLayerVisible: false, pulseLayerEnabled: false,
     showPhraseBounds: false, showAlignmentMarkers: false, showPhraseGroupings: true, viewMode: 'circular' };

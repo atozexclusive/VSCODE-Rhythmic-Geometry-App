@@ -2,6 +2,7 @@ import StepCountControl from './StepCountControl';
 import { useId, useState, type ReactNode } from 'react';
 import { StudyShellButton } from './StudyInstrumentShell';
 import type { RiffCycleStudy } from '../lib/riffCycleStudy';
+import './RiffShapeEditor.css';
 
 export default function RiffShapeEditor({ study, onStepCount, onEndingLength, onToggleEnding, bar, riffSteps, endingSteps, sequencer, patternTools, riffStepLabel = 'Riff Steps', guideTab, morphEditor, modulationEditor, voicesEditor }: {
   study: RiffCycleStudy;
@@ -25,15 +26,20 @@ export default function RiffShapeEditor({ study, onStepCount, onEndingLength, on
           color={accent} label={tab === 'riff' ? 'Riff steps' : 'Ending length'}
           unit={tab === 'riff' ? 'steps' : 'slots'} min={tab === 'riff' ? 3 : 1}
           onChange={tab === 'riff' ? onStepCount : onEndingLength} />
-        <div className={tab === 'ending' && !study.landingEditEnabled ? 'opacity-40 pointer-events-none' : ''} inert={tab === 'ending' && !study.landingEditEnabled ? true : undefined}>
+        <div className={`riff-step-notes ${tab === 'ending' && !study.landingEditEnabled ? 'opacity-40 pointer-events-none' : ''}`} inert={tab === 'ending' && !study.landingEditEnabled ? true : undefined}>
           {tab === 'riff' ? riffSteps : endingSteps}
         </div>
+        {tab === 'riff' && patternTools ? <div className="riff-step-tools">{patternTools}</div> : null}
 </>;
   if (study.modulation && modulationEditor) return <div className="riff-shape-editor">{modulationEditor}</div>;
   if (study.morph && morphEditor) return <div className="riff-shape-editor">{morphEditor}</div>;
   return <div className="riff-shape-editor" style={{ ['--riff-editor-color' as string]: study.riff.color }}>
-    <div role="tablist" aria-label="Edit pattern" className="flex gap-1 rounded-lg bg-white/[.03] p-1">
-      {(['bar', 'riff', 'ending'] as const).map(value => <button key={value} id={`${id}-tab-${value}`} type="button" role="tab" aria-selected={tab === value} aria-controls={`${id}-panel`} onClick={() => setTab(value)} className="flex-1 rounded-lg px-2 py-2 text-[10px] font-mono uppercase tracking-widest" style={{ color: tab === value ? accent : 'rgba(255,255,255,.45)', background: tab === value ? `${accent}16` : 'transparent', boxShadow: tab === value ? `inset 0 0 0 1px ${accent}38, 0 0 12px ${accent}0a` : 'none' }}>{value === 'riff' ? 'Riff' : value === 'bar' ? 'Bar' : 'Ending'}</button>)}
+    <div role="tablist" aria-label="Edit pattern" className="riff-editor-tabs">
+      {(['bar', 'riff', 'ending'] as const).map(value => <button key={value} id={`${id}-tab-${value}`} type="button" role="tab" aria-selected={tab === value} aria-controls={`${id}-panel`} onClick={() => setTab(value)} className="riff-editor-tab" style={{['--tab-accent' as string]:value === 'bar' ? '#FF88C2' : value === 'ending' ? '#7FD7FF' : study.riff.color}}>
+        <span className="riff-editor-tab-icon" aria-hidden="true"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="1.3" strokeLinecap="round" strokeLinejoin="round">
+          {value === 'bar' ? <><rect x="4" y="4" width="16" height="16" rx="3" /><path d="M12 4V20M4 12H20" /></> : value === 'riff' ? <><path d="M4 18L11 5L20 16Z" /><circle cx="4" cy="18" r="1.7" fill="currentColor" /><circle cx="11" cy="5" r="1.7" fill="currentColor" /><circle cx="20" cy="16" r="1.7" fill="currentColor" /></> : <><path d="M4 7H13L20 12L13 17H4" /><path d="M20 5V19" /></>}
+        </svg></span><span>{value === 'riff' ? 'Riff' : value === 'bar' ? 'Bar' : 'Ending'}</span>
+      </button>)}
     </div>
     <div id={`${id}-panel`} data-guide={`canvas-editor-${tab}`} role="tabpanel" aria-labelledby={`${id}-tab-${tab}`}
       className={`riff-shape-editor-panel mt-3 space-y-3 ${tab === 'riff' && sequencer ? 'riff-shape-editor-sequence' : 'rounded-xl border p-3'}`}
@@ -43,6 +49,5 @@ export default function RiffShapeEditor({ study, onStepCount, onEndingLength, on
         <div className="riff-standalone-step-editor space-y-3 rounded-xl border p-3" style={{ borderColor: `${accent}26`, background: `linear-gradient(145deg, ${accent}0d, rgba(17,17,22,.65))` }}>{stepControls}</div>
       ) : stepControls}
     </div>
-    {tab === 'riff' ? patternTools : null}
   </div>;
 }

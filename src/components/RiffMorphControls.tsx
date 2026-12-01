@@ -7,8 +7,8 @@ import InstrumentActionButton from './InstrumentActionButton';
 import './RiffMorphControls.css';
 import { DropdownMenu, DropdownMenuTrigger, DropdownMenuContent, DropdownMenuItem, DropdownMenuCheckboxItem } from './ui/dropdown-menu';
 
-export default function RiffMorphControls({ study, onChange, children, timingControls, onOpenGuide }: {
-  study: RiffCycleStudy; onChange: (study: RiffCycleStudy) => void; children?: ReactNode; timingControls?: ReactNode;
+export default function RiffMorphControls({ study, onChange, timingControls, onOpenGuide }: {
+  study: RiffCycleStudy; onChange: (study: RiffCycleStudy) => void; timingControls?: ReactNode;
   onOpenGuide?: () => void;
 }) {
   const morph = study.morph;
@@ -17,14 +17,27 @@ export default function RiffMorphControls({ study, onChange, children, timingCon
   const subdivisionsOn = study.riff.activeSteps.some((on, i) => on && !study.riff.accents[i]);
   const baseGrouping = morph?.groups.join('–');
   const grouping = morph?.groups.map(n => n + morph.level).join(' – ');
-  const summaryClass = 'flex min-h-9 cursor-pointer list-none items-center justify-between gap-2 px-3 text-[10px] text-white/65 [&::-webkit-details-marker]:hidden';
   const foldClass = 'group overflow-hidden rounded-xl border border-white/[0.08] bg-white/[0.02]';
   const menuClass = 'min-h-9 cursor-pointer gap-2 rounded-lg text-[11px] focus:bg-white/10';
+  const accentRhythmMenu = <DropdownMenu>
+    <DropdownMenuTrigger asChild>
+      <button type="button" data-guide="morph-presets" aria-label="Choose accent rhythm" className="inline-flex min-h-7 items-center gap-1.5 rounded-md px-1 text-[10px] text-white/85 hover:bg-white/5 focus-visible:outline-2 focus-visible:outline-sky-300">Accent rhythm<ChevronDown size={12} aria-hidden="true" /></button>
+    </DropdownMenuTrigger>
+    <DropdownMenuContent align="start" sideOffset={6} className="z-[190] grid w-72 max-w-[calc(100vw-32px)] grid-cols-3 gap-1.5 rounded-xl border-white/15 bg-[#181b24]/95 p-2 text-white shadow-xl backdrop-blur-xl">
+      {RIFF_MORPH_GROUPINGS.map(groups => {
+        const label = groups.join('–');
+        const selected = baseGrouping === label;
+        return <DropdownMenuItem key={label} disabled={locked} aria-label={`Morph grouping ${groups.join('-')}`}
+          className="morph-grouping-preset cursor-pointer focus:bg-white/10" style={{color:selected ? color : undefined,borderColor:selected ? `${color}50` : undefined,background:selected ? `${color}12` : undefined}}
+          onSelect={() => onChange(selectRiffMorphGrouping(study,groups))}><MorphGroupingGlyph groups={groups} /><span>{label}</span></DropdownMenuItem>;
+      })}
+    </DropdownMenuContent>
+  </DropdownMenu>;
 
   return <section aria-label="Morph editor" data-guide="morph-overview" data-morph-controls className="space-y-2">
     {morph ? <div className="space-y-2 rounded-xl border p-3" style={{ borderColor: `${color}26`, background: `linear-gradient(145deg, ${color}0d, rgba(17,17,22,.65))` }}>
       <div className="flex items-center justify-between gap-2">
-        <span className="text-[10px] text-white">Accent rhythm</span>
+        {accentRhythmMenu}
         <div className="flex items-center gap-2">
           {onOpenGuide ? <button type="button" onClick={onOpenGuide} aria-label="Open Morph guide" title="Morph guide" className="inline-flex h-7 w-7 items-center justify-center rounded-lg border border-white/10 text-white/60 hover:bg-white/10 focus-visible:outline-2 focus-visible:outline-sky-300"><CircleHelp size={15} /></button> : null}
           <span className="sr-only" aria-live="polite">{study.riff.stepCount} notes · {morph.level === 0 ? 'original' : `${morph.level > 0 ? '+' : ''}${morph.level}`}</span>
@@ -59,42 +72,15 @@ export default function RiffMorphControls({ study, onChange, children, timingCon
           onClick={() => onChange(stopRiffMorph(study))} />
       </div>
     </div> : <div className="space-y-2">
+      {accentRhythmMenu}
       <p className="text-[11px] leading-relaxed text-white/50">Use your accents, or choose a starting grouping.</p>
       <div className="instrument-actions !grid-cols-1"><InstrumentActionButton label="Turn Morph on" detail="Lock the accents · reshape subdivisions" accent={color} emphasis icon={<Power size={19} />} disabled={locked || study.riff.accents.filter((a,i) => a && study.riff.activeSteps[i]).length < 2} onClick={() => onChange(startRiffMorph(study))} /></div>
       {locked ? <p className="text-[10px] text-white/40">Use a single riff with Ending and Overlay off.</p> : null}
     </div>}
 
-    <details data-guide="morph-presets" className={foldClass} open={!morph}>
-      <summary className={summaryClass}>
-        <span>Starting grouping</span>
-        <span className="ml-auto font-mono text-[10px]" style={{ color: morph ? color : undefined }}>{baseGrouping ?? 'Presets'}</span>
-        <ChevronDown size={12} aria-hidden="true" className="shrink-0 transition-transform group-open:rotate-180" />
-      </summary>
-      <div role="group" aria-label="Morph starting groupings" className="grid grid-cols-3 gap-1.5 border-t border-white/[0.06] p-2">
-        {RIFF_MORPH_GROUPINGS.map(groups => {
-          const label = groups.join('–');
-          const selected = baseGrouping === label;
-          return <button key={label} type="button" disabled={locked}
-            className="morph-grouping-preset" aria-pressed={selected} aria-label={`Morph grouping ${groups.join('-')}`}
-            style={{ color: selected ? color : undefined, borderColor: selected ? `${color}50` : undefined, background: selected ? `${color}12` : undefined }}
-            onClick={() => onChange(selectRiffMorphGrouping(study, groups))}>
-            <MorphGroupingGlyph groups={groups} /><span>{label}</span>
-          </button>;
-        })}
-      </div>
-    </details>
-
     {timingControls ? <details className={foldClass}>
       <summary className="cursor-pointer px-3 py-2.5 text-[10px] text-white/65">Bar & restart</summary>
       <div className="space-y-2 border-t border-white/5 p-2">{timingControls}<p className="text-[9px] text-white/35">Bar restarts reset the riff and pulse clocks together. Free lets them continue.</p></div>
-    </details> : null}
-    {morph && children ? <details className={foldClass}>
-      <summary className={summaryClass}>
-        <span>Subdivisions</span>
-        <span className="ml-auto text-[9px] text-white/35">Tap to edit</span>
-        <ChevronDown size={12} aria-hidden="true" className="shrink-0 transition-transform group-open:rotate-180" />
-      </summary>
-      <div className="border-t border-white/[0.06] px-2 pb-2">{children}</div>
     </details> : null}
   </section>;
 }
