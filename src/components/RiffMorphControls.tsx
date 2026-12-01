@@ -1,10 +1,11 @@
 import { chooseModulationSpan } from '../lib/riffModulation';
 import type { ReactNode } from 'react';
-import { ChevronDown, RotateCcw, SlidersHorizontal, Power } from 'lucide-react';
+import { ChevronDown, RotateCcw, SlidersHorizontal, Power, LogOut } from 'lucide-react';
 import type { RiffCycleStudy } from '../lib/riffCycleStudy';
 import { startRiffMorph, stopRiffMorph, setRiffMorphLevel, RIFF_MORPH_GROUPINGS, selectRiffMorphGrouping, setRiffMorphSubdivisions } from '../lib/riffMorph';
-import { StudyShellButton } from './StudyInstrumentShell';
-import { DropdownMenu, DropdownMenuTrigger, DropdownMenuContent, DropdownMenuItem, DropdownMenuCheckboxItem, DropdownMenuSeparator } from './ui/dropdown-menu';
+import InstrumentActionButton from './InstrumentActionButton';
+import './RiffMorphControls.css';
+import { DropdownMenu, DropdownMenuTrigger, DropdownMenuContent, DropdownMenuItem, DropdownMenuCheckboxItem } from './ui/dropdown-menu';
 
 export default function RiffMorphControls({ study, onChange, children, timingControls }: {
   study: RiffCycleStudy; onChange: (study: RiffCycleStudy) => void; children?: ReactNode; timingControls?: ReactNode;
@@ -23,21 +24,8 @@ export default function RiffMorphControls({ study, onChange, children, timingCon
     {morph ? <div className="space-y-2 rounded-xl border p-3" style={{ borderColor: `${color}26`, background: `linear-gradient(145deg, ${color}0d, rgba(17,17,22,.65))` }}>
       <div className="flex items-center justify-between gap-2">
         <span className="text-[10px] text-white">Accent rhythm</span>
-        <span className="text-[9px] font-mono text-white/40" aria-live="polite">{study.riff.stepCount} notes · {morph.level === 0 ? 'original' : `${morph.level > 0 ? '+' : ''}${morph.level}`}</span>
-      </div>
-      <div className="flex items-center gap-2">
-        <StudyShellButton size="square" className="!h-8 !w-9 !rounded-lg !tracking-normal" aria-label="Contract morph"
-          disabled={Math.min(...morph.groups) + morph.level <= 1 || study.riff.stepCount - morph.groups.length < 3}
-          onClick={() => onChange(setRiffMorphLevel(study, morph.level - 1))}>−1</StudyShellButton>
-        <output aria-label="Current morph grouping" aria-live="polite" title={grouping} className="min-w-0 flex-1 truncate rounded-lg border px-1 py-1.5 text-center text-[13px] font-mono font-semibold" style={{ color, background: `${color}12`, borderColor: `${color}30` }}>{grouping}</output>
-        <StudyShellButton size="square" className="!h-8 !w-9 !rounded-lg !tracking-normal" aria-label="Expand morph"
-          disabled={study.riff.stepCount + morph.groups.length > 96}
-          onClick={() => onChange(setRiffMorphLevel(study, morph.level + 1))}>+1</StudyShellButton>
-      </div>
-      <div className="flex items-center justify-between gap-2">
-        <button type="button" className="inline-flex min-h-7 items-center gap-1.5 rounded-lg px-1 text-[10px] text-white/45 transition hover:bg-white/5 hover:text-white/80 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/25" onClick={() => onChange(setRiffMorphLevel(study, 0))}>
-          <RotateCcw size={11} aria-hidden="true" />Original
-        </button>
+        <div className="flex items-center gap-2">
+          <span className="text-[9px] font-mono text-white/40" aria-live="polite">{study.riff.stepCount} notes · {morph.level === 0 ? 'original' : `${morph.level > 0 ? '+' : ''}${morph.level}`}</span>
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
             <button type="button" aria-label="Morph tools" className="inline-flex min-h-7 items-center gap-1.5 rounded-lg border border-white/10 bg-white/[0.035] px-2 text-[10px] text-white/60 transition hover:bg-white/[0.06] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/25">
@@ -48,14 +36,29 @@ export default function RiffMorphControls({ study, onChange, children, timingCon
             <DropdownMenuCheckboxItem className={menuClass} checked={Boolean(study.showPhraseGroupings)} onCheckedChange={checked => onChange({ ...study, showPhraseGroupings: checked })}>Grouping</DropdownMenuCheckboxItem>
             <DropdownMenuCheckboxItem className={menuClass} checked={subdivisionsOn} onCheckedChange={checked => onChange(setRiffMorphSubdivisions(study, checked))}>Subdivision sound</DropdownMenuCheckboxItem>
             <DropdownMenuItem className={menuClass} onSelect={() => onChange(chooseModulationSpan(study,0,Math.min(3,study.riff.stepCount-1)))}>Modulate this riff</DropdownMenuItem>
-            <DropdownMenuSeparator className="bg-white/10" />
-            <DropdownMenuItem className={`${menuClass} text-white/60`} onSelect={() => onChange(stopRiffMorph(study))}><Power size={12} aria-hidden="true" />Turn Morph off</DropdownMenuItem>
           </DropdownMenuContent>
         </DropdownMenu>
+        </div>
+      </div>
+      <output aria-label="Current morph grouping" aria-live="polite" title={grouping} className="block truncate rounded-lg border px-2 py-2 text-center text-[14px] font-mono font-semibold" style={{ color, background: `${color}12`, borderColor: `${color}30` }}>{grouping}</output>
+      <div className="instrument-actions">
+        <InstrumentActionButton label="Contract" detail="−1 in each group" accent={color} icon={<MorphDensityGlyph expanded={false} />}
+          aria-label="Contract morph" disabled={Math.min(...morph.groups) + morph.level <= 1 || study.riff.stepCount - morph.groups.length < 3}
+          onClick={() => onChange(setRiffMorphLevel(study, morph.level - 1))} />
+        <InstrumentActionButton label="Expand" detail="+1 in each group" accent={color} emphasis icon={<MorphDensityGlyph expanded />}
+          aria-label="Expand morph" disabled={study.riff.stepCount + morph.groups.length > 96}
+          onClick={() => onChange(setRiffMorphLevel(study, morph.level + 1))} />
+      </div>
+      <div className="instrument-actions">
+        <InstrumentActionButton density="compact" label="Original" detail="Reset grouping" accent={color}
+          aria-label="Reset Morph to original" icon={<RotateCcw size={16} />} onClick={() => onChange(setRiffMorphLevel(study, 0))} />
+        <InstrumentActionButton density="compact" label="Exit Morph" detail="Restore base riff" accent={color}
+          aria-label="Exit Morph" title="Turn Morph off and restore the original riff" icon={<LogOut size={16} />}
+          onClick={() => onChange(stopRiffMorph(study))} />
       </div>
     </div> : <div className="space-y-2">
       <p className="text-[11px] leading-relaxed text-white/50">Use your accents, or choose a starting grouping.</p>
-      <StudyShellButton size="compact" tone="amber" className="w-full" disabled={locked || study.riff.accents.filter((a,i) => a && study.riff.activeSteps[i]).length < 2} onClick={() => onChange(startRiffMorph(study))}>Turn Morph on</StudyShellButton>
+      <div className="instrument-actions !grid-cols-1"><InstrumentActionButton label="Turn Morph on" detail="Lock the accents · reshape subdivisions" accent={color} emphasis icon={<Power size={19} />} disabled={locked || study.riff.accents.filter((a,i) => a && study.riff.activeSteps[i]).length < 2} onClick={() => onChange(startRiffMorph(study))} /></div>
       {locked ? <p className="text-[10px] text-white/40">Use a single riff with Ending and Overlay off.</p> : null}
     </div>}
 
@@ -69,10 +72,12 @@ export default function RiffMorphControls({ study, onChange, children, timingCon
         {RIFF_MORPH_GROUPINGS.map(groups => {
           const label = groups.join('–');
           const selected = baseGrouping === label;
-          return <StudyShellButton key={label} size="compact" tone="amber" highlighted={selected} disabled={locked}
-            className="min-w-0 !rounded-lg !px-1 !tracking-normal" aria-pressed={selected} aria-label={`Morph grouping ${groups.join('-')}`}
-            style={selected ? { color, background: `${color}12`, borderColor: `${color}30` } : undefined}
-            onClick={() => onChange(selectRiffMorphGrouping(study, groups))}>{label}</StudyShellButton>;
+          return <button key={label} type="button" disabled={locked}
+            className="morph-grouping-preset" aria-pressed={selected} aria-label={`Morph grouping ${groups.join('-')}`}
+            style={{ color: selected ? color : undefined, borderColor: selected ? `${color}50` : undefined, background: selected ? `${color}12` : undefined }}
+            onClick={() => onChange(selectRiffMorphGrouping(study, groups))}>
+            <MorphGroupingGlyph groups={groups} /><span>{label}</span>
+          </button>;
         })}
       </div>
     </details>
@@ -90,4 +95,33 @@ export default function RiffMorphControls({ study, onChange, children, timingCon
       <div className="border-t border-white/[0.06] px-2 pb-2">{children}</div>
     </details> : null}
   </section>;
+}
+
+
+function MorphDensityGlyph({ expanded }: { expanded: boolean }) {
+  const anchors = [[16,4],[28,25],[4,25]];
+  const divisions = expanded ? 4 : 2;
+  return <svg viewBox="0 0 32 32" width="30" height="30" fill="none">
+    <path d="M16 4L28 25H4Z" stroke="currentColor" strokeWidth="1" opacity=".45" />
+    {anchors.map(([x,y],i)=><circle key={`anchor-${i}`} cx={x} cy={y} r="2.1" fill="currentColor" />)}
+    {anchors.flatMap(([x,y],i)=>Array.from({length:divisions-1},(_,j)=>{
+      const t=(j+1)/divisions, next=anchors[(i+1)%anchors.length];
+      return <circle key={`${i}-${j}`} cx={x+(next[0]-x)*t} cy={y+(next[1]-y)*t} r="1.1" fill="currentColor" opacity=".7" />;
+    }))}
+  </svg>;
+}
+
+function MorphGroupingGlyph({ groups }: { groups: readonly number[] }) {
+  const total=groups.reduce((sum,n)=>sum+n,0);
+  let cursor=0;
+  const points=groups.map(n=>{
+    const angle=cursor/total*Math.PI*2-Math.PI/2;
+    cursor+=n;
+    return [16+Math.cos(angle)*11,16+Math.sin(angle)*11];
+  });
+  return <svg viewBox="0 0 32 32" width="22" height="22" fill="none" aria-hidden="true">
+    <circle cx="16" cy="16" r="11" stroke="currentColor" opacity=".17" />
+    <polygon points={points.map(p=>p.join(',')).join(' ')} stroke="currentColor" strokeWidth="1.2" fill="currentColor" fillOpacity=".06" />
+    {points.map(([x,y],i)=><circle key={i} cx={x} cy={y} r="1.7" fill="currentColor" />)}
+  </svg>;
 }

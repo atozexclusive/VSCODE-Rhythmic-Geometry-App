@@ -3,8 +3,9 @@ import { useId, useState, type ReactNode } from 'react';
 import { StudyShellButton } from './StudyInstrumentShell';
 import type { RiffCycleStudy } from '../lib/riffCycleStudy';
 
-export default function RiffShapeEditor({ study, onStepCount, onEndingLength, onToggleEnding, bar, riffSteps, endingSteps, sequencer, patternTools, riffStepLabel = 'Riff Steps', guideTab, morphEditor, modulationEditor }: {
+export default function RiffShapeEditor({ study, onStepCount, onEndingLength, onToggleEnding, bar, riffSteps, endingSteps, sequencer, patternTools, riffStepLabel = 'Riff Steps', guideTab, morphEditor, modulationEditor, voicesEditor }: {
   study: RiffCycleStudy;
+  voicesEditor?: ReactNode;
   morphEditor?: ReactNode;
   modulationEditor?: ReactNode;
   guideTab?: 'riff' | 'bar' | 'ending';
@@ -37,6 +38,7 @@ export default function RiffShapeEditor({ study, onStepCount, onEndingLength, on
     <div id={`${id}-panel`} data-guide={`canvas-editor-${tab}`} role="tabpanel" aria-labelledby={`${id}-tab-${tab}`}
       className={`riff-shape-editor-panel mt-3 space-y-3 ${tab === 'riff' && sequencer ? 'riff-shape-editor-sequence' : 'rounded-xl border p-3'}`}
       style={tab === 'riff' && sequencer ? undefined : { borderColor: `${accent}26`, background: `linear-gradient(145deg, ${accent}0d, rgba(17,17,22,.65))` }}>
+      {tab === 'riff' ? voicesEditor : null}
       {tab === 'bar' ? bar : tab === 'riff' && sequencer ? sequencer(study.riffSequenceEnabled ? stepControls :
         <div className="riff-standalone-step-editor space-y-3 rounded-xl border p-3" style={{ borderColor: `${accent}26`, background: `linear-gradient(145deg, ${accent}0d, rgba(17,17,22,.65))` }}>{stepControls}</div>
       ) : stepControls}

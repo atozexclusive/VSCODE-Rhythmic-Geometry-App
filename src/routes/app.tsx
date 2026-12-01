@@ -1,5 +1,7 @@
 import RiffModulationControls from '../components/RiffModulationControls';
 import RiffMorphControls from '../components/RiffMorphControls';
+import RiffVoiceOptions from '../components/RiffVoiceOptions';
+import InstrumentActionButton from '../components/InstrumentActionButton';
 import { SYMMETRY_SCENES, createSymmetryPreview } from '../lib/symmetryScenes';
 import { PLANETARY_SCENES } from '../lib/planetaryScenes';
 import RiffLaneOptions from '../components/RiffLaneOptions';
@@ -4848,9 +4850,10 @@ function RiffCellSequenceEditor({
                   disabled={!canAddCell}
                   className={`cell-library-add ${compact ? 'h-8 w-8' : 'h-9 w-9'} inline-flex items-center justify-center rounded-lg border transition-transform active:scale-[0.97] disabled:opacity-40`}
                   style={{
-                    background: 'rgba(255,255,255,0.045)',
-                    borderColor: 'rgba(255,255,255,0.12)',
-                    color: 'rgba(255,255,255,0.7)',
+                    background: `linear-gradient(145deg, ${selectedCellColor}12, rgba(255,255,255,.025))`,
+                    borderColor: `${selectedCellColor}40`,
+                    boxShadow: 'inset 0 1px 0 #ffffff08',
+                    color: selectedCellColor,
                   }}
                   aria-label="Add riff cell"
                 >
@@ -5131,39 +5134,13 @@ function RiffCellSequenceEditor({
 
             </div>
 
-            <div className="cell-order-actions grid grid-cols-3 gap-1">
-              <button
-                type="button"
-                onClick={onAddPhrase}
-                className="w-full rounded-lg border px-2 py-1.5 text-[8px] font-mono uppercase tracking-[0.13em] transition-transform active:scale-[0.98]"
-                style={{
-                  background: 'rgba(255,255,255,0.035)',
-                  borderColor: 'rgba(255,255,255,0.1)',
-                  color: 'rgba(255,255,255,0.58)',
-                }}
-              >
-                + Phrase
-              </button>
-              <StudyShellButton
-                size="compact"
-                tone="neutral"
-                className="!h-[1.55rem] rounded-lg text-[8.5px]"
-                icon={<RotateCcw size={13} />}
-                onClick={onRemoveLastCell}
-                disabled={selectedPhraseEntryCount <= 0}
-              >
-                Undo
-              </StudyShellButton>
-              <StudyShellButton
-                size="compact"
-                tone="neutral"
-                className="!h-[1.55rem] rounded-lg text-[8.5px]"
-                icon={<Eraser size={13} />}
-                onClick={onResetSequence}
-                disabled={selectedPhraseEntryCount <= 0}
-              >
-                Clear
-              </StudyShellButton>
+            <div className="instrument-actions cell-order-actions !grid-cols-3">
+              <InstrumentActionButton density="compact" label="Phrase" detail="New section" emphasis accent={selectedCellColor}
+                aria-label="Add phrase" icon={<Plus size={16} />} onClick={onAddPhrase} />
+              <InstrumentActionButton density="compact" label="Undo" detail="Last cell" accent={selectedCellColor}
+                icon={<RotateCcw size={15} />} onClick={onRemoveLastCell} disabled={selectedPhraseEntryCount <= 0} />
+              <InstrumentActionButton density="compact" label="Clear" detail="This phrase" accent="#fb7185"
+                icon={<Eraser size={15} />} onClick={onResetSequence} disabled={selectedPhraseEntryCount <= 0} />
             </div>
 
             <div data-guide="riff-cell-timing" className="cell-timing space-y-1">
@@ -5205,7 +5182,7 @@ function RiffCellSequenceEditor({
                     }}
                     title={chainEnabled ? 'Phrases play linearly' : 'The current global restart behavior is unchanged'}
                   >
-                    Chain
+                    <span className="inline-flex items-center gap-1"><Link2 size={11} aria-hidden="true" />Chain<span aria-hidden="true" className={`h-1 w-1 rounded-full ${chainEnabled ? 'bg-sky-200 shadow-[0_0_5px_#7dd3fc80]' : 'bg-white/20'}`} /></span>
                   </button>
                 </div>
               </div>
@@ -15695,6 +15672,7 @@ function OrbitalPolymeter() {
     value={riffEditableColor} onChange={handleSetRiffEditableColor}
     label="Edit riff color" popoverZIndex={180} locked={colorEditingLocked} onLockedClick={() => openProPrompt('color-editing')} />;
   const handleRiffMorphChange = (next: RiffCycleStudy) => {
+    if (next.morph || next.modulation) { setRiffVoicesOpen(false); setActiveRiffVoice('riff'); }
     if (Boolean(next.morph) !== Boolean(riffCycleStudy.morph) || next.morph?.groups.join('-') !== riffCycleStudy.morph?.groups.join('-') || (next.modulation?.resetVersion ?? 0) > (riffCycleStudy.modulation?.resetVersion ?? 0)) setRiffCycleRestartToken(value => value + 1);
     setRiffCycleStudy(next);
     setSelectedRiffCycleStep(null);
@@ -15729,12 +15707,36 @@ function OrbitalPolymeter() {
       color={riffCycleStudy.riff.color} selectedStepIndex={selectedRiffCycleStep} labelPrefix="modulation"
       onPressStep={index => { handleSelectRiffCycleStep(index); handleToggleRiffCycleStep(index); }} />
   </RiffModulationControls>;
-  const riffShapeEditor = <RiffShapeEditor modulationEditor={riffModulationEditor} morphEditor={riffMorphEditor}
+  const riffVoicesEditor = riffVoicesOpen && !riffVoicesLocked ? <RiffVoiceOptions
+    voice={activeRiffVoice} instrument={selectedRiffVoiceInstrument} scope={riffEditableLabel}
+    beatCount={riffCycleStudy.reference.numerator} events={riffEditableVoiceEvents}
+    accentControls={riffVoiceAccentControl}
+    onClose={() => { setRiffVoicesOpen(false); setActiveRiffVoice('riff'); setSelectedRiffCycleStep(null); }}
+    onSelectVoice={voice => {
+      setActiveRiffVoice(voice);
+      if (voice === 'guitar') setSelectedRiffVoiceInstrument('guitar');
+      if (voice === 'drums' && selectedRiffVoiceInstrument === 'guitar') setSelectedRiffVoiceInstrument('snare');
+      setSelectedRiffCycleStep(null);
+    }}
+    onSelectInstrument={instrument => { setSelectedRiffVoiceInstrument(instrument); setSelectedRiffCycleStep(null); }}
+    onToggleBeat={handleToggleRiffVoiceBeat}
+    guitarControls={<div className="space-y-2">
+      <StudyShellButton size="compact" tone="green" highlighted={riffGuitarPitchMode} aria-pressed={riffGuitarPitchMode}
+        onClick={handleToggleGuitarPitchMode} className="w-full !h-8 !rounded-lg !text-[9px]">Pitch</StudyShellButton>
+      {riffGuitarPitchMode ? <>
+        <p className="text-[9px] text-emerald-200/60">{guitarPitchArmed ? 'Tap a step to place or change its note.' : 'Choose a note, then tap a step.'}</p>
+        <GuitarPitchPicker midiNote={selectedGuitarMidiNote} onChange={handleSetSelectedGuitarPitch} compact />
+      </> : null}
+    </div>}
+  /> : null;
+  const riffShapeEditor = <RiffShapeEditor voicesEditor={riffVoicesEditor} modulationEditor={riffModulationEditor} morphEditor={riffMorphEditor}
     guideTab={helpOpen && helpContext === 'surface' ? currentGuideStep?.target === 'canvas-editor-bar' ? 'bar' : currentGuideStep?.target === 'canvas-editor-ending' ? 'ending' : currentGuideStep?.target.startsWith('canvas-editor-') ? 'riff' : undefined : undefined}
     study={riffSelectedSequenceCell ? { ...riffCycleStudy, reference: riffEditableReference, riff: { ...riffCycleStudy.riff, ...riffSelectedSequenceCell } } : riffCycleStudy}
     patternTools={<div className="space-y-2">
       <RiffPatternToolbar morphStudy={riffCycleStudy} onMorphChange={handleRiffMorphChange} guideTarget="canvas-editor-tools"
         patternToolsLocked={riffPatternToolsLocked}
+        patternActionsDisabled={activeRiffVoice !== 'riff'}
+        clearLabel={activeRiffVoice === 'riff' ? 'Clear riff' : `Clear ${activeRiffVoice === 'guitar' ? 'guitar' : selectedRiffVoiceInstrument}`}
         voicesLocked={riffVoicesLocked}
         voicesOpen={riffVoicesOpen}
         clearDisabled={riffGuitarPitchMode}
@@ -15751,7 +15753,7 @@ function OrbitalPolymeter() {
         onLockedVoices={() => openProPrompt('riff-voices')}
       />
     </div>}
-    riffStepLabel={riffSelectedSequenceCell ? `Cell ${riffSelectedSequenceCell.label} Steps` : 'Riff Steps'}
+    riffStepLabel={activeRiffVoice === 'riff' ? riffSelectedSequenceCell ? `Cell ${riffSelectedSequenceCell.label} Steps` : 'Riff Steps' : `${riffRollLabel} Steps`}
     sequencer={RIFF_CELL_SEQUENCE_FEATURE_ENABLED ? (stepEditor) => <div className="space-y-3"><RiffCellSequenceEditor
                               stepEditor={riffCycleStudy.riffSequenceEnabled ? stepEditor : null}
                     onOpenGuide={() => openStartGuide('cell-sequencer')}
@@ -15788,9 +15790,14 @@ function OrbitalPolymeter() {
     onStepCount={handleSetRiffPhraseStepCount} onEndingLength={handleSetRiffLandingLength} onToggleEnding={handleToggleRiffLandingEdit}
     endingSteps={<RiffRollEditor compact activeSteps={riffLandingRollSteps} accents={riffLandingRollAccents}
       color="#7FD7FF" selectedStepIndex={null} labelPrefix="ending" onPressStep={index => handleSetRiffLandingStepActive(index, !riffLandingRollSteps[index])} onLongPressStep={handleToggleRiffLandingAccent} />}
-    riffSteps={<RiffRollEditor compact activeSteps={riffSelectedSequenceCell?.activeSteps ?? riffCycleStudy.riff.activeSteps}
-      accents={riffSelectedSequenceCell?.accents ?? riffCycleStudy.riff.accents} color={riffSelectedSequenceCell?.color ?? riffCycleStudy.riff.color}
-      selectedStepIndex={selectedRiffCycleStep} labelPrefix="riff" onPressStep={index => { handleSelectRiffCycleStep(index); handleToggleRiffCycleStep(index); }} onLongPressStep={handleToggleRiffCycleAccent} />}
+    riffSteps={<RiffRollEditor compact activeSteps={riffRollActiveSteps} accents={riffRollAccents} color={riffRollColor}
+      stepBottomLabels={riffRollStepBottomLabels} selectedStepIndex={selectedRiffCycleStep}
+      labelPrefix={activeRiffVoice === 'riff' ? 'riff' : activeRiffVoice === 'guitar' ? 'guitar' : selectedRiffVoiceInstrument}
+      onPressStep={index => {
+        handleSelectRiffCycleStep(index);
+        if (activeRiffVoice === 'riff') handleToggleRiffCycleStep(index);
+        else handleToggleRiffVoiceSubdivision(index);
+      }} onLongPressStep={activeRiffVoice === 'riff' ? handleToggleRiffCycleAccent : undefined} />}
     bar={riffTransformationBarEditor} />;
   const orbitCanvasColors = (
     <ShapeColorControls title="Orbit Colors"

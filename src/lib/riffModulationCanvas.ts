@@ -111,7 +111,7 @@ export function drawRiffModulationGeometry(ctx: CanvasRenderingContext2D, study:
   }
   ctx.font = '9px "SF Mono", monospace'; ctx.fillStyle = `${color}aa`;
   const riffLabel = `RIFF · ${study.riff.stepCount} STEPS`;
-  const riffLabelY = cy + riffRadius + 28;
+  const riffLabelY = cy + riffRadius + 26;
   ctx.fillText(riffLabel,cx,riffLabelY);
   const labelY = cy + outerRadius + 25;
   ctx.font = '11px "SF Mono", monospace'; ctx.fillStyle = '#7dd3fc';

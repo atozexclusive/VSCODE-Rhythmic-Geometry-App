@@ -1,0 +1,22 @@
+.morph-grouping-preset {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  min-width: 0;
+  min-height: 36px;
+  padding: 4px;
+  border: 1px solid #ffffff14;
+  border-radius: 8px;
+  color: #cbd5e1a6;
+  background: linear-gradient(135deg,#ffffff08,#ffffff02);
+  font: 10px 'SF Mono', monospace;
+  cursor: pointer;
+  transition: border-color 160ms, color 160ms, transform 160ms;
+}
+.morph-grouping-preset svg { flex-shrink: 0; }
+.morph-grouping-preset:hover:not(:disabled) { color: #f1f5f9; border-color: #ffffff38; }
+.morph-grouping-preset:active:not(:disabled) { transform: translateY(1px); }
+.morph-grouping-preset:focus-visible { outline: 2px solid currentColor; outline-offset: 2px; }
+.morph-grouping-preset:disabled { opacity: .35; cursor: not-allowed; }
+@media (prefers-reduced-motion: reduce) { .morph-grouping-preset { transition: none; } }

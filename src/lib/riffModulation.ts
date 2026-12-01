@@ -274,8 +274,12 @@ export function resetModulation(study: RiffCycleStudy): RiffCycleStudy {
 }
 
 export function modulationBeatCaption(study: RiffCycleStudy): string {
-  const { sourceBeats, newBeats } = modulationRelationship(study);
-  return `Same time: ${sourceBeats} old ${sourceBeats === 1 ? 'beat' : 'beats'} = ${newBeats} new ${newBeats === 1 ? 'beat' : 'beats'}`;
+  const m = study.modulation;
+  if (!m) return '';
+  const subdivision = m.groupingSubdivision ?? study.reference.subdivision;
+  const duration = m.pulseSteps * 4 / m.beatValue;
+  const count = Number((duration / (modulationRelationship(study).sourceSteps * 4 / subdivision)).toFixed(2));
+  return `${count} ${modulationNoteName(subdivision, count)} = new pulse`;
 }
 
 

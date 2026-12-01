@@ -1,0 +1,77 @@
+.instrument-actions {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 7px;
+}
+
+.instrument-actions .instrument-action {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  min-height: 50px;
+  padding: 8px;
+  border: 1px solid rgba(255,255,255,.12);
+  border-radius: 11px;
+  background: linear-gradient(145deg, rgba(255,255,255,.065), rgba(255,255,255,.015));
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.045);
+  color: #d5dee8;
+  text-align: left;
+  cursor: pointer;
+  transition: border-color 160ms, background 160ms, box-shadow 160ms, transform 160ms;
+}
+
+.instrument-actions .instrument-action-primary {
+  border-color: color-mix(in srgb, var(--instrument-accent, #7dd3fc) 28%, transparent);
+  background: linear-gradient(120deg, color-mix(in srgb, var(--instrument-accent, #7dd3fc) 13%, transparent), color-mix(in srgb, var(--instrument-accent, #7dd3fc) 2.5%, transparent));
+  color: color-mix(in srgb, var(--instrument-accent, #7dd3fc) 70%, white);
+}
+
+.instrument-action-icon {
+  position: relative;
+  display: grid;
+  place-items: center;
+  flex: 0 0 30px;
+  width: 30px;
+  height: 30px;
+  border-radius: 8px;
+  background: rgba(0,0,0,.18);
+  color: var(--instrument-accent, #7dd3fc);
+}
+
+.instrument-action-copy { display: flex; min-width: 0; flex-direction: column; gap: 3px; }
+.instrument-action-copy strong { font-size: 11px; font-weight: 550; line-height: 1; letter-spacing: .015em; }
+.instrument-action-copy small { font-size: 8px; font-weight: 400; line-height: 1.15; color: rgba(203,213,225,.55); }
+.instrument-action-primary small { color: color-mix(in srgb, var(--instrument-accent, #7dd3fc) 65%, transparent); font-variant-numeric: tabular-nums; }
+
+.instrument-actions .instrument-action[aria-pressed="true"] {
+  border-color: color-mix(in srgb, var(--instrument-accent, #7dd3fc) 40%, transparent);
+  background: linear-gradient(120deg, color-mix(in srgb, var(--instrument-accent, #7dd3fc) 14%, transparent), color-mix(in srgb, var(--instrument-accent, #7dd3fc) 4%, transparent));
+  box-shadow: inset 0 1px 0 #ffffff0b, 0 0 14px #38bdf80a;
+}
+
+@media (hover: hover) {
+  .instrument-actions .instrument-action:not(:disabled):hover {
+    transform: translateY(-1px);
+    border-color: color-mix(in srgb, var(--instrument-accent, #7dd3fc) 50%, transparent);
+    box-shadow: inset 0 1px 0 #ffffff0d, 0 3px 14px #38bdf80d;
+  }
+}
+.instrument-actions .instrument-action:not(:disabled):active { transform: translateY(1px); }
+.instrument-actions .instrument-action:focus-visible { outline: 2px solid var(--instrument-accent, #7dd3fc); outline-offset: 3px; }
+.instrument-actions .instrument-action:disabled { opacity: .35; cursor: not-allowed; }
+@media (prefers-reduced-motion: reduce) {
+  .instrument-actions .instrument-action { transition: none; }
+}
+
+.instrument-actions .instrument-action[data-density="compact"] { min-height: 40px; padding: 6px; gap: 5px; }
+.instrument-action[data-density="compact"] .instrument-action-icon { flex-basis: 23px; width: 23px; height: 25px; border-radius: 6px; }
+.instrument-action[data-density="compact"] .instrument-action-copy strong { font-size: 9px; }
+.instrument-action[data-density="compact"] .instrument-action-copy small { font-size: 7px; }
+/* Keep the shared actions legible inside the compact sequencer editor. */
+[data-cell-sequencer] .instrument-actions.cell-order-actions button.instrument-action {
+  height: auto !important; min-height: 42px !important; padding: 6px !important;
+  border-radius: 9px; text-transform: none; letter-spacing: normal;
+}
+[data-cell-sequencer] .instrument-actions.cell-order-actions .instrument-action-copy strong { font-size: 9px !important; }

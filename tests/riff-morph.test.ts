@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { startRiffMorph, stopRiffMorph, setRiffMorphLevel, riffMorphEvents, riffStepPosition } from '../src/lib/riffMorph.ts';
+import { enterRiffMorph, riffMorphCaption, startRiffMorph, stopRiffMorph, setRiffMorphLevel, riffMorphEvents, riffStepPosition } from '../src/lib/riffMorph.ts';
 import { createReferenceMeter, type RiffCycleStudy } from '../src/lib/riffCycleStudy';
 
 const fixture = () => ({
@@ -42,4 +42,31 @@ test('nonzero first accent wraps correctly without duplicate events at loop boun
   const split=[...riffMorphEvents(m,-1e-6,10),...riffMorphEvents(m,10,20)];
   assert.deepEqual(split,all);
   assert.deepEqual(all.filter(e=>e.accented).map(e=>e.time),[2,5,8,12,15,18]);
+});
+
+
+test('direct Morph entry skips setup and preserves an unaccented riff on exit',()=>{
+  const source=fixture();
+  const unaccented={...source,riff:{...source.riff,stepCount:7,activeSteps:[true,false,true,false,true,true,false],accents:[true,false,false,false,false,false,false]}};
+  const entered=enterRiffMorph(unaccented);
+  assert.equal(entered.riff.stepCount,7);
+  assert.deepEqual(entered.morph?.groups,[2,2,3]);
+  assert.deepEqual(stopRiffMorph(setRiffMorphLevel(entered,1)).riff,unaccented.riff);
+  const existing=enterRiffMorph(source);
+  assert.deepEqual(existing.morph?.anchors,[0,3,6]);
+  assert.equal(existing.morph?.entryRiff,undefined);
+  assert.equal(enterRiffMorph({...source,riffSequenceEnabled:true}).morph,undefined);
+});
+
+
+test('Morph captions explain the fixed rhythm and changing subdivision density',()=>{
+  const original=startRiffMorph(fixture());
+  assert.deepEqual(riffMorphCaption(original),{
+    title:'MORPH',detail:'10 steps · Grouped as 3 - 3 - 4',
+  });
+  assert.deepEqual(riffMorphCaption(setRiffMorphLevel(original,1)),{
+    title:'MORPH',detail:'13 steps · Grouped as 4 - 4 - 5',
+  });
+  assert.equal(riffMorphCaption(setRiffMorphLevel(original,-1))?.detail,'7 steps · Grouped as 2 - 2 - 3');
+  assert.equal(riffMorphCaption(fixture()),null);
 });

@@ -177,8 +177,11 @@ test('back to original restores the session entry after fitting and chained modu
 
 test('canvas caption describes equal durations rather than unexplained grid counts',()=>{
   const selected=chooseModulationSpan(base(),0,3);
-  assert.equal(modulationBeatCaption(selected),'Same time: 3 old beats = 4 new beats');
-  assert.equal(modulationBeatCaption(chooseModulationSpan(base(),0,4)),'Same time: 1 old beat = 1 new beat');
+  assert.equal(modulationBeatCaption(selected),'3 sixteenth notes = new pulse');
+  assert.equal(modulationBeatCaption(chooseModulationSpan(base(),0,4)),'4 sixteenth notes = new pulse');
+  assert.equal(modulationBeatCaption(adoptModulation(selected)),'3 sixteenth notes = new pulse');
+  const eighths = {...base(), reference: {...base().reference, subdivision: 8 as const}};
+  assert.equal(modulationBeatCaption(chooseModulationSteps(eighths,3)),'3 eighth notes = new pulse');
 });
 
 

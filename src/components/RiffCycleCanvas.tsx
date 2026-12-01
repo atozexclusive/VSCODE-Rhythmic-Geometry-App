@@ -2,7 +2,7 @@ import { transformedRiffEvents } from '../lib/riffTransformTiming';
 import { getVoiceImpactIntensity, drawVoiceImpactBloom, REFERENCE_BEAT_FLASH_DURATION, riffAttackDuration } from '../lib/riffImpact';
 import { modulationClickEvents, modulationRelationship, modulationPlaybackStage } from '../lib/riffModulation';
 import { drawRiffModulationGeometry } from '../lib/riffModulationCanvas';
-import { riffStepPosition } from '../lib/riffMorph';
+import { riffStepPosition, riffMorphCaption } from '../lib/riffMorph';
 import CanvasEditorDialog from './CanvasEditorDialog';
 import { createPortal } from 'react-dom';
 import { drawRhythmContour } from '../lib/rhythmContour';
@@ -2951,6 +2951,23 @@ export default function RiffCycleCanvas({
       }
       ctx.restore();
     }
+    const morphCaption = riffMorphCaption(currentStudy);
+    if (morphCaption) {
+      const labelY = metrics.circleCenterY + metrics.innerRadius + 34;
+      const labelWidth = Math.max(220, metrics.innerRadius * 2.5);
+      ctx.save();
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.shadowBlur = 0;
+      ctx.globalAlpha = 1;
+      ctx.font = '11px "SF Mono", monospace';
+      ctx.fillStyle = activeRiffColor;
+      ctx.fillText(morphCaption.title, metrics.circleCenterX, labelY, labelWidth);
+      ctx.font = '9px "SF Mono", monospace';
+      ctx.fillStyle = 'rgba(255,255,255,.78)';
+      ctx.fillText(morphCaption.detail, metrics.circleCenterX, labelY + 17, labelWidth);
+      ctx.restore();
+    }
   }, []);
 
   useEffect(() => {
@@ -3914,7 +3931,7 @@ export default function RiffCycleCanvas({
       className={className ?? 'absolute inset-0 h-full w-full'}
       tabIndex={shapeEditor ? 0 : undefined}
       title={shapeEditor ? 'Tap the shape to edit Riff, Bar, Ending and color' : undefined}
-      aria-label={shapeEditor ? (study.modulation ? `Riff modulation canvas. ${modulationPlaybackStage(study) === 'original' ? 'Original pulse and riff are highlighted; the proposed pulse stays visible but dimmed. Preview plays both pulses.' : `${modulationRelationship(study).sourceBeats} original beats and ${modulationRelationship(study).newBeats} new beats share one subdivision grid. The new pulse is ${study.modulation.adopted ? 'the main shape' : 'the inner shape'}.`} Tap or press Enter to edit.` : 'Riff canvas. Tap the shape to open the editor, or press Enter. Tap nodes to edit hits.') : undefined}
+      aria-label={shapeEditor ? (study.modulation ? `Riff modulation canvas. ${modulationPlaybackStage(study) === 'original' ? 'Original pulse and riff are highlighted; the proposed pulse stays visible but dimmed. Preview plays both pulses.' : `${modulationRelationship(study).sourceBeats} original beats and ${modulationRelationship(study).newBeats} new beats share one subdivision grid. The new pulse is ${study.modulation.adopted ? 'the main shape' : 'the inner shape'}.`} Tap or press Enter to edit.` : study.morph ? `Riff Morph canvas. ${Object.values(riffMorphCaption(study) ?? {}).join('. ')}. Tap or press Enter to edit.` : 'Riff canvas. Tap the shape to open the editor, or press Enter. Tap nodes to edit hits.') : undefined}
       onKeyDown={event => { if (shapeEditor && (event.key === 'Enter' || event.key === ' ')) { event.preventDefault(); requestShapeEditor(); } }}
       style={{ touchAction: 'none' }}
     />

@@ -3,6 +3,7 @@ import type { RiffCycleStudy, RiffPhrase } from './riffCycleStudy';
 
 export interface RiffMorphState {
   original: RiffPhrase;
+  entryRiff?: RiffPhrase;
   reference: RiffCycleStudy['reference'];
   settings: Pick<RiffCycleStudy, 'showReferenceRing' | 'referenceSoundEnabled' | 'backbeatSoundEnabled' | 'subdivisionSoundEnabled' | 'pulseLayerVisible' | 'pulseLayerEnabled' | 'viewMode' | 'showPhraseBounds' | 'showAlignmentMarkers' | 'showPhraseGroupings'>;
   anchors: number[];
@@ -28,10 +29,28 @@ export function startRiffMorph(study: RiffCycleStudy): RiffCycleStudy {
     showPhraseBounds: false, showAlignmentMarkers: false, showPhraseGroupings: true, viewMode: 'circular' };
 }
 
+/** Enter directly, using current accents or a same-length starting grouping. */
+export function enterRiffMorph(study: RiffCycleStudy): RiffCycleStudy {
+  if (study.morph || study.riffSequenceEnabled || study.landingEditEnabled || study.overlay.enabled) return study;
+  const existing = startRiffMorph(study);
+  if (existing.morph) return existing;
+  const n = study.riff.stepCount;
+  if (n < 3) return study;
+  const gap = Math.floor(n / 3);
+  const anchors = [0, gap, gap * 2];
+  const seeded = startRiffMorph({ ...study, riff: { ...study.riff,
+    accents: Array.from({ length: n }, (_,i) => anchors.includes(i)),
+    activeSteps: study.riff.activeSteps.map((active,i) => active || anchors.includes(i)),
+  } });
+  return seeded.morph ? { ...seeded, morph: { ...seeded.morph,
+    entryRiff: { ...study.riff, activeSteps: [...study.riff.activeSteps], accents: [...study.riff.accents] },
+  } } : study;
+}
+
 export function stopRiffMorph(study: RiffCycleStudy): RiffCycleStudy {
   if (!study.morph) return study;
   const { morph, ...rest } = study;
-  return { ...rest, ...morph.settings, ...(study.modulation?.adopted ? { showReferenceRing: false, referenceSoundEnabled: false, backbeatSoundEnabled: false } : {}), riff: { ...morph.original, color: study.riff.color, pitchHz: study.riff.pitchHz, gain: study.riff.gain, soundEnabled: study.riff.soundEnabled } };
+  return { ...rest, ...morph.settings, ...(study.modulation?.adopted ? { showReferenceRing: false, referenceSoundEnabled: false, backbeatSoundEnabled: false } : {}), riff: { ...(morph.entryRiff ?? morph.original), color: study.riff.color, pitchHz: study.riff.pitchHz, gain: study.riff.gain, soundEnabled: study.riff.soundEnabled } };
 }
 
 export function setRiffMorphLevel(study: RiffCycleStudy, requested: number): RiffCycleStudy {
@@ -82,4 +101,12 @@ export function selectRiffMorphGrouping(study: RiffCycleStudy, groups: readonly 
 export function setRiffMorphSubdivisions(study: RiffCycleStudy, enabled: boolean): RiffCycleStudy {
   if (!study.morph) return study;
   return { ...study, morph: { ...study.morph, subdivisionsEnabled: enabled }, riff: { ...study.riff, activeSteps: study.riff.activeSteps.map((on, i) => study.riff.accents[i] ? on : enabled) } };
+}
+
+
+export function riffMorphCaption(study: RiffCycleStudy) {
+  const m = study.morph;
+  if (!m) return null;
+  const current = m.groups.map(n=>n+m.level).join(' - ');
+  return { title: 'MORPH', detail: `${study.riff.stepCount} steps · Grouped as ${current}` };
 }
