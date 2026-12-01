@@ -71,3 +71,17 @@
 .cell-sequencer.cell-sequencer-v2 .cell-resolve { padding: 0 8px 8px; color: #bfeaff99 !important; }
 .cell-sequencer.cell-sequencer-v2[data-cell-sequencer-expanded="false"] { padding: 5px 8px !important; }
 @media (prefers-reduced-motion: reduce) { .cell-sequencer-v2 * { transition: none !important; } }
+
+@media (max-width: 767px) {
+  .cell-sequencer.cell-sequencer-v2 { padding: 8px !important; gap: 7px !important; }
+  .cell-sequencer.cell-sequencer-v2 .cell-library { padding-top: 6px; }
+  .cell-sequencer.cell-sequencer-v2 .cell-library-item > button:first-child { min-height: 48px; padding: 5px 6px; gap: 5px; }
+  .cell-sequencer.cell-sequencer-v2 .cell-pattern-glyph { width: 28px; height: 28px; flex-basis: 28px; }
+  .cell-sequencer.cell-sequencer-v2 .cell-tile-copy { gap: 3px; }
+  .cell-sequencer.cell-sequencer-v2 .cell-sequencer-step-editor { padding: 7px 7px 5px; }
+  .cell-sequencer.cell-sequencer-v2 [data-cell-phrase] { padding: 6px; gap: 4px; }
+  .cell-sequencer.cell-sequencer-v2 .cell-phrase-slots { min-height: 28px; }
+  .cell-sequencer.cell-sequencer-v2 .cell-append { padding-top: 4px; }
+  .cell-sequencer.cell-sequencer-v2 .cell-order-actions { margin-top: 5px; }
+  .cell-sequencer.cell-sequencer-v2 .cell-flow-fold { margin-top: 6px; }
+}
