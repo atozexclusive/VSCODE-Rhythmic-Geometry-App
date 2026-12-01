@@ -1,3 +1,8 @@
+import { transformedRiffEvents } from '../lib/riffTransformTiming';
+import { getVoiceImpactIntensity, drawVoiceImpactBloom, REFERENCE_BEAT_FLASH_DURATION, riffAttackDuration } from '../lib/riffImpact';
+import { modulationClickEvents, modulationRelationship, modulationPlaybackStage } from '../lib/riffModulation';
+import { drawRiffModulationGeometry } from '../lib/riffModulationCanvas';
+import { riffStepPosition } from '../lib/riffMorph';
 import CanvasEditorDialog from './CanvasEditorDialog';
 import { createPortal } from 'react-dom';
 import { drawRhythmContour } from '../lib/rhythmContour';
@@ -88,6 +93,7 @@ import {
   triggerBarMarkerCue,
   triggerBackbeatAccent,
   triggerReferencePulse,
+  triggerModulationPulse,
   triggerResetCue,
   triggerRiffPulse,
   triggerRiffVoiceInstrument,
@@ -96,7 +102,6 @@ import {
 
 const TAU = Math.PI * 2;
 const BAR_MARKER_FLASH_DURATION = 520;
-const REFERENCE_BEAT_FLASH_DURATION = 280;
 
 const SUBDIVISION_IMPACT_DURATION = REFERENCE_BEAT_FLASH_DURATION;
 
@@ -205,43 +210,6 @@ function getVoiceImpactKey(event: RiffVoiceEvent): string {
   return `${event.cellLabel ?? 'riff'}:${event.voice}:${event.surface}:${event.index}:${event.instrument}`;
 }
 
-function getVoiceImpactIntensity(remaining: number): number {
-  const clampedRemaining = Math.max(0, Math.min(1, remaining));
-  const progress = 1 - clampedRemaining;
-  const attackProgress = Math.min(1, progress / 0.16);
-  const easedAttack = attackProgress * attackProgress * (3 - 2 * attackProgress);
-  const easedRelease = clampedRemaining * clampedRemaining * (3 - 2 * clampedRemaining);
-  return easedAttack * easedRelease;
-}
-
-function drawVoiceImpactBloom(
-  ctx: CanvasRenderingContext2D,
-  x: number,
-  y: number,
-  remaining: number,
-  scale: number,
-  color: string,
-): void {
-  if (remaining <= 0) return;
-  const intensity = getVoiceImpactIntensity(remaining);
-  if (intensity <= 0) return;
-  const expansion = 1 - remaining;
-  ctx.save();
-  ctx.globalAlpha = Math.min(0.58, intensity * 0.62);
-  ctx.strokeStyle = color;
-  ctx.lineWidth = (1 + intensity * 1.05) * scale;
-  ctx.shadowBlur = (8 + intensity * 13) * scale;
-  ctx.shadowColor = color;
-  ctx.beginPath();
-  ctx.arc(x, y, (8 + expansion * 14) * scale, 0, TAU);
-  ctx.stroke();
-  ctx.globalAlpha = intensity * 0.1;
-  ctx.fillStyle = color;
-  ctx.beginPath();
-  ctx.arc(x, y, (7 + expansion * 9) * scale, 0, TAU);
-  ctx.fill();
-  ctx.restore();
-}
 
 type RiffCanvasPoint = {
   index: number;
@@ -728,7 +696,7 @@ export default function RiffCycleCanvas({
     const playbackState = playbackStateHandleRef.current.current;
     const referenceProgress = playbackState.referenceProgress;
     const meterAbsoluteReferenceStep = Math.floor(referenceProgress);
-    const riffReferenceProgress = getInnerClockRiffProgress(currentDisplaySettings, referenceProgress, getReferenceStepsPerBar(currentStudy.reference));
+    const riffReferenceProgress = (currentStudy.morph || currentStudy.modulation) ? referenceProgress : getInnerClockRiffProgress(currentDisplaySettings, referenceProgress, getReferenceStepsPerBar(currentStudy.reference));
     const currentAbsoluteReferenceStep = Math.floor(riffReferenceProgress);
     const visibleReference = getVisibleRiffReferenceAtReferenceStep(
       currentStudy,
@@ -768,6 +736,10 @@ export default function RiffCycleCanvas({
             : undefined,
       },
     );
+    if (currentStudy.modulation) {
+      drawRiffModulationGeometry(ctx, currentStudy, referenceProgress, metrics, glowMultiplier, !(exportLayoutMode || exportRecordingMode || exportSnapshot), riffReferenceProgress, riffAttackUntilRef.current);
+      return;
+    }
     const stepsPerBar = getReferenceStepsPerBar(renderStudy.reference);
     const stepsPerBeat = getReferenceStepsPerBeat(renderStudy.reference);
     const pulseLayerSteps = Array.from(
@@ -789,9 +761,9 @@ export default function RiffCycleCanvas({
     const subdivisionGuideVisible = subdivisionGuideMode !== 'off';
     const denseReferenceMeter = renderStudy.reference.numerator > 32;
     const meterSubdivisionMarksVisible =
-      subdivisionGuideVisible && !(currentStudy.pulseLayerVisible && currentStudy.pulseLayerEnabled) && !denseReferenceMeter;
+      !currentStudy.morph && subdivisionGuideVisible && !(currentStudy.pulseLayerVisible && currentStudy.pulseLayerEnabled) && !denseReferenceMeter;
     const subdivisionSpokesVisible = subdivisionGuideMode === 'subdivisions';
-    const innerClockMode = getEffectiveInnerClockMode(
+    const innerClockMode = currentStudy.morph ? 'full' : getEffectiveInnerClockMode(
       currentDisplaySettings,
       Math.floor(referenceProgress),
       getReferenceStepsPerBar(currentStudy.reference),
@@ -839,7 +811,7 @@ export default function RiffCycleCanvas({
       const angle =
         -Math.PI / 2 +
         ((currentStudy.riff.rotationOffset % 360) / 360) * TAU +
-        (index / visibleRiff.stepCount) * TAU;
+        riffStepPosition(currentStudy, index) * TAU;
 
       return {
         index,
@@ -850,8 +822,8 @@ export default function RiffCycleCanvas({
         y: metrics.circleCenterY + Math.sin(angle) * metrics.innerRadius,
       };
     });
-    const activeRiffPoints = riffPoints.filter((point) => point.active);
-    const carveViewActive = currentStudy.showStructureView;
+    const activeRiffPoints = riffPoints.filter((point) => currentStudy.morph ? point.accented : point.active);
+    const carveViewActive = !currentStudy.morph && currentStudy.showStructureView;
     const contourIntensity =
       visibleRiff.stepCount >= 33
         ? 1
@@ -860,11 +832,11 @@ export default function RiffCycleCanvas({
           : 0.54;
     const currentRiffStep = getRiffStepIndexAtReferenceStep(
       currentStudy,
-      currentAbsoluteReferenceStep,
+      currentStudy.morph ? riffReferenceProgress : currentAbsoluteReferenceStep,
     );
     const currentRiffStepState = getEffectiveRiffStepStateAtReferenceStep(
       currentStudy,
-      currentAbsoluteReferenceStep,
+      currentStudy.morph ? riffReferenceProgress : currentAbsoluteReferenceStep,
     );
     const currentRiffPoint = riffPoints[currentRiffStep] ?? null;
     const currentStepWithinBar =
@@ -1200,7 +1172,7 @@ export default function RiffCycleCanvas({
       ctx.restore();
     }
 
-    if (currentStudy.pulseLayerVisible && currentStudy.pulseLayerEnabled) {
+    if (currentStudy.pulseLayerVisible && currentStudy.pulseLayerEnabled && !currentStudy.modulation) {
       const pulseStepCount = Math.max(1, stepsPerBar);
       const pulseRadius = metrics.outerRadius;
       const currentPulsePosition =
@@ -1262,7 +1234,7 @@ export default function RiffCycleCanvas({
       ctx.restore();
     }
 
-    if (currentStudy.showReferenceRing) {
+    if (currentStudy.showReferenceRing && !currentStudy.modulation) {
       ctx.save();
       ctx.beginPath();
       metrics.referenceVertices.forEach((vertex, index) => {
@@ -1583,6 +1555,16 @@ export default function RiffCycleCanvas({
       ctx.restore();
     }
 
+    if (innerClockVisible && currentStudy.morph) {
+      ctx.save();
+      ctx.strokeStyle = 'rgba(255,255,255,0.14)';
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.arc(metrics.circleCenterX, metrics.circleCenterY, metrics.innerRadius, 0, TAU);
+      ctx.stroke();
+      ctx.restore();
+    }
+
     if (innerClockVisible && currentStudy.showPhraseRing && activeRiffPoints.length >= 2) {
       const twoPointShape = !carveViewActive && activeRiffPoints.length === 2
         ? getTwoPointRiffShape(activeRiffPoints[0], activeRiffPoints[1],
@@ -1806,9 +1788,26 @@ export default function RiffCycleCanvas({
         ? Math.max(
             0,
             ((riffAttackUntilRef.current[point.index] ?? 0) - now) /
-              (effectiveAccented ? 320 : 220),
+              riffAttackDuration(effectiveAccented),
           )
         : 0;
+      if (currentStudy.morph && !point.accented) {
+        ctx.save();
+        const emphasis = isSelected || isHovered;
+        ctx.fillStyle = point.active ? (attackRemaining > 0 ? activeRiffColor : 'rgba(210,220,235,0.65)') : 'rgba(210,220,235,0.2)';
+        ctx.shadowColor = activeRiffColor;
+        ctx.shadowBlur = point.active ? attackRemaining * 12 * glowMultiplier : 0;
+        ctx.beginPath();
+        ctx.arc(point.x, point.y, (emphasis ? 4.5 : 3.2) * nodeScale + attackRemaining, 0, TAU);
+        ctx.fill();
+        if (emphasis) {
+          ctx.strokeStyle = activeRiffColor;
+          ctx.lineWidth = 1;
+          ctx.beginPath(); ctx.arc(point.x, point.y, 7 * nodeScale, 0, TAU); ctx.stroke();
+        }
+        ctx.restore();
+        return;
+      }
       const classicContourNodes = carveViewActive && visibleRiff.stepCount <= 60;
       const radius =
         ((isSelected
@@ -2003,7 +2002,7 @@ export default function RiffCycleCanvas({
       const showDenseLabel = labelStride === 1 || isSelected ||
         ((point.index === 0 || (point.index + 1) % labelStride === 0) && selectedDistance > 1);
       if (currentStudy.showStepLabels && showDenseLabel && (!circularPhraseBoundsActive || carveViewActive)) {
-        const stepLabel = currentStudy.showCountLabels
+        const stepLabel = !currentStudy.morph && currentStudy.showCountLabels
           ? formatSubdivisionCountLabel(point.index, getReferenceStepsPerBeat(renderStudy.reference))
           : String(point.index + 1);
         const densityLabelScale = visibleRiff.stepCount > 60
@@ -2149,6 +2148,7 @@ export default function RiffCycleCanvas({
       ctx.restore();
     }
 
+    if (!currentStudy.morph && !currentStudy.modulation) {
     ctx.save();
     ctx.strokeStyle = flashActive ? 'rgba(255,209,102,0.88)' : 'rgba(255,255,255,0.22)';
     ctx.lineWidth = flashActive ? 2.5 : 1.15;
@@ -2166,6 +2166,8 @@ export default function RiffCycleCanvas({
     ctx.arc(referenceCursorPoint.x, referenceCursorPoint.y, flashActive ? 5.9 : 4.6, 0, TAU);
     ctx.fill();
     ctx.restore();
+
+    }
 
     if (innerClockMotionVisible) {
       const denseClock = visibleRiff.stepCount > 60;
@@ -2356,7 +2358,7 @@ export default function RiffCycleCanvas({
       if (event.accentCycleFlash) {
         const completedAt = getLastRiffVoiceCycleCompletion(currentStudy, event, currentAbsoluteReferenceStep);
         if (completedAt != null) {
-          const age = (riffReferenceProgress - completedAt) / getReferenceStepsPerSecond(currentStudy.reference);
+          const age = (riffReferenceProgress - completedAt) / getReferenceStepsPerSecond(currentStudy.morph ? { ...currentStudy.morph.reference, bpm: currentStudy.reference.bpm, clockScale: currentStudy.reference.clockScale } : currentStudy.reference);
           const fade = Math.max(0, 1 - age / 0.35);
           const completionIndex = showOnRiff
             ? getEffectiveRiffStepStateAtReferenceStep(currentStudy, completedAt).phraseIndex
@@ -2373,7 +2375,7 @@ export default function RiffCycleCanvas({
       }
       const lastHit = getLastRiffVoiceRepeatStep(currentStudy, event, currentAbsoluteReferenceStep);
       if (lastHit == null) return;
-      const elapsedSeconds = (riffReferenceProgress - lastHit) / getReferenceStepsPerSecond(currentStudy.reference);
+      const elapsedSeconds = (riffReferenceProgress - lastHit) / getReferenceStepsPerSecond(currentStudy.morph ? { ...currentStudy.morph.reference, bpm: currentStudy.reference.bpm, clockScale: currentStudy.reference.clockScale } : currentStudy.reference);
       const remaining = Math.max(0, 1 - elapsedSeconds / 0.5);
       if (remaining <= 0) return;
       const index = showOnRiff
@@ -2953,11 +2955,15 @@ export default function RiffCycleCanvas({
 
   useEffect(() => {
     let frame = 0;
+    let previousMorphProgress = -1e-6;
+    let morphWasPlaying = false;
+    let previousModulationProgress = -1e-6;
+    let modulationWasPlaying = false;
 
     const render = (timestamp: number) => {
       const currentStudy = studyRef.current;
       const playbackState = playbackStateHandleRef.current.current;
-      const stepsPerSecond = getReferenceStepsPerSecond(currentStudy.reference);
+      const stepsPerSecond = getReferenceStepsPerSecond(currentStudy.morph ? { ...currentStudy.morph.reference, bpm: currentStudy.reference.bpm, clockScale: currentStudy.reference.clockScale } : currentStudy.reference);
       const displaySteps = getDisplayStepCount(currentStudy);
 
       const startingClock = playbackDriverRef.current
@@ -2992,16 +2998,16 @@ export default function RiffCycleCanvas({
           );
           referenceBeatFlashUntilRef.current = now + REFERENCE_BEAT_FLASH_DURATION;
         }
-        if (audioEnabledRef.current && currentStudy.soundEnabled && referenceBeatStart && currentStudy.referenceSoundEnabled && currentStudy.referenceGain > 0) {
+        if (audioEnabledRef.current && !currentStudy.modulation && currentStudy.soundEnabled && referenceBeatStart && currentStudy.referenceSoundEnabled && currentStudy.referenceGain > 0) {
           triggerReferencePulse(currentStudy.soundSettings, currentStudy.referenceGain);
         }
-        if (audioEnabledRef.current && currentStudy.soundEnabled && backbeatStep && currentStudy.backbeatSoundEnabled && currentStudy.referenceGain > 0) {
+        if (audioEnabledRef.current && !currentStudy.modulation && currentStudy.soundEnabled && backbeatStep && currentStudy.backbeatSoundEnabled && currentStudy.referenceGain > 0) {
           triggerBackbeatAccent(currentStudy.soundSettings, currentStudy.referenceGain * 2);
         }
         if (
           audioEnabledRef.current &&
           currentStudy.soundEnabled &&
-          currentStudy.subdivisionSoundEnabled &&
+          !currentStudy.modulation && currentStudy.subdivisionSoundEnabled &&
           currentStudy.subdivisionGain > 0
         ) {
           const stepsPerBar = getReferenceStepsPerBar(currentStudy.reference);
@@ -3046,7 +3052,7 @@ export default function RiffCycleCanvas({
           currentStudy,
           riffReferenceStep,
         )?.cell.label;
-        if (innerClockAudioEnabled) getRiffVoiceEventsForCell(currentStudy, voiceCellLabel).forEach((event) => {
+        if (!currentStudy.morph && innerClockAudioEnabled) getRiffVoiceEventsForCell(currentStudy, voiceCellLabel).forEach((event) => {
           const shouldImpact = isRiffVoiceEventAtStep(currentStudy, event, riffReferenceStep);
           if (shouldImpact) {
             voiceImpactUntilRef.current.set(getVoiceImpactKey(event), voiceImpactNow + 500);
@@ -3055,10 +3061,10 @@ export default function RiffCycleCanvas({
             }
           }
         });
-        if (innerClockAudioEnabled && riffStepState.active) {
+        if (!currentStudy.morph && !currentStudy.modulation && innerClockAudioEnabled && riffStepState.active) {
           const attackUntil =
             (typeof performance !== 'undefined' ? performance.now() : Date.now()) +
-            (riffStepState.accented ? 320 : 220);
+            riffAttackDuration(riffStepState.accented);
           riffAttackUntilRef.current[riffStepState.phraseIndex] =
             attackUntil;
           laneAttackReferenceStepRef.current = riffReferenceStep;
@@ -3075,7 +3081,7 @@ export default function RiffCycleCanvas({
         }
 
         if (
-          !pickupActive && (isForcedResetAtReferenceStep(currentStudy, riffReferenceStep) ||
+          !currentStudy.morph && !pickupActive && (isForcedResetAtReferenceStep(currentStudy, riffReferenceStep) ||
           isFreeResolutionAtReferenceStep(currentStudy, riffReferenceStep))
         ) {
           resetFlashUntilRef.current =
@@ -3091,6 +3097,28 @@ export default function RiffCycleCanvas({
         playbackState.previousReferenceStep = currentAbsoluteReferenceStep;
       }
 
+      if (playbackDriverRef.current && currentStudy.playing) {
+        const progress = playbackState.referenceProgress;
+        if (!modulationWasPlaying || progress < previousModulationProgress) previousModulationProgress = progress - 1e-6;
+        if (audioEnabledRef.current && currentStudy.soundEnabled) {
+          modulationClickEvents(currentStudy, previousModulationProgress, progress).forEach(event => {
+            triggerModulationPulse(event.voice, currentStudy.referenceGain * event.gain);
+          });
+        }
+        previousModulationProgress = progress;
+      }
+      modulationWasPlaying = currentStudy.playing;
+
+      if ((currentStudy.morph || currentStudy.modulation) && playbackDriverRef.current && currentStudy.playing) {
+        const progress = playbackState.referenceProgress;
+        if (!morphWasPlaying || progress < previousMorphProgress) previousMorphProgress = Math.max(-1e-6, progress - 1e-6);
+        for (const event of transformedRiffEvents(currentStudy, previousMorphProgress, progress)) {
+          riffAttackUntilRef.current[event.index] = performance.now() + riffAttackDuration(event.accented);
+          if (audioEnabledRef.current && currentStudy.soundEnabled && currentStudy.riff.soundEnabled) triggerRiffPulse({ frequency: currentStudy.riff.pitchHz, gain: currentStudy.riff.gain, accented: event.accented, phraseIndex: event.index, sound: currentStudy.soundSettings });
+        }
+        previousMorphProgress = progress;
+      } else previousMorphProgress = playbackState.referenceProgress - 1e-6;
+      morphWasPlaying = currentStudy.playing;
       draw();
       if (startingClock) {
         // First-use sound and canvas setup must not shorten the first step.
@@ -3284,6 +3312,9 @@ export default function RiffCycleCanvas({
     playbackState.referenceProgress = 0;
     playbackState.previousReferenceStep = -1;
     playbackState.lastTimestamp = null;
+    riffAttackUntilRef.current = [];
+    referenceBeatFlashUntilRef.current = 0;
+    voiceImpactUntilRef.current.clear();
     playbackState.wasPlaying = studyRef.current.playing;
     laneAttackReferenceStepRef.current = null;
     laneAttackUntilRef.current = 0;
@@ -3464,6 +3495,11 @@ export default function RiffCycleCanvas({
         return;
       }
       const currentStudy = studyRef.current;
+      if (currentStudy.modulation) {
+        requestShapeEditor();
+        clearPointerPaint(event);
+        return;
+      }
       const visiblePhrase = getVisibleRiffPhraseAtReferenceStep(currentStudy,
         Math.floor(getInnerClockRiffProgress(displaySettingsRef.current, playbackStateHandleRef.current.current.referenceProgress, getReferenceStepsPerBar(studyRef.current.reference))));
       if (isMobileRef.current && currentStudy.viewMode !== 'unwrapped' &&
@@ -3878,12 +3914,12 @@ export default function RiffCycleCanvas({
       className={className ?? 'absolute inset-0 h-full w-full'}
       tabIndex={shapeEditor ? 0 : undefined}
       title={shapeEditor ? 'Tap the shape to edit Riff, Bar, Ending and color' : undefined}
-      aria-label={shapeEditor ? 'Riff canvas. Tap the shape to open the editor, or press Enter. Tap nodes to edit hits.' : undefined}
+      aria-label={shapeEditor ? (study.modulation ? `Riff modulation canvas. ${modulationPlaybackStage(study) === 'original' ? 'Original pulse and riff are highlighted; the proposed pulse stays visible but dimmed. Preview plays both pulses.' : `${modulationRelationship(study).sourceBeats} original beats and ${modulationRelationship(study).newBeats} new beats share one subdivision grid. The new pulse is ${study.modulation.adopted ? 'the main shape' : 'the inner shape'}.`} Tap or press Enter to edit.` : 'Riff canvas. Tap the shape to open the editor, or press Enter. Tap nodes to edit hits.') : undefined}
       onKeyDown={event => { if (shapeEditor && (event.key === 'Enter' || event.key === ' ')) { event.preventDefault(); requestShapeEditor(); } }}
       style={{ touchAction: 'none' }}
     />
     {(guideEditorOpen ?? shapeEditorOpen) && shapeEditor && createPortal(
-      <CanvasEditorDialog guideMode={guideEditorOpen === true} title="Edit Riff" color={study.riff.color} colorControl={shapeColorControl} onClose={() => setShapeEditorOpen(false)}>
+      <CanvasEditorDialog guideMode={guideEditorOpen === true} title={study.modulation ? "Modulate" : study.morph ? "Morph" : "Edit Riff"} color={study.riff.color} colorControl={shapeColorControl} onClose={() => setShapeEditorOpen(false)}>
         {shapeEditor}
       </CanvasEditorDialog>, document.body)}
     {denseCenter != null && isMobile && magnifiedRiff.stepCount > 60 && (

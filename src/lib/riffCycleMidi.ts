@@ -1,3 +1,5 @@
+import { modulationClickEvents } from './riffModulation';
+import { transformedRiffEvents, transformationBarSteps } from './riffTransformTiming';
 import { NOTE_NAMES, SCALE_PRESETS } from './audioEngine';
 import {
   getEffectiveRiffStepStateAtReferenceStep,
@@ -113,9 +115,10 @@ function buildTrackChunk(events: TimedMidiEvent[]): Uint8Array {
   let previousTick = 0;
 
   sorted.forEach((event) => {
-    const delta = Math.max(0, event.tick - previousTick);
+    const tick = Math.round(event.tick);
+    const delta = Math.max(0, tick - previousTick);
     trackBytes.push(...encodeVariableLength(delta), ...event.bytes);
-    previousTick = event.tick;
+    previousTick = tick;
   });
 
   trackBytes.push(...encodeVariableLength(0), 0xff, 0x2f, 0x00);
@@ -195,8 +198,8 @@ export function buildRiffCycleMidiFile(
   mode: RiffMidiExportMode = 'cycle',
 ): Uint8Array {
   const stepsPerBeat = getReferenceStepsPerBeat(study.reference);
-  const stepsPerBar = getReferenceStepsPerBar(study.reference);
-  const ticksPerStep = Math.max(1, Math.round(MIDI_PPQ / Math.max(1, stepsPerBeat)));
+  const stepsPerBar = study.morph || study.modulation ? transformationBarSteps(study) : getReferenceStepsPerBar(study.reference);
+  const ticksPerStep = study.morph || study.modulation || study.reference.clockScale ? MIDI_PPQ * 4 / study.reference.subdivision / (study.reference.clockScale ?? 1) : Math.max(1, Math.round(MIDI_PPQ / Math.max(1, stepsPerBeat)));
   const exportBarCount =
     mode === 'cycle'
       ? getEffectiveResetBarCount(study) ?? study.reference.barCountForDisplay
@@ -204,7 +207,7 @@ export function buildRiffCycleMidiFile(
   const exportStepCount =
     mode === 'cycle'
       ? Math.max(1, exportBarCount * stepsPerBar)
-      : Math.max(1, study.riff.stepCount);
+      : Math.max(1, study.morph?.original.stepCount ?? study.riff.stepCount);
   const noteLengthTicks = Math.max(30, Math.floor(ticksPerStep * 0.78));
   const metronomeNoteLengthTicks = Math.max(24, Math.floor(ticksPerStep * 0.42));
   const subdivisionNoteLengthTicks = Math.max(18, Math.floor(ticksPerStep * 0.34));
@@ -290,7 +293,7 @@ export function buildRiffCycleMidiFile(
   }
 
   for (let referenceStep = 0; referenceStep < exportStepCount; referenceStep += 1) {
-    const tick = referenceStep * ticksPerStep;
+    const tick = Math.round(referenceStep * ticksPerStep);
     const stepState =
       mode === 'cycle'
         ? getEffectiveRiffStepStateAtReferenceStep(study, referenceStep)
@@ -324,7 +327,7 @@ export function buildRiffCycleMidiFile(
       });
     }
 
-    if (referenceStep % stepsPerBeat === 0) {
+    if (!study.morph && !study.modulation && referenceStep % stepsPerBeat === 0) {
       const isDownbeat = referenceStep % stepsPerBar === 0;
       metronomeEvents.push(
         ...createNoteEvents(
@@ -338,7 +341,7 @@ export function buildRiffCycleMidiFile(
       );
     }
 
-    if (getPulseLayerStepActive(study, referenceStep)) {
+    if (!study.morph && getPulseLayerStepActive(study, referenceStep)) {
       const groupSize = Math.max(1, Math.round(study.pulseLayerGroupSize || stepsPerBar));
       const isGroupStart = referenceStep % groupSize === 0;
       subdivisionEvents.push(
@@ -353,14 +356,14 @@ export function buildRiffCycleMidiFile(
       );
     }
 
-    if (stepState.active) {
+    if (!study.morph && !study.modulation && stepState.active) {
       const midiNote = getRenderedRiffMidiNote(study, stepState.phraseIndex, stepState.accented);
       const velocity = stepState.accented ? 116 : stepState.overridden ? 102 : 88;
       riffEvents.push(...createNoteEvents(tick, 0, midiNote, velocity, noteLengthTicks));
     }
 
     const activeCellLabel = getRiffSequenceStateAtReferenceStep(study, referenceStep)?.cell.label;
-    getRiffVoiceEventsForCell(study, activeCellLabel).forEach((event) => {
+    (study.morph ? [] : getRiffVoiceEventsForCell(study, activeCellLabel)).forEach((event) => {
       const shouldRender = isRiffVoiceEventAtStep(study, event, referenceStep);
       if (!shouldRender) return;
       if (event.voice === 'drums' && event.instrument !== 'guitar') {
@@ -374,6 +377,14 @@ export function buildRiffCycleMidiFile(
     });
   }
 
+  for (const event of modulationClickEvents(study, -1e-6, exportStepCount - 1e-7)) {
+    metronomeEvents.push(...createNoteEvents(Math.round(event.time * ticksPerStep), 9, event.voice === 'source' ? 77 : 76, Math.round(100 * event.gain), metronomeNoteLengthTicks));
+  }
+  if (study.morph || study.modulation) {
+    for (const event of transformedRiffEvents(study, -1e-6, exportStepCount - 1e-7)) {
+      riffEvents.push(...createNoteEvents(Math.round(event.time * ticksPerStep), 0, getRenderedRiffMidiNote(study, event.index, event.accented), event.accented ? 116 : 88, Math.min(noteLengthTicks, 30)));
+    }
+  }
   conductorEvents.push({
     tick: exportStepCount * ticksPerStep,
     order: 0,

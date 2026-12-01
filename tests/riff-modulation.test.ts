@@ -1,0 +1,243 @@
+import { triggerModulationPulse } from '../src/lib/riffCycleAudio.ts';
+import { buildRiffCycleMidiFile } from '../src/lib/riffCycleMidi.ts';
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { createRiffCycleStudy, getReferenceStepsPerSecond, cloneRiffCycleStudy } from '../src/lib/riffCycleStudy.ts';
+import { chooseModulationSpan, modulationBpm, adoptModulation, modulationEvents, canAdoptModulation, undoModulation, modulationRelationship, modulationShapeLayout, modulationClickEvents, modulationPlaybackStage, modulationRiffBloom } from '../src/lib/riffModulation.ts';
+import { startRiffMorph, setRiffMorphLevel } from '../src/lib/riffMorph.ts';
+
+function fixture() {
+  const s = createRiffCycleStudy();
+  return { ...s, reference: { ...s.reference, bpm: 120, subdivision: 16 as const }, riff: { ...s.riff, stepCount: 7, activeSteps: Array(7).fill(true), accents: [true,false,true,false,true,false,false] }, riffSequenceEnabled:false, landingEditEnabled:false, overlay:{...s.overlay,enabled:false} };
+}
+test('three old sixteenths become a quarter at 160 without changing the time signature or riff timing', () => {
+  const source=fixture(); const draft=chooseModulationSpan(source,0,3);
+  assert.equal(modulationBpm(draft),160);
+  assert.equal(draft.reference.bpm,120);
+  const adopted=adoptModulation(draft);
+  assert.equal(adopted.reference.bpm,160);
+  assert.equal(adopted.reference.numerator,source.reference.numerator);
+  assert.equal(adopted.reference.denominator,source.reference.denominator);
+  assert.equal(getReferenceStepsPerSecond(adopted.reference),8);
+  assert.deepEqual(adopted.riff,source.riff);
+  assert.equal(cloneRiffCycleStudy(adopted).modulation?.adopted,true);
+});
+test('pulse crosses seven-step boundaries and realigns at 21, without duplicate events', () => {
+  const s=adoptModulation(chooseModulationSpan(fixture(),0,3));
+  assert.deepEqual(modulationEvents(s,-1e-6,21),[0,3,6,9,12,15,18,21]);
+  assert.deepEqual(modulationEvents(s,6,9),[9]);
+  assert.deepEqual(modulationEvents(chooseModulationSpan(fixture(),0,3),-1e-6,21),[]);
+});
+test('clockwise wrapping, full-cycle spans and beat values are explicit', () => {
+  const base=fixture();
+  assert.equal(chooseModulationSpan(base,5,1).modulation?.pulseSteps,3);
+  assert.equal(chooseModulationSpan(base,2,2).modulation?.pulseSteps,7);
+  assert.equal(modulationBpm(chooseModulationSpan(base,0,3,8)),80);
+  assert.equal(modulationBpm(chooseModulationSpan(base,0,3,2)),320);
+});
+test('morphed groups use actual fractional duration rather than total note count', () => {
+  const base=fixture(); const s=setRiffMorphLevel(startRiffMorph(base),1);
+  const short=chooseModulationSpan(s,0,1);
+  const long=chooseModulationSpan(s,6,7);
+  assert.ok(Math.abs(short.modulation!.pulseSteps-2/3)<1e-8);
+  assert.ok(Math.abs(long.modulation!.pulseSteps-3/4)<1e-8);
+  assert.notEqual(modulationBpm(short),modulationBpm(long));
+  assert.equal(canAdoptModulation(short),false);
+});
+test('repeated adoption preserves the source clock and tempo changes scale it normally', () => {
+  const first=adoptModulation(chooseModulationSpan(fixture(),0,3));
+  const second=adoptModulation(chooseModulationSpan({...first,modulation:undefined},0,4));
+  assert.equal(second.reference.bpm,120);
+  assert.equal(getReferenceStepsPerSecond(second.reference),8);
+  assert.equal(getReferenceStepsPerSecond({...second.reference,bpm:60}),4);
+});
+
+test('Undo restores the previous pulse and meter visibility', () => {
+  const base=fixture(); const undone=undoModulation(adoptModulation(chooseModulationSpan(base,0,3)));
+  assert.equal(undone.reference.bpm,120);
+  assert.equal(undone.reference.clockScale,base.reference.clockScale);
+  assert.equal(undone.referenceSoundEnabled,base.referenceSoundEnabled);
+  assert.equal(undone.showReferenceRing,base.showReferenceRing);
+  assert.equal(undone.modulation,undefined);
+});
+
+test('saved modulation reconstructs with the same clock and selected duration', () => {
+  const adopted=adoptModulation(chooseModulationSpan(fixture(),0,3));
+  const restored=createRiffCycleStudy(JSON.parse(JSON.stringify(adopted)));
+  assert.equal(getReferenceStepsPerSecond(restored.reference),8);
+  assert.equal(restored.modulation?.pulseSteps,3);
+});
+
+test('MIDI uses the adopted tempo with a steady quarter pulse and preserved riff durations', () => {
+  const source=fixture(); const adopted=adoptModulation(chooseModulationSpan(source,0,3));
+  const bytes=buildRiffCycleMidiFile(adopted);
+  const view=new DataView(bytes.buffer,bytes.byteOffset,bytes.byteLength);
+  const tracks:Array<{name:string; notes:number[]; hits:Array<{tick:number;note:number}>; tempo?:number}>=[];
+  let offset=14;
+  while(offset<bytes.length) {
+    const length=view.getUint32(offset+4); const stop=offset+8+length; offset+=8;
+    const track:{name:string;notes:number[];hits:Array<{tick:number;note:number}>;tempo?:number}={name:'',notes:[],hits:[]}; let tick=0;
+    const vlq=()=>{let n=0,b;do{b=bytes[offset++];n=(n<<7)|(b&127);}while(b&128);return n;};
+    while(offset<stop) {
+      tick+=vlq(); const status=bytes[offset++];
+      if(status===255) {
+        const type=bytes[offset++], n=vlq();
+        if(type===3) track.name=new TextDecoder().decode(bytes.slice(offset,offset+n));
+        if(type===81) track.tempo=(bytes[offset]<<16)|(bytes[offset+1]<<8)|bytes[offset+2];
+        offset+=n;
+      } else { const note=bytes[offset++], velocity=bytes[offset++]; if((status&240)===144 && velocity>0){track.notes.push(tick);track.hits.push({tick,note});} }
+    }
+    tracks.push(track);
+  }
+  assert.equal(tracks[0].tempo,375000);
+  const clicks=tracks.find(t=>t.name==='Metronome MIDI')!.hits;
+  assert.deepEqual(clicks.filter(h=>h.note===76).slice(0,4).map(h=>h.tick),[0,480,960,1440]);
+  assert.deepEqual(clicks.filter(h=>h.note===77),[]);
+  const riffTicks=tracks.find(t=>t.name==='Riff MIDI')!.notes;
+  assert.equal(riffTicks[1]/480*60/160,.125);
+});
+
+test('fractional BPM survives a saved scene without drifting the source clock', () => {
+  const adopted=adoptModulation(chooseModulationSpan(fixture(),0,0));
+  const restored=createRiffCycleStudy(JSON.parse(JSON.stringify(adopted)));
+  assert.equal(restored.reference.bpm,480/7);
+  assert.ok(Math.abs(getReferenceStepsPerSecond(restored.reference)-8)<1e-10);
+});
+
+
+test('4-to-3 pulse relationship makes a triangle and square over twelve source steps', () => {
+  const preview=chooseModulationSpan(fixture(),0,3);
+  const r=modulationRelationship(preview);
+  assert.equal(r.sourceSteps,4);
+  assert.equal(r.newSteps,3);
+  assert.equal(r.cycleSteps,12);
+  assert.equal(r.sourceBeats,3);
+  assert.equal(r.newBeats,4);
+  assert.equal(r.gridCount,12);
+  const adopted=adoptModulation(preview);
+  assert.deepEqual(modulationRelationship(adopted),r);
+  assert.deepEqual(adopted.riff,preview.riff);
+});
+
+test('5-to-3 pulse relationship makes a triangle and pentagon over fifteen source steps', () => {
+  const base=fixture(); base.reference.subdivision=20;
+  const r=modulationRelationship(chooseModulationSpan(base,0,3));
+  assert.equal(r.sourceSteps,5);
+  assert.equal(r.sourceBeats,3);
+  assert.equal(r.newBeats,5);
+  assert.equal(r.cycleSteps,15);
+  assert.equal(r.gridCount,15);
+});
+
+test('fractional Morph intervals keep exact durations on the shared grid', () => {
+  const morph=setRiffMorphLevel(startRiffMorph(fixture()),1);
+  const r=modulationRelationship(chooseModulationSpan(morph,0,1));
+  assert.ok(Math.abs(r.newSteps-2/3)<1e-9);
+  assert.equal(r.sourceBeats,1);
+  assert.equal(r.newBeats,6);
+  assert.equal(r.cycleSteps,4);
+  assert.equal(r.gridCount,12);
+});
+
+test('adoption promotes the inner pulse while fading the original reference', () => {
+  const before=modulationShapeLayout(0), after=modulationShapeLayout(1);
+  assert.ok(before.newRadius<before.sourceRadius);
+  assert.ok(after.newRadius>after.sourceRadius);
+  assert.equal(before.newRadius,after.sourceRadius);
+  assert.equal(before.sourceRadius,after.newRadius);
+  assert.ok(after.sourceOpacity<before.sourceOpacity);
+});
+
+test('changing note-value interpretation changes pulse geometry, without choosing a meter', () => {
+  const eighth=chooseModulationSpan(fixture(),0,3,8);
+  assert.equal(modulationRelationship(eighth).newSteps,6);
+  const adopted=adoptModulation(eighth);
+  assert.equal(adopted.reference.bpm,80);
+  assert.equal(adopted.reference.numerator,fixture().reference.numerator);
+  assert.equal(adopted.reference.denominator,fixture().reference.denominator);
+  assert.deepEqual(modulationEvents(adopted,-1e-6,12),[0,6,12]);
+});
+
+test('the shared grid includes a fractional start offset even when the selected interval is a whole step', () => {
+  const morph=setRiffMorphLevel(startRiffMorph(fixture()),2);
+  const selected=chooseModulationSpan(morph,1,3);
+  assert.equal(selected.modulation?.origin,.5);
+  assert.equal(selected.modulation?.pulseSteps,1);
+  const relation=modulationRelationship(selected);
+  assert.equal(relation.cycleSteps,4);
+  assert.equal(relation.gridUnit,.5);
+  assert.equal(relation.gridCount,8);
+});
+
+
+test('both pulse streams remain distinct at coincidences and across riff boundaries', () => {
+  const selected=chooseModulationSpan(fixture(),0,3);
+  const preview={...selected,modulation:{...selected.modulation!,preview:true}};
+  const events=modulationClickEvents(preview,-1e-6,12);
+  assert.deepEqual(events.filter(e=>e.role==='source').map(e=>e.time),[0,4,8,12]);
+  assert.deepEqual(events.filter(e=>e.role==='new').map(e=>e.time),[0,3,6,9,12]);
+  assert.equal(events.filter(e=>e.time===0).length,2);
+  const adopted=adoptModulation(preview);
+  assert.ok(modulationClickEvents(adopted,-1e-6,12).every(e=>e.role==='new'));
+  const muted={...adopted,modulation:{...adopted.modulation!,sourceSoundEnabled:false}};
+  assert.ok(modulationClickEvents(muted,-1e-6,12).every(e=>e.role==='new'));
+});
+
+test('the two metronomes synthesize contrasting pitches and waveforms at the same scheduled time', () => {
+  const oscillators:Array<{type:string; pitch:number; startTime:number; stopTime:number}>=[];
+  const param=()=>({setValueAtTime(){},exponentialRampToValueAtTime(){}});
+  const context={currentTime:2,
+    createOscillator(){
+      const voice={type:'',pitch:0,startTime:0,stopTime:0};oscillators.push(voice);
+      return {get type(){return voice.type;},set type(t:string){voice.type=t;},frequency:{setValueAtTime(n:number){voice.pitch=n;}},connect(){},disconnect(){},start(t:number){voice.startTime=t;},stop(t:number){voice.stopTime=t;}};
+    },
+    createGain(){return {gain:param(),connect(){},disconnect(){}};},
+    createBiquadFilter(){return {frequency:param(),Q:param(),connect(){},disconnect(){}};},
+  };
+  const target={context:context as unknown as AudioContext,outputToSpeakers:false};
+  triggerModulationPulse('source',.055,3,target);
+  triggerModulationPulse('new',.055,3,target);
+  assert.equal(oscillators[0].startTime,3);assert.equal(oscillators[1].startTime,3);
+  assert.notEqual(oscillators[0].type,oscillators[1].type);
+  assert.ok(oscillators[1].pitch>oscillators[0].pitch*2);
+  assert.ok(oscillators[1].stopTime<oscillators[0].stopTime);
+  triggerModulationPulse('new',0,3,target);assert.equal(oscillators.length,2);
+});
+
+
+test('the listening sequence is original only, both in preview, then new only on adoption', () => {
+  const original=chooseModulationSpan(fixture(),0,3);
+  assert.equal(modulationPlaybackStage(original),'original');
+  assert.deepEqual(modulationClickEvents(original,-1e-6,12).map(e=>e.role),['source','source','source','source']);
+  const preview={...original,modulation:{...original.modulation!,preview:true}};
+  assert.equal(modulationPlaybackStage(preview),'preview');
+  assert.deepEqual([...new Set(modulationClickEvents(preview,-1e-6,12).map(e=>e.role))],['source','new']);
+  const back={...preview,modulation:{...preview.modulation!,preview:false}};
+  assert.ok(modulationClickEvents(back,-1e-6,12).every(e=>e.role==='source'));
+  const adopted=adoptModulation(preview);
+  assert.equal(modulationPlaybackStage(adopted),'adopted');
+  assert.deepEqual(modulationClickEvents(adopted,-1e-6,12).map(e=>e.role),['new','new','new','new','new']);
+});
+
+test('riff bloom follows native hit lengths and each note keeps its own release', () => {
+  const study={...fixture(),playing:true};
+  const first=modulationRiffBloom(study,.4,0);
+  assert.equal(first.duration,320);assert.ok(first.strength>0);
+  const previous=modulationRiffBloom(study,1.4,0);
+  const current=modulationRiffBloom(study,1.4,1);
+  assert.equal(current.duration,220);
+  assert.ok(previous.remaining>0);assert.ok(current.remaining>0);
+  assert.ok(previous.strength<first.strength);
+  assert.equal(modulationRiffBloom(study,2.7,0).strength,0);
+  assert.equal(modulationRiffBloom({...study,playing:false},.4,0).strength,0);
+  const rest={...study,riff:{...study.riff,activeSteps:[false,...study.riff.activeSteps.slice(1)]}};
+  assert.equal(modulationRiffBloom(rest,.4,0).strength,0);
+});
+
+test('Morph bloom follows fractional hits without cutting off the preceding release', () => {
+  const morph={...setRiffMorphLevel(startRiffMorph(fixture()),1),playing:true};
+  const second=modulationRiffBloom(morph,2/3+.01,1);
+  assert.ok(second.strength>0);
+  assert.ok(modulationRiffBloom(morph,2/3+.01,0).remaining>0);
+  assert.equal(modulationRiffBloom(morph,.1,1).remaining,0);
+});

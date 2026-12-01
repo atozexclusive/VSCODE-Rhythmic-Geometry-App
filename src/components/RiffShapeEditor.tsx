@@ -3,8 +3,10 @@ import { useId, useState, type ReactNode } from 'react';
 import { StudyShellButton } from './StudyInstrumentShell';
 import type { RiffCycleStudy } from '../lib/riffCycleStudy';
 
-export default function RiffShapeEditor({ study, onStepCount, onEndingLength, onToggleEnding, bar, riffSteps, endingSteps, sequencer, patternTools, riffStepLabel = 'Riff Steps', guideTab }: {
+export default function RiffShapeEditor({ study, onStepCount, onEndingLength, onToggleEnding, bar, riffSteps, endingSteps, sequencer, patternTools, riffStepLabel = 'Riff Steps', guideTab, morphEditor, modulationEditor }: {
   study: RiffCycleStudy;
+  morphEditor?: ReactNode;
+  modulationEditor?: ReactNode;
   guideTab?: 'riff' | 'bar' | 'ending';
   onStepCount: (count: number) => void; onEndingLength: (count: number) => void;
   patternTools?: ReactNode;
@@ -26,6 +28,8 @@ export default function RiffShapeEditor({ study, onStepCount, onEndingLength, on
           {tab === 'riff' ? riffSteps : endingSteps}
         </div>
 </>;
+  if (study.modulation && modulationEditor) return <div className="riff-shape-editor">{modulationEditor}</div>;
+  if (study.morph && morphEditor) return <div className="riff-shape-editor">{morphEditor}</div>;
   return <div className="riff-shape-editor" style={{ ['--riff-editor-color' as string]: study.riff.color }}>
     <div role="tablist" aria-label="Edit pattern" className="flex gap-1 rounded-lg bg-white/[.03] p-1">
       {(['bar', 'riff', 'ending'] as const).map(value => <button key={value} id={`${id}-tab-${value}`} type="button" role="tab" aria-selected={tab === value} aria-controls={`${id}-panel`} onClick={() => setTab(value)} className="flex-1 rounded-lg px-2 py-2 text-[10px] font-mono uppercase tracking-widest" style={{ color: tab === value ? accent : 'rgba(255,255,255,.45)', background: tab === value ? `${accent}16` : 'transparent', boxShadow: tab === value ? `inset 0 0 0 1px ${accent}38, 0 0 12px ${accent}0a` : 'none' }}>{value === 'riff' ? 'Riff' : value === 'bar' ? 'Bar' : 'Ending'}</button>)}

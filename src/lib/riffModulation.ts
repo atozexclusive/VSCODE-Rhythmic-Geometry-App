@@ -1,0 +1,226 @@
+import { transformationEvents, transformationProgress } from './riffTransformTiming';
+import { impactRemaining, getVoiceImpactIntensity, riffAttackDuration } from './riffImpact';
+import { getReferenceStepsPerSecond, getPhraseProgressAtReferenceProgress, RIFF_REFERENCE_TEMPO_MIN_BPM, RIFF_REFERENCE_TEMPO_MAX_BPM, type RiffCycleStudy, type RiffCycleSubdivision } from './riffCycleStudy';
+import { riffStepPosition } from './riffMorph';
+
+export interface RiffModulationState {
+  start: number;
+  end: number;
+  beatValue: 2 | 4 | 8;
+  preview: boolean;
+  adopted: boolean;
+  pulseSteps: number;
+  origin: number;
+  riffGrid?: { subdivision: RiffCycleSubdivision; stepSteps: number; origin: number };
+  direction?: number;
+  proposalKind?: 'reverse' | 'custom';
+  entry?: { reference: RiffCycleStudy['reference']; showReferenceRing: boolean; referenceSoundEnabled: boolean; backbeatSoundEnabled: boolean };
+  sourceOrigin?: number;
+  sourceVoice?: ModulationPulseRole;
+  newVoice?: ModulationPulseRole;
+  sourceSoundEnabled?: boolean;
+  newSoundEnabled?: boolean;
+  sourceMeter?: { numerator: number; denominator: number; quarterSteps: number };
+  previous?: { numerator?: number; denominator?: number; bpm: number; clockScale?: number; showReferenceRing: boolean; referenceSoundEnabled: boolean; backbeatSoundEnabled: boolean };
+}
+
+export const riffPeriod = (study: RiffCycleStudy) => study.modulation?.riffGrid ? study.riff.stepCount * study.modulation.riffGrid.stepSteps : study.morph?.original.stepCount ?? study.riff.stepCount;
+
+export function modulationSpan(study: RiffCycleStudy, start: number, end: number) {
+  const period = riffPeriod(study);
+  const a = study.modulation?.riffGrid ? study.modulation.riffGrid.origin + start * study.modulation.riffGrid.stepSteps : riffStepPosition(study, start) * period;
+  const b = study.modulation?.riffGrid ? study.modulation.riffGrid.origin + end * study.modulation.riffGrid.stepSteps : riffStepPosition(study, end) * period;
+  return { origin: a, duration: ((b - a + period) % period) || period };
+}
+
+export function chooseModulationSpan(study: RiffCycleStudy, start: number, end: number, beatValue: 2 | 4 | 8 = 4): RiffCycleStudy {
+  if (![start, end].every(n => Number.isInteger(n) && n >= 0 && n < study.riff.stepCount)) return study;
+  if (study.riffSequenceEnabled || study.landingEditEnabled || study.overlay.enabled) return study;
+  const base = study.modulation?.adopted ? reverseModulation(study) : study;
+  const span = modulationSpan(base, start, end);
+  return { ...base, modulation: {
+    entry: base.modulation?.entry ?? { reference:{...study.reference},showReferenceRing:study.showReferenceRing,referenceSoundEnabled:study.referenceSoundEnabled,backbeatSoundEnabled:study.backbeatSoundEnabled },
+    riffGrid:base.modulation?.riffGrid,
+    direction:base.modulation?.direction,proposalKind:'custom',
+    sourceVoice:base.modulation?.sourceVoice,newVoice:base.modulation?.newVoice,
+    start, end, beatValue, preview: false, adopted: false,
+    pulseSteps: span.duration * beatValue / 4, origin: span.origin,
+    sourceOrigin:base.modulation?.sourceOrigin,
+    sourceSoundEnabled: base.modulation?.sourceSoundEnabled, newSoundEnabled: base.modulation?.newSoundEnabled,
+    sourceMeter: base.modulation?.sourceMeter ?? { numerator: study.reference.numerator, denominator: study.reference.denominator,
+      quarterSteps: getReferenceStepsPerSecond(study.reference) * 60 / study.reference.bpm },
+  } };
+}
+
+export function modulationBpm(study: RiffCycleStudy) {
+  return study.modulation ? 60 * getReferenceStepsPerSecond(study.reference) / study.modulation.pulseSteps : study.reference.bpm;
+}
+
+export function canAdoptModulation(study: RiffCycleStudy) {
+  const bpm = modulationBpm(study);
+  return Boolean(study.modulation && !study.modulation.adopted && Number.isFinite(bpm) && bpm >= RIFF_REFERENCE_TEMPO_MIN_BPM && bpm <= RIFF_REFERENCE_TEMPO_MAX_BPM);
+}
+
+export const modulationRiffSubdivisions = [
+  { value: 4, label: 'Quarter notes', short: '1/4' },
+  { value: 8, label: 'Eighth notes', short: '1/8' },
+  { value: 12, label: 'Eighth-note triplets', short: '1/8 triplet' },
+  { value: 16, label: 'Sixteenth notes', short: '1/16' },
+  { value: 32, label: 'Thirty-second notes', short: '1/32' },
+] as const;
+
+/** Place the existing hit/rest sequence on the adopted pulse without changing that pulse. */
+export function fitModulationRiff(study: RiffCycleStudy, subdivision: number): RiffCycleStudy {
+  const m = study.modulation;
+  if (!m?.adopted || !modulationRiffSubdivisions.some(option => option.value === subdivision)) return study;
+  return { ...study, modulation: { ...m, riffGrid: {
+    subdivision: subdivision as RiffCycleSubdivision, stepSteps: m.pulseSteps * 4 / subdivision, origin: m.origin,
+  } } };
+}
+
+export function keepModulationRiffTiming(study: RiffCycleStudy): RiffCycleStudy {
+  if (!study.modulation) return study;
+  return { ...study, modulation: { ...study.modulation, riffGrid: undefined } };
+}
+
+export function adoptModulation(study: RiffCycleStudy): RiffCycleStudy {
+  if (!canAdoptModulation(study)) return study;
+  const bpm = modulationBpm(study);
+  return { ...study, reference: { ...study.reference, bpm, clockScale: (study.reference.clockScale ?? 1) * study.reference.bpm / bpm },
+    modulation: { ...study.modulation!, adopted: true, preview: false, previous: { numerator: study.reference.numerator, denominator: study.reference.denominator, bpm: study.reference.bpm, clockScale: study.reference.clockScale, showReferenceRing: study.showReferenceRing, referenceSoundEnabled: study.referenceSoundEnabled, backbeatSoundEnabled: study.backbeatSoundEnabled } },
+    showReferenceRing: false, referenceSoundEnabled: false, backbeatSoundEnabled: false };
+}
+
+/** Continuous pulse events in source-clock units; never restart at a riff boundary. */
+export function modulationEvents(study: RiffCycleStudy, after: number, through: number): number[] {
+  const m = study.modulation;
+  if (!m || !(m.preview || m.adopted) || !(m.pulseSteps > 0) || !Number.isFinite(m.pulseSteps) || through < after) return [];
+  return transformationEvents(study,after,through,m.pulseSteps,[m.origin]).map(e=>e.time);
+}
+
+export function undoModulation(study: RiffCycleStudy): RiffCycleStudy {
+  const previous = study.modulation?.previous;
+  if (!previous) return study;
+  return exitModulation({...study,reference:{...study.reference,bpm:previous.bpm}});
+}
+
+export interface ModulationRelationship {
+  sourceSteps: number;
+  newSteps: number;
+  cycleSteps: number;
+  sourceBeats: number;
+  newBeats: number;
+  gridCount: number;
+  gridUnit: number;
+}
+
+/** Small rational ratios describe the common cycle without rounding event times. */
+function fraction(value: number): [number, number] {
+  let x = value, h0 = 0, h1 = 1, k0 = 1, k1 = 0;
+  for (let i = 0; i < 32; i++) {
+    const a = Math.floor(x), h = a * h1 + h0, k = a * k1 + k0;
+    if (k > 1000000) break;
+    h0 = h1; h1 = h; k0 = k1; k1 = k;
+    const rest = x - a;
+    if (Math.abs(h / k - value) < 1e-10 || rest < 1e-12) break;
+    x = 1 / rest;
+  }
+  return [h1, Math.max(1, k1)];
+}
+const relationshipCache = new WeakMap<RiffCycleStudy, ModulationRelationship>();
+export function modulationRelationship(study: RiffCycleStudy): ModulationRelationship {
+  const cached = relationshipCache.get(study);
+  if (cached) return cached;
+  const m = study.modulation;
+  const sourceSteps = m?.sourceMeter?.quarterSteps ?? getReferenceStepsPerSecond(study.reference) * 60 / (m?.previous?.bpm ?? study.reference.bpm);
+  const newSteps = m?.pulseSteps ?? sourceSteps;
+  const [sourceBeats, newBeats] = fraction(newSteps / sourceSteps);
+  const cycleSteps = sourceSteps * sourceBeats;
+  const [, intervalDenominator] = fraction(sourceSteps / newBeats);
+  const [, newOriginDenominator] = fraction(m?.origin ?? 0);
+  const [, sourceOriginDenominator] = fraction(m?.sourceOrigin ?? 0);
+  const gcd = (a: number, b: number): number => b === 0 ? a : gcd(b, a % b);
+  const originDenominator = newOriginDenominator / gcd(newOriginDenominator,sourceOriginDenominator) * sourceOriginDenominator;
+  const gridDenominator = intervalDenominator / gcd(intervalDenominator, originDenominator) * originDenominator;
+  const gridCount = Math.max(1, Math.round(cycleSteps * gridDenominator));
+  const result = { sourceSteps, newSteps, cycleSteps, sourceBeats, newBeats, gridCount, gridUnit: 1 / gridDenominator };
+  relationshipCache.set(study, result);
+  return result;
+}
+
+/** The proposed inner shape takes the main radius; timing and vertex counts stay fixed. */
+export function modulationShapeLayout(promotion: number) {
+  const p = Math.max(0, Math.min(1, promotion));
+  return { sourceRadius: .94 - .24 * p, newRadius: .70 + .24 * p, sourceOpacity: .65 - .48 * p };
+}
+
+export type ModulationPulseRole = 'source' | 'new';
+export function modulationPlaybackStage(study: RiffCycleStudy): 'original' | 'preview' | 'adopted' {
+  return study.modulation?.adopted ? 'adopted' : study.modulation?.preview ? 'preview' : 'original';
+}
+
+/** Original + riff, both pulses in preview, then only the adopted pulse. */
+export function modulationClickEvents(study: RiffCycleStudy, after: number, through: number) {
+  const m = study.modulation;
+  const events: Array<{ time: number; role: ModulationPulseRole; voice: ModulationPulseRole; gain: number }> = [];
+  if (!m || through < after) return events;
+  const stage = modulationPlaybackStage(study);
+  if (stage !== 'adopted' && m.sourceSoundEnabled !== false) {
+    const interval = modulationRelationship(study).sourceSteps;
+    for (const event of transformationEvents(study,after,through,interval,[m.sourceOrigin ?? 0])) events.push({ time:event.time, role:'source', voice:m.sourceVoice ?? 'source', gain:.75 });
+  }
+  if (stage !== 'original' && m.newSoundEnabled !== false) for (const time of modulationEvents(study, after, through)) events.push({ time, role: 'new', voice:m.newVoice ?? 'new', gain: 1 });
+  return events.sort((a,b) => a.time-b.time);
+}
+
+/** Each note owns its native Riff bloom, so later hits do not cut its release off. */
+export function modulationRiffBloom(study: RiffCycleStudy, progress: number, index: number) {
+  const grid = study.modulation?.riffGrid;
+  const period = grid ? study.riff.stepCount : riffPeriod(study);
+  const phase = grid ? getPhraseProgressAtReferenceProgress(study, progress) : study.morph ? transformationProgress(study,progress) % period : getPhraseProgressAtReferenceProgress(study, progress);
+  const position = grid ? index : study.morph?.positions[index] ?? index;
+  const ageSteps = (phase - position + period) % period;
+  const ageMs = ageSteps * (grid?.stepSteps ?? 1) / getReferenceStepsPerSecond(study.reference) * 1000;
+  const duration = riffAttackDuration(Boolean(study.riff.accents[index]));
+  const remaining = study.playing && study.riff.activeSteps[index] && progress - ageSteps * (grid?.stepSteps ?? 1) >= (grid?.origin ?? 0) - 1e-8
+    ? impactRemaining(ageMs, duration) : 0;
+  return { remaining, strength: getVoiceImpactIntensity(remaining), duration };
+}
+
+/** Rebase the pair around the pulse just adopted; the old reference becomes the next proposal. */
+export function reverseModulation(study: RiffCycleStudy, preview = false): RiffCycleStudy {
+  const m=study.modulation;
+  if(!m?.adopted) return study;
+  const pair=modulationRelationship(study);
+  const period=riffPeriod(study), origin=m.sourceOrigin ?? 0;
+  const indexAt=(position:number)=>Array.from({length:study.riff.stepCount},(_,i)=>i)
+    .find(i=>Math.abs((m.riffGrid ? m.riffGrid.origin+i*m.riffGrid.stepSteps : riffStepPosition(study,i)*period)-((position%period)+period)%period)<1e-8);
+  const entry=m.entry ?? {reference:{...study.reference,bpm:m.previous?.bpm ?? study.reference.bpm,clockScale:m.previous?.clockScale},
+    showReferenceRing:m.previous?.showReferenceRing ?? true,referenceSoundEnabled:m.previous?.referenceSoundEnabled ?? true,backbeatSoundEnabled:m.previous?.backbeatSoundEnabled ?? false};
+  return {...study,modulation:{...m,entry,adopted:false,preview,origin,sourceOrigin:m.origin,beatValue:4,
+    start:indexAt(origin) ?? m.start,end:indexAt(origin+pair.sourceSteps) ?? m.end,
+    pulseSteps:pair.sourceSteps,
+    sourceMeter:{numerator:study.reference.numerator,denominator:study.reference.denominator,quarterSteps:pair.newSteps},
+    sourceVoice:m.newVoice ?? 'new',newVoice:m.sourceVoice ?? 'source',
+    sourceSoundEnabled:m.newSoundEnabled,newSoundEnabled:m.sourceSoundEnabled,
+    direction:(m.direction ?? 0)+1,proposalKind:'reverse',
+  }};
+}
+export function nextModulationBpm(study: RiffCycleStudy): number {
+  return study.modulation?.adopted ? modulationBpm(reverseModulation(study)) : modulationBpm(study);
+}
+
+/** Return to the entry meter/grid, applying only the newly adopted tempo. */
+export function exitModulation(study: RiffCycleStudy): RiffCycleStudy {
+  const m=study.modulation;
+  if(!m) return study;
+  const entry=m.entry;
+  const fallback=m.previous;
+  return {...study,modulation:undefined,
+    morph:m.riffGrid ? undefined : study.morph,
+    reference:entry ? {...entry.reference,bpm:study.reference.bpm,subdivision:m.riffGrid?.subdivision ?? entry.reference.subdivision} : {...study.reference,clockScale:fallback?.clockScale},
+    showReferenceRing:entry?.showReferenceRing ?? fallback?.showReferenceRing ?? true,
+    referenceSoundEnabled:entry?.referenceSoundEnabled ?? fallback?.referenceSoundEnabled ?? true,
+    backbeatSoundEnabled:entry?.backbeatSoundEnabled ?? fallback?.backbeatSoundEnabled ?? false,
+  };
+}

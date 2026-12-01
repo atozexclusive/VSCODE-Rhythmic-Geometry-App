@@ -1,3 +1,5 @@
+import RiffModulationControls from '../components/RiffModulationControls';
+import RiffMorphControls from '../components/RiffMorphControls';
 import { SYMMETRY_SCENES, createSymmetryPreview } from '../lib/symmetryScenes';
 import { PLANETARY_SCENES } from '../lib/planetaryScenes';
 import RiffLaneOptions from '../components/RiffLaneOptions';
@@ -436,7 +438,7 @@ const STANDARD_STUDY_LAYER_COUNTS = [3, 4, 5, 2, 6, 7, 9] as const;
 const FREE_RIFF_STEP_LIMIT = 12;
 const FREE_RIFF_ENDING_SLOT_LIMIT = 4;
 const FREE_RIFF_METERS = [3, 4] as const;
-const FREE_RIFF_SUBDIVISIONS = [8, 12, 16] as const;
+const FREE_RIFF_SUBDIVISIONS = [4, 8, 12, 16] as const;
 const RIFF_BAR_SLIDER_STOPS = [0, 2, 4, 8, 16] as const;
 function canUseFreeRiffMeter(numerator: number): boolean {
   return FREE_RIFF_METERS.includes(Math.round(numerator) as (typeof FREE_RIFF_METERS)[number]);
@@ -4188,12 +4190,12 @@ function getSubdivisionName(count: number): string {
 }
 
 function RiffSubdivisionSymbol({ count }: { count: number }) {
-  const notes = count === 8 ? 2 : count === 12 ? 3 : count === 20 ? 5 : 4;
-  const beams = count === 8 || count === 12 ? 1 : count === 32 ? 3 : 2;
+  const notes = count === 4 ? 1 : count === 8 ? 2 : count === 12 ? 3 : count === 20 ? 5 : 4;
+  const beams = count === 4 ? 0 : count === 8 || count === 12 ? 1 : count === 32 ? 3 : 2;
   const tuplet = count === 12 ? 3 : count === 20 ? 5 : null;
   const left = notes === 2 ? 20 : notes === 3 ? 14 : 8;
   const right = 64 - left;
-  const positions = Array.from({ length: notes }, (_, index) => left + (right - left) * index / (notes - 1));
+  const positions = Array.from({ length: notes }, (_, index) => notes === 1 ? 30 : left + (right - left) * index / (notes - 1));
   const beamTop = tuplet ? 15 : 9;
   return (
     <svg width="44" height="29" viewBox="0 0 64 42" fill="currentColor" aria-hidden="true" focusable="false">
@@ -4216,6 +4218,7 @@ function RiffSubdivisionSymbol({ count }: { count: number }) {
 
 function getRiffSubdivisionButtonLabel(count: number): string {
   const labels: Record<number, string> = {
+    4: 'Quarter',
     8: '8th',
     12: 'Trip',
     16: '16th',
@@ -9808,8 +9811,8 @@ function OrbitalPolymeter() {
       const requestedSubdivision =
         updates.subdivision == null
           ? targetReference.subdivision
-          : ([8, 12, 16, 20, 32] as const).includes(updates.subdivision as 8 | 12 | 16 | 20 | 32)
-            ? (updates.subdivision as 8 | 12 | 16 | 20 | 32)
+          : ([4, 8, 12, 16, 20, 32] as const).includes(updates.subdivision)
+            ? (updates.subdivision as ReferenceMeter['subdivision'])
             : targetReference.subdivision;
       if (
         updates.subdivision != null &&
@@ -10045,6 +10048,9 @@ function OrbitalPolymeter() {
     }
     setRiffCycleStudy((current) => ({
       ...current,
+      morph:current.morph ? {...current.morph,original:{...current.morph.original,
+        resetMode:updates.resetMode ?? current.morph.original.resetMode,
+        resetBars:updates.resetBars ?? current.morph.original.resetBars}} : undefined,
       riff: {
         ...current.riff,
         ...updates,
@@ -15688,11 +15694,46 @@ function OrbitalPolymeter() {
   const riffShapeColorControl = <LimitedColorPickerButton colors={RIFF_CYCLE_COLORS}
     value={riffEditableColor} onChange={handleSetRiffEditableColor}
     label="Edit riff color" popoverZIndex={180} locked={colorEditingLocked} onLockedClick={() => openProPrompt('color-editing')} />;
-  const riffShapeEditor = <RiffShapeEditor
+  const handleRiffMorphChange = (next: RiffCycleStudy) => {
+    if (Boolean(next.morph) !== Boolean(riffCycleStudy.morph) || next.morph?.groups.join('-') !== riffCycleStudy.morph?.groups.join('-')) setRiffCycleRestartToken(value => value + 1);
+    setRiffCycleStudy(next);
+    setSelectedRiffCycleStep(null);
+  };
+  const riffTransformationBarEditor = <div className="space-y-3">
+      <div className="grid grid-cols-2 gap-3">
+        <div className="space-y-2"><InlineInfoLabel infoId="riff_meter" label="Meter" labelClassName="text-[10px] text-white/60" />
+          <div className="flex items-center rounded-lg border border-white/10 bg-white/[.035] px-2">
+            <input aria-label="Meter beats" type="number" min="2" max={RIFF_MAX_METER_NUMERATOR} value={riffEditableReference.numerator} onChange={event => handleUpdateRiffReference({ numerator: Number(event.target.value) })} className="min-w-0 w-full bg-transparent py-2 text-center text-xs text-white/85 outline-none" />
+            <span className="text-white/30">/</span>
+            <select aria-label="Meter beat unit" value={riffEditableReference.denominator} onChange={event => handleUpdateRiffReference({ denominator: Number(event.target.value) })} className="min-w-0 w-full bg-transparent py-2 text-center text-xs text-white/85 outline-none">{[4,8].map(value => <option key={value} className="bg-[#202026]">{value}</option>)}</select>
+          </div>
+        </div>
+        <div className="space-y-2"><InlineInfoLabel infoId="riff_subdivision" label="Subdivision" labelClassName="text-[10px] text-white/60" />
+          <div className="flex items-center gap-1 rounded-lg border border-sky-200/15 bg-sky-200/[.04] px-2 text-sky-200/80">
+            <span className="w-8 shrink-0" aria-hidden="true"><RiffSubdivisionSymbol count={riffEditableReference.subdivision} /></span>
+            <select aria-label="Bar subdivision" disabled={Boolean(riffCycleStudy.morph || riffCycleStudy.modulation)} title="Exit Morph or Modulate to change the source subdivision grid" value={riffEditableReference.subdivision} onChange={event => handleUpdateRiffReference({ subdivision: Number(event.target.value) as ReferenceMeter['subdivision'] })} className="min-w-0 flex-1 bg-transparent py-2 text-xs outline-none">{[...(riffEditableReference.subdivision === 4 ? [4] : []),8,12,16,20,32].map(value => <option key={value} value={value} className="bg-[#202026]">{getRiffSubdivisionButtonLabel(value)}</option>)}</select>
+          </div>
+        </div>
+      </div>
+      <RiffRestartSliderControl study={riffCycleStudy} onUpdateRiff={handleUpdateRiffPhrase} onSetSequenceRestartBars={handleSetRiffSequenceBars} compact />
+    </div>;
+  const riffMorphEditor = <RiffMorphControls study={riffCycleStudy} onChange={handleRiffMorphChange} timingControls={riffTransformationBarEditor}>
+    <div className="pt-2" aria-label="Morph subdivisions">
+      <RiffRollEditor compact activeSteps={riffCycleStudy.riff.activeSteps} accents={riffCycleStudy.riff.accents}
+        color={riffCycleStudy.riff.color} selectedStepIndex={selectedRiffCycleStep} labelPrefix="morph"
+        onPressStep={index => { handleSelectRiffCycleStep(index); handleToggleRiffCycleStep(index); }} />
+    </div>
+  </RiffMorphControls>;
+  const riffModulationEditor = <RiffModulationControls study={riffCycleStudy} onChange={handleRiffMorphChange} timingControls={riffTransformationBarEditor}>
+    <RiffRollEditor compact activeSteps={riffCycleStudy.riff.activeSteps} accents={riffCycleStudy.riff.accents}
+      color={riffCycleStudy.riff.color} selectedStepIndex={selectedRiffCycleStep} labelPrefix="modulation"
+      onPressStep={index => { handleSelectRiffCycleStep(index); handleToggleRiffCycleStep(index); }} />
+  </RiffModulationControls>;
+  const riffShapeEditor = <RiffShapeEditor modulationEditor={riffModulationEditor} morphEditor={riffMorphEditor}
     guideTab={helpOpen && helpContext === 'surface' ? currentGuideStep?.target === 'canvas-editor-bar' ? 'bar' : currentGuideStep?.target === 'canvas-editor-ending' ? 'ending' : currentGuideStep?.target.startsWith('canvas-editor-') ? 'riff' : undefined : undefined}
     study={riffSelectedSequenceCell ? { ...riffCycleStudy, reference: riffEditableReference, riff: { ...riffCycleStudy.riff, ...riffSelectedSequenceCell } } : riffCycleStudy}
     patternTools={<div className="space-y-2">
-      <RiffPatternToolbar guideTarget="canvas-editor-tools"
+      <RiffPatternToolbar morphStudy={riffCycleStudy} onMorphChange={handleRiffMorphChange} guideTarget="canvas-editor-tools"
         patternToolsLocked={riffPatternToolsLocked}
         voicesLocked={riffVoicesLocked}
         voicesOpen={riffVoicesOpen}
@@ -15750,24 +15791,7 @@ function OrbitalPolymeter() {
     riffSteps={<RiffRollEditor compact activeSteps={riffSelectedSequenceCell?.activeSteps ?? riffCycleStudy.riff.activeSteps}
       accents={riffSelectedSequenceCell?.accents ?? riffCycleStudy.riff.accents} color={riffSelectedSequenceCell?.color ?? riffCycleStudy.riff.color}
       selectedStepIndex={selectedRiffCycleStep} labelPrefix="riff" onPressStep={index => { handleSelectRiffCycleStep(index); handleToggleRiffCycleStep(index); }} onLongPressStep={handleToggleRiffCycleAccent} />}
-    bar={<div className="space-y-3">
-      <div className="grid grid-cols-2 gap-3">
-        <div className="space-y-2"><InlineInfoLabel infoId="riff_meter" label="Meter" labelClassName="text-[10px] text-white/60" />
-          <div className="flex items-center rounded-lg border border-white/10 bg-white/[.035] px-2">
-            <input aria-label="Meter beats" type="number" min="2" max={RIFF_MAX_METER_NUMERATOR} value={riffEditableReference.numerator} onChange={event => handleUpdateRiffReference({ numerator: Number(event.target.value) })} className="min-w-0 w-full bg-transparent py-2 text-center text-xs text-white/85 outline-none" />
-            <span className="text-white/30">/</span>
-            <select aria-label="Meter beat unit" value={riffEditableReference.denominator} onChange={event => handleUpdateRiffReference({ denominator: Number(event.target.value) })} className="min-w-0 w-full bg-transparent py-2 text-center text-xs text-white/85 outline-none">{[4,8].map(value => <option key={value} className="bg-[#202026]">{value}</option>)}</select>
-          </div>
-        </div>
-        <div className="space-y-2"><InlineInfoLabel infoId="riff_subdivision" label="Subdivision" labelClassName="text-[10px] text-white/60" />
-          <div className="flex items-center gap-1 rounded-lg border border-sky-200/15 bg-sky-200/[.04] px-2 text-sky-200/80">
-            <span className="w-8 shrink-0" aria-hidden="true"><RiffSubdivisionSymbol count={riffEditableReference.subdivision} /></span>
-            <select aria-label="Bar subdivision" value={riffEditableReference.subdivision} onChange={event => handleUpdateRiffReference({ subdivision: Number(event.target.value) as ReferenceMeter['subdivision'] })} className="min-w-0 flex-1 bg-transparent py-2 text-xs outline-none">{[8,12,16,20,32].map(value => <option key={value} value={value} className="bg-[#202026]">{getRiffSubdivisionButtonLabel(value)}</option>)}</select>
-          </div>
-        </div>
-      </div>
-      <RiffRestartSliderControl study={riffCycleStudy} onUpdateRiff={handleUpdateRiffPhrase} onSetSequenceRestartBars={handleSetRiffSequenceBars} compact />
-    </div>} />;
+    bar={riffTransformationBarEditor} />;
   const orbitCanvasColors = (
     <ShapeColorControls title="Orbit Colors"
       layers={getGeometryModeOrbits(engineState.orbits, geometryMode, interferenceSettings).map((orbit, index) => ({
@@ -20643,11 +20667,11 @@ function OrbitalPolymeter() {
                       className="text-[11px] font-mono uppercase tracking-[0.22em]"
                       style={{ color: riffMobileSection === 'edit' ? riffCycleStudy.riff.color : 'rgba(255,255,255,0.5)' }}
                     >
-                      Edit
+                      {riffCycleStudy.modulation ? 'Modulate' : riffCycleStudy.morph ? 'Morph' : 'Edit'}
                     </div>
                   </button>
                   <div className="flex items-center gap-1.5">
-                    <div className="flex items-center gap-1 rounded-xl p-1" style={{ background: 'rgba(255,255,255,0.04)', border: '1px solid rgba(255,255,255,0.08)' }}>
+                    {!riffCycleStudy.morph && !riffCycleStudy.modulation ? (<div className="flex items-center gap-1 rounded-xl p-1" style={{ background: 'rgba(255,255,255,0.04)', border: '1px solid rgba(255,255,255,0.08)' }}>
                       <button
                         type="button"
                         data-guide="riff-layer-1"
@@ -20712,7 +20736,7 @@ function OrbitalPolymeter() {
                       >
                         Ending
                       </button>
-                    </div>
+                    </div>) : null}
                     <button
                       type="button"
                       onClick={() =>
@@ -20740,7 +20764,8 @@ function OrbitalPolymeter() {
 
                 {riffMobileSection === 'edit' ? (
                   <div className="space-y-3 border-t px-4 pb-4 pt-3" style={{ borderColor: 'rgba(255,255,255,0.08)' }}>
-                    {riffMobileEditTab === 'bar' ? (
+                    {riffCycleStudy.modulation ? riffModulationEditor : riffCycleStudy.morph ? riffMorphEditor : null}
+                    {!riffCycleStudy.morph && !riffCycleStudy.modulation && riffMobileEditTab === 'bar' ? (
                       <div data-guide="riff-mobile-bar-timing" className="space-y-2.5">
                         <div
                           data-guide="riff-mobile-core-timing"
@@ -20866,12 +20891,12 @@ function OrbitalPolymeter() {
                                 />
 	                          </div>
 	                          <div className="grid grid-cols-5 gap-1">
-	                            {[8, 12, 16, 20, 32].map((value) => (
+	                            {[...(riffEditableReference.subdivision === 4 ? [4] : []), 8, 12, 16, 20, 32].map((value) => (
 	                              <StudyShellButton
 	                                key={value}
 	                                size="compact"
                                   className="min-w-0 flex-1 !h-[50px] !rounded-lg !px-0 !gap-0 !text-[7px]"
-                                  aria-label={value === 8 ? 'Eighth notes' : value === 12 ? 'Eighth-note triplets' : value === 16 ? 'Sixteenth notes' : value === 20 ? 'Quintuplets' : 'Thirty-second notes'}
+                                  aria-label={value === 4 ? 'Quarter notes' : value === 8 ? 'Eighth notes' : value === 12 ? 'Eighth-note triplets' : value === 16 ? 'Sixteenth notes' : value === 20 ? 'Quintuplets' : 'Thirty-second notes'}
                                   aria-pressed={riffEditableReference.subdivision === value}
 	                                tone="blue"
 	                                highlighted={riffEditableReference.subdivision === value && !(
@@ -20887,7 +20912,7 @@ function OrbitalPolymeter() {
 	                              >
 	                                <span className="flex flex-col items-center justify-center gap-0.5">
                                     <RiffSubdivisionSymbol count={value} />
-                                    <span className="text-[7px] font-medium tracking-wide">{value === 8 ? '8th' : value === 12 ? 'Triplet' : value === 16 ? '16th' : value === 20 ? 'Quint' : '32nd'}</span>
+                                    <span className="text-[7px] font-medium tracking-wide">{value === 4 ? 'Quarter' : value === 8 ? '8th' : value === 12 ? 'Triplet' : value === 16 ? '16th' : value === 20 ? 'Quint' : '32nd'}</span>
                                   </span>
 	                              </StudyShellButton>
 	                            ))}
@@ -20991,7 +21016,7 @@ function OrbitalPolymeter() {
                       </div>
                     ) : null}
 
-                    {riffMobileEditTab === 'phrase' ? (
+                    {!riffCycleStudy.morph && !riffCycleStudy.modulation && riffMobileEditTab === 'phrase' ? (
                       <div className="space-y-3">
                         <div
                           data-guide="riff-mobile-focus-pattern"
@@ -21068,7 +21093,7 @@ function OrbitalPolymeter() {
                           ) : null}
                           {!inlineMobileCellSteps ? mobileRiffStepEditor : null}
                           <div className="mt-2">
-                            <RiffPatternToolbar
+                            <RiffPatternToolbar morphStudy={riffCycleStudy} onMorphChange={handleRiffMorphChange}
                               patternToolsLocked={riffPatternToolsLocked}
                               voicesLocked={riffVoicesLocked}
                               voicesOpen={riffVoicesOpen}
@@ -21197,7 +21222,7 @@ function OrbitalPolymeter() {
                       </div>
                     ) : null}
 
-                    {riffMobileEditTab === 'return' ? (
+                    {!riffCycleStudy.morph && !riffCycleStudy.modulation && riffMobileEditTab === 'return' ? (
                       <div className="space-y-3">
                         <div
                           data-guide="riff-mobile-ending-pattern"
@@ -21519,7 +21544,7 @@ function OrbitalPolymeter() {
                               />
                             </div>
                             <div className="grid grid-cols-5 gap-1 rounded-xl border border-[#7FD7FF]/14 bg-[#7FD7FF]/[0.04] p-1">
-                              {[8, 12, 16, 20, 32].map((value) => (
+                              {[...(riffEditableReference.subdivision === 4 ? [4] : []), 8, 12, 16, 20, 32].map((value) => (
                                 <StudyShellButton
                                   key={value}
                                   size="compact"
@@ -22309,7 +22334,7 @@ function OrbitalPolymeter() {
         {!isMobile && !presentationMode ? (
           <DesktopSidePanel side="left" open={!riffDesktopQuickCollapsed} onOpen={() => setRiffDesktopQuickCollapsed(false)}>
             <StudyShellPremiumPanel accent={riffCycleStudy.riff.color} className="rg-side-menu-panel desktop-composition h-full min-h-0 overflow-y-auto">
- <CanvasEditorDialog embedded title="Edit Riff" color={riffCycleStudy.riff.color} colorControl={riffShapeColorControl} onClose={() => setRiffDesktopQuickCollapsed(true)}>{riffShapeEditor}
+ <CanvasEditorDialog embedded title={riffCycleStudy.modulation ? "Modulate" : riffCycleStudy.morph ? "Morph" : "Edit Riff"} color={riffCycleStudy.riff.color} colorControl={riffShapeColorControl} onClose={() => setRiffDesktopQuickCollapsed(true)}>{riffShapeEditor}
 
  </CanvasEditorDialog></StudyShellPremiumPanel>
           </DesktopSidePanel>
@@ -22927,7 +22952,7 @@ function OrbitalPolymeter() {
                           />
                         </div>
                         <div className="grid grid-cols-5 gap-1 rounded-lg border border-[#7FD7FF]/14 bg-[#7FD7FF]/[0.04] p-1">
-                          {[8, 12, 16, 20, 32].map((value) => (
+                          {[...(riffEditableReference.subdivision === 4 ? [4] : []), 8, 12, 16, 20, 32].map((value) => (
                             <StudyShellButton
                               key={value}
                               size="compact"

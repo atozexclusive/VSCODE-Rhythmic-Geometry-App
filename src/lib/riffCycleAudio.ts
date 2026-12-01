@@ -1,3 +1,5 @@
+import { modulationClickEvents, type ModulationPulseRole } from './riffModulation';
+import { transformedRiffEvents } from './riffTransformTiming';
 import { NOTE_NAMES, SCALE_PRESETS } from './audioEngine';
 import {
   getInnerClockRiffProgress,
@@ -609,20 +611,20 @@ export function createRiffCycleExportAudioStream(
     outputToSpeakers: false,
   };
   const scheduleStartTime = context.currentTime + 0.12 + Math.max(0, prerollSeconds);
-  const stepsPerSecond = getReferenceStepsPerSecond(study.reference);
+  const stepsPerSecond = getReferenceStepsPerSecond(study.morph ? { ...study.morph.reference, bpm: study.reference.bpm, clockScale: study.reference.clockScale } : study.reference);
   const totalSteps = Math.ceil(Math.max(0, durationSeconds - Math.max(0, prerollSeconds)) * stepsPerSecond) + 1;
 
   for (let referenceStep = 0; referenceStep <= totalSteps; referenceStep += 1) {
     const atTime = scheduleStartTime + referenceStep / stepsPerSecond;
-    if (study.soundEnabled && study.referenceSoundEnabled && study.referenceGain > 0 && isReferenceBeatStart(study, referenceStep)) {
+    if (!study.modulation && study.soundEnabled && study.referenceSoundEnabled && study.referenceGain > 0 && isReferenceBeatStart(study, referenceStep)) {
       triggerReferencePulse(study.soundSettings, study.referenceGain, atTime, target);
     }
-    if (study.soundEnabled && study.backbeatSoundEnabled && study.referenceGain > 0 && isBackbeatStep(study, referenceStep)) {
+    if (!study.modulation && study.soundEnabled && study.backbeatSoundEnabled && study.referenceGain > 0 && isBackbeatStep(study, referenceStep)) {
       triggerBackbeatAccent(study.soundSettings, study.referenceGain * 2, atTime, target);
     }
     if (
       study.soundEnabled &&
-      study.subdivisionSoundEnabled &&
+      !study.modulation && study.subdivisionSoundEnabled &&
       study.subdivisionGain > 0 &&
       study.pulseLayerEnabled &&
       (study.pulseLayerSteps?.[
@@ -645,7 +647,7 @@ export function createRiffCycleExportAudioStream(
     const pickupActive = referenceStep < getInnerClockPickupSteps(displaySettings, getReferenceStepsPerBar(study.reference));
     const riffStepState = getEffectiveRiffStepStateAtReferenceStep(study, riffReferenceStep);
     const innerClockAudioEnabled = !pickupActive;
-    if (innerClockAudioEnabled && study.soundEnabled && study.riff.soundEnabled && riffStepState.active) {
+    if (!study.morph && !study.modulation && innerClockAudioEnabled && study.soundEnabled && study.riff.soundEnabled && riffStepState.active) {
       triggerRiffPulse({
         frequency: study.riff.pitchHz,
         gain: study.riff.gain,
@@ -658,7 +660,7 @@ export function createRiffCycleExportAudioStream(
     }
 
     const activeCellLabel = getRiffSequenceStateAtReferenceStep(study, riffReferenceStep)?.cell.label;
-    if (innerClockAudioEnabled) getRiffVoiceEventsForCell(study, activeCellLabel).forEach((event) => {
+    if (!study.morph && innerClockAudioEnabled) getRiffVoiceEventsForCell(study, activeCellLabel).forEach((event) => {
       const shouldPlay = isRiffVoiceEventAtStep(study, event, riffReferenceStep);
       if (study.soundEnabled && shouldPlay) {
         triggerRiffVoiceInstrument(event.instrument, riffStepState.phraseIndex, atTime, target, event.midiNote);
@@ -667,7 +669,7 @@ export function createRiffCycleExportAudioStream(
 
     if (
       study.soundEnabled &&
-      !pickupActive &&
+      !study.morph && !pickupActive &&
       (isForcedResetAtReferenceStep(study, riffReferenceStep) ||
         isFreeResolutionAtReferenceStep(study, riffReferenceStep))
     ) {
@@ -675,6 +677,16 @@ export function createRiffCycleExportAudioStream(
     }
   }
 
+  if ((study.morph || study.modulation) && study.soundEnabled && study.riff.soundEnabled) {
+    for (const event of transformedRiffEvents(study, -1e-6, totalSteps)) {
+      triggerRiffPulse({ frequency: study.riff.pitchHz, gain: study.riff.gain, accented: event.accented, phraseIndex: event.index, sound: study.soundSettings, atTime: scheduleStartTime + event.time / stepsPerSecond, target });
+    }
+  }
+  if (study.soundEnabled) {
+    for (const event of modulationClickEvents(study, -1e-6, totalSteps)) {
+      triggerModulationPulse(event.voice, study.referenceGain * event.gain, scheduleStartTime + event.time / stepsPerSecond, target);
+    }
+  }
   return destination.stream;
 }
 
@@ -853,4 +865,13 @@ export function triggerResetCue(sound?: RiffCycleSoundSettings, atTime?: number,
   }
   oscillator.start(now);
   oscillator.stop(now + 0.11);
+}
+
+/** Dry, contrasting metronomes stay distinct regardless of the riff's sound palette. */
+export function triggerModulationPulse(role: ModulationPulseRole, gain = .055, atTime?: number, target?: VoiceTarget): void {
+  if (gain <= 0) return;
+  const voice = role === 'source'
+    ? { type: 'triangle' as const, frequency: 760, release: .055, filterFrequency: 1500 }
+    : { type: 'square' as const, frequency: 2300, release: .022, filterFrequency: 4500 };
+  withVoice({ ...voice, gain: clamp(gain, 0, .16), attack: .001, atTime }, target);
 }

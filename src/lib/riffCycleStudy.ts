@@ -1,3 +1,6 @@
+import { transformationResetSteps, transformationProgress } from './riffTransformTiming';
+import type { RiffModulationState } from './riffModulation';
+import { riffStepPosition, stopRiffMorph, type RiffMorphState } from './riffMorph';
 import type { RootNote, ScaleName } from './audioEngine';
 import { RIFF_SCENE_CATALOG } from './sceneCatalog';
 import catalogScene0 from '../../public/scenes/art-of-dying.json' with { type: 'json' };
@@ -19,7 +22,7 @@ export const RIFF_MAX_STEP_COUNT = 96;
 export const RIFF_MAX_METER_NUMERATOR = 52;
 export const RIFF_MAX_RESET_BARS = 256;
 
-export type RiffCycleSubdivision = 8 | 12 | 16 | 20 | 32;
+export type RiffCycleSubdivision = 4 | 8 | 12 | 16 | 20 | 32;
 export type RiffCycleViewMode = 'circular' | 'unwrapped';
 export type RiffCycleEmphasisMode = 'groove' | 'analysis';
 export type LandingOverrideState = 'inherit' | 'rest' | 'on' | 'accent';
@@ -109,6 +112,8 @@ export interface RiffCycleSoundSettings {
 }
 
 export interface ReferenceMeter {
+  /** Keeps the source riff clock independent of the adopted quarter-note tempo. */
+  clockScale?: number;
   numerator: number;
   denominator: number;
   subdivision: RiffCycleSubdivision;
@@ -165,6 +170,8 @@ export interface RiffOverlayLayer {
 }
 
 export interface RiffCycleStudy {
+  morph?: RiffMorphState;
+  modulation?: RiffModulationState;
   id: string;
   name: string;
   description: string;
@@ -284,7 +291,7 @@ function clamp(value: number, min: number, max: number): number {
 }
 
 function normalizeSubdivision(value: number): RiffCycleSubdivision {
-  if (value === 8 || value === 12 || value === 16 || value === 20 || value === 32) {
+  if (value === 4 || value === 8 || value === 12 || value === 16 || value === 20 || value === 32) {
     return value;
   }
   return 16;
@@ -1098,7 +1105,10 @@ export function createReferenceMeter(
     numerator,
     denominator: overrides.denominator === 8 ? 8 : 4,
     subdivision: normalizeSubdivision(overrides.subdivision ?? 16),
-    bpm: normalizeBpm(overrides.bpm ?? 112),
+    bpm: Number.isFinite(overrides.bpm)
+      ? clamp(overrides.bpm!, RIFF_REFERENCE_TEMPO_MIN_BPM, RIFF_REFERENCE_TEMPO_MAX_BPM)
+      : normalizeBpm(overrides.bpm ?? 112),
+    clockScale: overrides.clockScale && Number.isFinite(overrides.clockScale) && overrides.clockScale > 0 ? overrides.clockScale : undefined,
     barCountForDisplay: normalizeBars(overrides.barCountForDisplay ?? 4),
     showBackbeat: overrides.showBackbeat ?? true,
     backbeatBeat: backbeatBeats[0] ?? null,
@@ -1178,6 +1188,8 @@ export function createRiffCycleStudy(
       'A reference bar, a displaced phrase, and a controlled realignment.',
     reference,
     riff,
+    morph: overrides.morph,
+    modulation: overrides.modulation,
     overlay,
     riffSequenceEnabled: overrides.riffSequenceEnabled ?? false,
     riffSequenceInitialized: hasInitializedRiffSequence(overrides),
@@ -1326,7 +1338,7 @@ export function getReferenceStepsPerBeat(reference: ReferenceMeter): number {
 
 export function getReferenceStepsPerSecond(reference: ReferenceMeter): number {
   const tempoDenominator = reference.denominator === 8 ? 4 : reference.denominator;
-  return Math.max(0.01, (reference.bpm / 60) * (reference.subdivision / tempoDenominator));
+  return Math.max(0.01, (reference.bpm / 60) * (reference.subdivision / tempoDenominator) * (reference.clockScale ?? 1));
 }
 
 export function getReferenceStepsPerBar(reference: ReferenceMeter): number {
@@ -1381,6 +1393,7 @@ export function getEffectiveResetBarCount(study: RiffCycleStudy): number | null 
 }
 
 export function getResetStepCount(study: RiffCycleStudy): number | null {
+  if (study.morph || study.modulation) return transformationResetSteps(study);
   if (study.riffSequenceEnabled && study.riffSequenceBarsMode === 'per-cell' && study.riffSequenceRestartBars != null) {
     return normalizeBars(study.riffSequenceRestartBars) * getReferenceStepsPerBar(study.reference);
   }
@@ -1682,23 +1695,35 @@ export function getRiffStepIndexAtReferenceStep(
   study: RiffCycleStudy,
   referenceStep: number,
 ): number {
+  if (study.modulation?.riffGrid) return Math.floor(getPhraseProgressAtReferenceProgress(study, referenceStep));
+  if (study.morph) {
+    const phase = transformationProgress(study,referenceStep) % study.morph.original.stepCount;
+    const index = study.morph.positions.findIndex(p => p > phase + 1e-8);
+    return index === 0 ? study.riff.stepCount - 1 : index < 0 ? study.riff.stepCount - 1 : index - 1;
+  }
   const sequenceState = getRiffSequenceStateAtReferenceStep(study, referenceStep);
   if (sequenceState) {
     return sequenceState.localStep;
   }
   const resetStepCount = getResetStepCount(study);
-  const normalizedStep = Math.max(0, Math.floor(referenceStep));
+  const normalizedStep = study.modulation ? transformationProgress(study,referenceStep) : Math.max(0, Math.floor(referenceStep));
   const stepWithinReset =
     resetStepCount == null
       ? normalizedStep
       : ((normalizedStep % resetStepCount) + resetStepCount) % resetStepCount;
-  return stepWithinReset % study.riff.stepCount;
+  return Math.floor(stepWithinReset % study.riff.stepCount);
 }
 
 export function getPhraseProgressAtReferenceProgress(
   study: RiffCycleStudy,
   referenceProgress: number,
 ): number {
+  const grid = study.modulation?.riffGrid;
+  if (grid) {
+    const steps = Math.max(0, transformationProgress(study, referenceProgress) - grid.origin) / grid.stepSteps;
+    return steps % study.riff.stepCount;
+  }
+  if (study.morph) return transformationProgress(study,referenceProgress) % study.morph.original.stepCount / study.morph.original.stepCount * study.riff.stepCount;
   const sequenceState = getRiffSequenceStateAtReferenceProgress(study, referenceProgress);
   if (sequenceState) {
     return sequenceState.localProgress;
@@ -1867,6 +1892,10 @@ export function getEffectiveRiffStepStateAtReferenceStep(
   overlayed: boolean;
   overlayState: RiffOverlayStepState;
 } {
+  if (study.morph) {
+    const phraseIndex = getRiffStepIndexAtReferenceStep(study, referenceStep);
+    return { phraseIndex, active: Boolean(study.riff.activeSteps[phraseIndex]), accented: Boolean(study.riff.accents[phraseIndex]), landingSlot: null, overridden: false, headVisible: true, overlayed: false, overlayState: 'inherit' };
+  }
   const sequenceState = getRiffSequenceStateAtReferenceStep(study, referenceStep);
   const phraseIndex = getRiffStepIndexAtReferenceStep(study, referenceStep);
   const landingSlot = study.landingEditEnabled
@@ -1980,7 +2009,7 @@ export function getRiffPhrasePoints(
     const angle =
       -Math.PI / 2 +
       (normalizeRotationOffset(study.riff.rotationOffset) / 360) * TAU +
-      (index / stepCount) * TAU;
+      riffStepPosition(study, index) * TAU;
     return {
       index,
       angle,
@@ -2001,7 +2030,7 @@ export function toggleRiffStep(study: RiffCycleStudy, stepIndex: number): RiffCy
         index === stepIndex ? !step : step,
       ),
       accents: study.riff.accents.map((accent, index) =>
-        index === stepIndex ? (study.riff.activeSteps[index] ? false : accent) : accent,
+        index === stepIndex ? (study.morph ? accent : study.riff.activeSteps[index] ? false : accent) : accent,
       ),
     },
   };
@@ -2020,13 +2049,14 @@ export function setRiffStepActive(
         index === stepIndex ? active : step,
       ),
       accents: study.riff.accents.map((accent, index) =>
-        index === stepIndex ? (active ? accent : false) : accent,
+        index === stepIndex ? (study.morph ? accent : active ? accent : false) : accent,
       ),
     },
   };
 }
 
 export function toggleRiffAccent(study: RiffCycleStudy, stepIndex: number): RiffCycleStudy {
+  if (study.morph) return study;
   const nextAccented = !Boolean(study.riff.accents[stepIndex]);
   return {
     ...study,
@@ -2098,6 +2128,7 @@ export function clearRiffSteps(study: RiffCycleStudy): RiffCycleStudy {
 }
 
 export function updateRiffStepCount(study: RiffCycleStudy, stepCount: number): RiffCycleStudy {
+  if (study.morph) return updateRiffStepCount(stopRiffMorph(study), stepCount);
   const normalizedStepCount = normalizeBeatCount(stepCount);
   const nextSteps = Array.from({ length: normalizedStepCount }, (_, index) =>
     Boolean(study.riff.activeSteps[index]),
