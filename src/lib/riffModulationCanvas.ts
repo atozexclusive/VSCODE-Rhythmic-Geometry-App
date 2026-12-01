@@ -2,7 +2,7 @@ import { transformationProgress } from './riffTransformTiming';
 import { getVoiceImpactIntensity, drawVoiceImpactBloom, REFERENCE_BEAT_FLASH_DURATION, riffAttackDuration, impactRemaining } from './riffImpact';
 import type { RiffCycleStudy } from './riffCycleStudy';
 import { getReferenceStepsPerSecond, getRiffPhrasePoints, getPhraseProgressAtReferenceProgress } from './riffCycleStudy';
-import { modulationBpm, modulationRelationship, modulationShapeLayout, modulationPlaybackStage, modulationRiffBloom, modulationBeatCaption, modulationSharedGridCaption } from './riffModulation';
+import { modulationBpm, modulationRelationship, modulationShapeLayout, modulationPlaybackStage, modulationRiffBloom, modulationBeatCaption, modulationSharedGridCaption, modulationNoteName } from './riffModulation';
 
 const TAU = Math.PI * 2;
 const wrap = (n: number) => ((n % 1) + 1) % 1;
@@ -83,6 +83,27 @@ export function drawRiffModulationGeometry(ctx: CanvasRenderingContext2D, study:
   const riffRadius = outerRadius * .245;
   ctx.fillStyle = 'rgba(16,16,23,.97)';
   ctx.beginPath(); ctx.arc(cx,cy,outerRadius*.31,0,TAU); ctx.fill();
+  // This small clock measures one adopted pulse, independently of the riff's
+  // step count. Seven riff steps can cross its four sixteenth-note divisions.
+  if (grid) {
+    const timingRadius = riffRadius + Math.min(10, outerRadius * .035);
+    const divisions = grid.subdivision / 4;
+    const pulsePhase = wrap((progress - grid.origin) / (grid.stepSteps * divisions));
+    ctx.lineWidth = 1;
+    for (let i = 0; i < divisions; i++) {
+      const phase = i / divisions;
+      const a = point(phase,timingRadius - (i === 0 ? 3 : 2));
+      const b = point(phase,timingRadius + (i === 0 ? 4 : 2));
+      ctx.strokeStyle = i === 0 ? '#bae6fd' : CYAN;
+      ctx.beginPath(); ctx.moveTo(a.x,a.y); ctx.lineTo(b.x,b.y); ctx.stroke();
+      if (i === 0) {
+        const ageMs = pulsePhase * grid.stepSteps * divisions / getReferenceStepsPerSecond(study.reference) * 1000;
+        const remaining = animate && study.playing && progress >= grid.origin ? impactRemaining(ageMs,REFERENCE_BEAT_FLASH_DURATION) : 0;
+        const p = point(phase,timingRadius);
+        drawVoiceImpactBloom(ctx,p.x,p.y,remaining,.3,CYAN);
+      }
+    }
+  }
   // One node per riff step, even after fitting. Only the playback clock changes.
   const riffPoints = getRiffPhrasePoints(grid && study.morph ? {...study,morph:undefined} : study,cx,cy,riffRadius);
   const shapePoints = riffPoints.filter(p => study.morph && !grid ? p.accented : p.active);
@@ -105,6 +126,10 @@ export function drawRiffModulationGeometry(ctx: CanvasRenderingContext2D, study:
     ctx.fillStyle = p.active ? color : 'rgba(148,163,184,.35)';
     ctx.shadowColor=color; ctx.shadowBlur=(p.active ? 2+strength*18 : 0)*glow;
     ctx.beginPath();ctx.arc(p.x,p.y,(p.accented?3.5:p.active?2.5:1.5)+strength*1.5,0,TAU);ctx.fill();ctx.shadowBlur=0;
+    if (grid && strength > 0) {
+      ctx.strokeStyle = `rgba(56,189,248,${strength*.85})`; ctx.lineWidth = 1;
+      ctx.beginPath(); ctx.arc(p.x,p.y,5+strength*2,0,TAU); ctx.stroke();
+    }
   });
   if(study.playing) {
     ctx.fillStyle=`${color}80`; dot(wrap(riffPhase+study.riff.rotationOffset/360),riffRadius,1.7);
@@ -113,6 +138,10 @@ export function drawRiffModulationGeometry(ctx: CanvasRenderingContext2D, study:
   const riffLabel = `RIFF · ${study.riff.stepCount} STEPS`;
   const riffLabelY = cy + riffRadius + 26;
   ctx.fillText(riffLabel,cx,riffLabelY);
+  if (grid) {
+    ctx.font = '8px "SF Mono", monospace'; ctx.fillStyle = '#7dd3fc';
+    ctx.fillText(`${modulationNoteName(grid.subdivision,2,true).toUpperCase()} · NEW PULSE`,cx,riffLabelY+13);
+  }
   const labelY = cy + outerRadius + 25;
   ctx.font = '11px "SF Mono", monospace'; ctx.fillStyle = '#7dd3fc';
   ctx.fillText(`${stage === 'original' ? 'ORIGINAL PULSE' : stage === 'preview' ? 'BOTH PULSES' : 'MAIN PULSE'} · ${stage !== 'adopted' ? `${Number(study.reference.bpm.toFixed(2))} → ${Number(modulationBpm(study).toFixed(2))}` : Number(modulationBpm(study).toFixed(2))} BPM`,cx,labelY);
