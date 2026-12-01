@@ -3,6 +3,8 @@ import { useModulationTransition } from '../hooks/useModulationTransition';
 import { chooseModulationSubdivision, currentModulationGrid } from '../lib/riffModulation';
 import RiffMorphControls from '../components/RiffMorphControls';
 import RiffVoiceOptions from '../components/RiffVoiceOptions';
+import CellPatternGlyph from '../components/CellPatternGlyph';
+import '../components/CellSequencer.css';
 import InstrumentActionButton from '../components/InstrumentActionButton';
 import { SYMMETRY_SCENES, createSymmetryPreview } from '../lib/symmetryScenes';
 import { PLANETARY_SCENES } from '../lib/planetaryScenes';
@@ -4461,7 +4463,7 @@ function RiffRollEditor({
                   </span>
                 ) : null}
               </div>
-              <div className={`${micro ? 'mt-0.5 text-[5.5px]' : dense ? 'mt-1 text-[6px]' : compact ? 'mt-1.5 text-[7px]' : 'mt-2 text-[8px]'} font-mono uppercase tracking-[0.14em] text-white/34`}>
+              <div data-step-label={!overlayAdded && !overlayRemoved && (!active || !stepBottomLabels?.[index]) ? 'hit-rest' : undefined} className={`${micro ? 'mt-0.5 text-[5.5px]' : dense ? 'mt-1 text-[6px]' : compact ? 'mt-1.5 text-[7px]' : 'mt-2 text-[8px]'} font-mono uppercase tracking-[0.14em] text-white/34`}>
                 {overlayAdded
                   ? overlaySounds ? 'Add + Sound' : 'Add'
                   : overlayRemoved
@@ -4638,8 +4640,9 @@ function RiffCellSequenceEditor({
       data-cell-sequencer
       data-guide={closeCanvasEditor ? 'canvas-editor-sequencer' : undefined}
       data-cell-sequencer-expanded={study.riffSequenceEnabled && !sequenceLocked && !contentCollapsed}
-      className={`cell-sequencer rounded-xl border ${compact ? 'px-2 py-1.5' : 'px-3 py-2.5'} ${study.riffSequenceEnabled ? 'space-y-1.5' : 'space-y-0'}`}
+      className={`cell-sequencer cell-sequencer-v2 rounded-xl border ${compact ? 'px-2 py-1.5' : 'px-3 py-2.5'} ${study.riffSequenceEnabled ? 'space-y-1.5' : 'space-y-0'}`}
       style={{
+        ['--cell-accent' as string]: selectedCellColor,
         background: study.riffSequenceEnabled
           ? 'linear-gradient(160deg, rgba(24,27,35,0.98), rgba(13,15,21,0.98))'
           : 'rgba(255,255,255,0.03)',
@@ -4650,20 +4653,10 @@ function RiffCellSequenceEditor({
         <div className="min-w-0">
           <InlineInfoLabel
             infoId="riff_cell_sequencer"
-            label={closeCanvasEditor ? "Sequencer" : "Cell Sequencer"}
+            label="Cell Sequencer"
             labelClassName={compact ? 'text-[8px] font-mono uppercase tracking-[0.1em]' : 'text-[10px] font-mono uppercase tracking-[0.18em]'}
             labelStyle={{ color: study.riffSequenceEnabled ? selectedCellColor : 'rgba(255,255,255,0.52)' }}
           />
-          <span
-            className="ml-1.5 inline-flex rounded-full border px-1.5 py-0.5 align-middle text-[6.5px] font-mono uppercase tracking-[0.14em]"
-            style={{
-              borderColor: study.riffSequenceEnabled ? `${selectedCellColor}42` : 'rgba(255,255,255,0.12)',
-              color: study.riffSequenceEnabled ? selectedCellColor : 'rgba(255,255,255,0.38)',
-              background: study.riffSequenceEnabled ? `${selectedCellColor}10` : 'rgba(255,255,255,0.035)',
-            }}
-          >
-            Beta
-          </span>
           {study.riffSequenceEnabled ? (
             <div className="mt-0.5 text-[9px] leading-snug text-white/40">
               Cells → phrases → sequence.
@@ -4671,7 +4664,7 @@ function RiffCellSequenceEditor({
           ) : null}
         </div>
         <div className="flex items-center gap-1.5">
-          {study.riffSequenceEnabled && !sequenceLocked ? <button type="button" className="cell-guide-trigger" onClick={() => { if (contentCollapsed) onToggleContent?.(); closeCanvasEditor?.(); onOpenGuide(); }}><CircleHelp size={13} />Guide</button> : null}
+          {study.riffSequenceEnabled && !sequenceLocked ? <button type="button" aria-label="Open cell sequencer guide" title="Cell sequencer guide" className="cell-guide-trigger" onClick={() => { if (contentCollapsed) onToggleContent?.(); closeCanvasEditor?.(); onOpenGuide(); }}><CircleHelp size={14} /></button> : null}
           {study.riffSequenceEnabled && !sequenceLocked && onToggleContent ? (
             <StudyShellButton
               size="compact"
@@ -4717,11 +4710,7 @@ function RiffCellSequenceEditor({
         <>
           <div data-guide="riff-cell-library" className="cell-library space-y-1">
             <div className="flex items-center justify-between gap-3">
-              <InlineInfoLabel
-                infoId="riff_cell_library"
-                label="Cell Library"
-                labelClassName="text-[9px] font-mono uppercase tracking-[0.15em] text-white/90"
-              />
+              <div className="cell-section-heading"><span className="cell-section-number" aria-hidden="true">1</span><InlineInfoLabel infoId="riff_cell_library" label="Choose a cell" labelClassName="text-[11px]" /></div>
               {selectedCell ? (
                 <div className="flex items-center gap-1.5">
                   <button
@@ -4746,21 +4735,7 @@ function RiffCellSequenceEditor({
                     locked={colorEditingLocked}
                     onLockedClick={onLockedColorClick}
                   />
-                  {cells.length > 1 ? (
-                    <button
-                      type="button"
-                      onClick={() => onDeleteCell(selectedCell.label)}
-                      className="inline-flex h-7 w-7 items-center justify-center rounded-lg border transition-transform active:scale-[0.97]"
-                      style={{
-                        background: 'rgba(255,45,85,0.08)',
-                        borderColor: 'rgba(255,45,85,0.22)',
-                        color: '#FF4778',
-                      }}
-                      aria-label={`Delete Cell ${selectedCell.label}`}
-                    >
-                      <Trash2 size={12} />
-                    </button>
-                  ) : null}
+
                 </div>
               ) : null}
             </div>
@@ -4770,13 +4745,11 @@ function RiffCellSequenceEditor({
                 {cells.map((cell) => {
                   const selected = cell.label === selectedCell?.label;
                   const cellColor = getCellVisualColor(cell.label);
-                  const previewLimit = Math.min(12, cell.stepCount);
-                  const previewSteps = cell.activeSteps.slice(0, previewLimit);
                   const hitCount = cell.activeSteps.filter(Boolean).length;
                   const accentCount = cell.activeSteps.filter((active, stepIndex) => active && cell.accents[stepIndex]).length;
                   const displayName = cell.name ?? cell.label;
                   return (
-                    <div key={cell.label} className="cell-library-item relative min-w-0">
+                    <div key={cell.label} className="cell-library-item relative min-w-0" style={{['--tile-color' as string]:cellColor}}>
                       <button
                         type="button"
                         onClick={() => onSelectCell(cell.label)}
@@ -4791,30 +4764,10 @@ function RiffCellSequenceEditor({
                           boxShadow: selected ? `0 0 0 1px ${cellColor}18 inset` : 'none',
                         }}
                       >
-                        <span className="flex items-center justify-between gap-3 pr-4 leading-none">
-                          <span className="max-w-[5.5rem] truncate">{displayName}</span>
-                          <span className="text-[7px] tracking-[0.08em] opacity-60">
-                            {cell.stepCount} steps
-                          </span>
-                        </span>
-                        <span className="mt-1 flex justify-center gap-0.5" aria-hidden="true">
-                          {previewSteps.map((active, stepIndex) => {
-                            const accented = cell.accents[stepIndex];
-                            return (
-                              <span
-                                key={`cell-preview-${cell.label}-${stepIndex}`}
-                                className="h-1.5 w-1.5 rounded-full"
-                                style={{
-                                  background: active ? cellColor : 'rgba(255,255,255,0.16)',
-                                  boxShadow: accented ? `0 0 0 1px ${cellColor}` : 'none',
-                                  opacity: active ? 1 : 0.7,
-                                }}
-                              />
-                            );
-                          })}
-                        </span>
-                        <span className="mt-1 block text-[6.5px] tracking-[0.08em] opacity-58">
-                          {hitCount} hit{hitCount === 1 ? '' : 's'}{accentCount > 0 ? ` / ${accentCount} accent` : ''}
+                        <CellPatternGlyph steps={cell.activeSteps} accents={cell.accents} />
+                        <span className="cell-tile-copy">
+                          <strong>{displayName}</strong>
+                          <small>{cell.stepCount} steps</small>
                         </span>
                       </button>
                       <DropdownMenu onOpenChange={(open) => {
@@ -4832,7 +4785,7 @@ function RiffCellSequenceEditor({
                             pendingCellAction.current = null;
                             if (action) { event.preventDefault(); action(); }
                           }}
-                          className="z-[100] w-40 rounded-xl border-white/15 bg-[#181b24]/95 p-1 text-white shadow-xl backdrop-blur-xl">
+                          className="z-[190] w-40 rounded-xl border-white/15 bg-[#181b24]/95 p-1 text-white shadow-xl backdrop-blur-xl">
                           <DropdownMenuItem className="min-h-8 cursor-pointer gap-2 rounded-lg px-2 text-[11px] text-white/75 focus:bg-white/10 focus:text-white"
                             onSelect={() => { pendingCellAction.current = () => {
                               setCellNameDraft(cell.name ?? cell.label);
@@ -4844,6 +4797,8 @@ function RiffCellSequenceEditor({
                           <DropdownMenuItem disabled={!canAddCell}
                             className="min-h-8 cursor-pointer gap-2 rounded-lg px-2 text-[11px] text-white/75 focus:bg-white/10 focus:text-white"
                             onSelect={() => { pendingCellAction.current = () => onCopyCell(cell.label, true); }}><Sparkles size={13} />Add Variation</DropdownMenuItem>
+                          {cells.length > 1 ? <DropdownMenuItem className="min-h-8 cursor-pointer gap-2 rounded-lg px-2 text-[11px] text-rose-300 focus:bg-rose-300/10 focus:text-rose-200"
+                            onSelect={() => { pendingCellAction.current = () => onDeleteCell(cell.label); }}><Trash2 size={13} />Delete cell</DropdownMenuItem> : null}
                         </DropdownMenuContent>
                       </DropdownMenu>
                     </div>
@@ -4862,7 +4817,7 @@ function RiffCellSequenceEditor({
                   }}
                   aria-label="Add riff cell"
                 >
-                  <Plus size={14} />
+                  <Plus size={14} />New cell
                 </button>
               </div>
             </div>
@@ -4917,11 +4872,7 @@ function RiffCellSequenceEditor({
 
           <div className="cell-arrangement space-y-1.5 rounded-lg border border-white/10 bg-black/[0.12] px-2 py-2">
             <div className="flex items-center justify-between gap-3">
-              <InlineInfoLabel
-                infoId="riff_sequence_order"
-                label="Sequence Order"
-                labelClassName="text-[9px] font-mono uppercase tracking-[0.15em] text-white/90"
-              />
+              <div className="cell-section-heading"><span className="cell-section-number" aria-hidden="true">2</span><InlineInfoLabel infoId="riff_sequence_order" label="Arrange phrases" labelClassName="text-[11px]" /></div>
               <div className="text-[8px] font-mono uppercase tracking-[0.12em] text-white/38">
                 {sequenceTotalBarsLabel} bar{sequenceTotalBars === 1 ? '' : 's'} total
               </div>
@@ -4940,6 +4891,7 @@ function RiffCellSequenceEditor({
                     data-selected={phraseSelected}
                     className="relative rounded-xl border px-1.5 py-1.5 transition-colors"
                     style={{
+                      ['--phrase-color' as string]: phraseColor,
                       background: 'rgba(255,255,255,0.02)',
                       borderColor: phraseSelected ? `${phraseColor}60` : 'rgba(255,255,255,0.09)',
                       boxShadow: phraseSelected
@@ -5014,6 +4966,7 @@ function RiffCellSequenceEditor({
                     </div>
 
                     <div className="cell-phrase-slots relative z-10 flex min-h-8 flex-wrap items-stretch gap-1 pointer-events-none">
+                      {indices.length === 0 ? <span className="self-center px-1 text-[10px] text-white/35">Add a cell below to build this phrase</span> : null}
                       {indices.map((index, localIndex) => {
                         const label = sequence[index];
                         const exists = cells.some((cell) => cell.label === label);
@@ -5040,8 +4993,9 @@ function RiffCellSequenceEditor({
                                     onSelectCell(label);
                                   }
                                 }}
-                                className="inline-flex min-h-8 min-w-10 flex-col items-center justify-center rounded-md border px-1.5 font-mono uppercase transition-transform active:scale-[0.97]"
+                                className="cell-slot-button inline-flex min-h-8 min-w-10 flex-col items-center justify-center rounded-md border px-1.5 font-mono uppercase transition-transform active:scale-[0.97]"
                                 style={{
+                                  ['--slot-color' as string]: cellColor,
                                   background:
                                     exists && label === selectedCell?.label
                                       ? `${cellColor}18`
@@ -5115,7 +5069,7 @@ function RiffCellSequenceEditor({
                       })}
                     </div>
 
-                    <div className="cell-append relative z-10 mt-1.5 flex flex-wrap gap-1 pointer-events-none">
+                    {phraseSelected ? <div className="cell-append relative z-10 mt-1.5 flex flex-wrap gap-1 pointer-events-none">
                       {cells.map((cell) => (
                         <button
                           key={`append-phrase-${phrase.id}-${cell.label}`}
@@ -5131,7 +5085,7 @@ function RiffCellSequenceEditor({
                           + {cell.name ?? cell.label}
                         </button>
                       ))}
-                    </div>
+                    </div> : null}
                   </div>
                 );
               })}
@@ -5148,50 +5102,20 @@ function RiffCellSequenceEditor({
                 icon={<Eraser size={15} />} onClick={onResetSequence} disabled={selectedPhraseEntryCount <= 0} />
             </div>
 
+            <details className="cell-flow-fold"><summary><Link2 size={13} />Sequence flow <span className="text-[9px] text-white/35">{sequenceBarsMode === 'global' ? 'Global' : 'Per cell'}{chainEnabled ? ' · Chain' : ''}</span></summary>
             <div data-guide="riff-cell-timing" className="cell-timing space-y-1">
-              <div className="flex items-center justify-between gap-2">
-                <InlineInfoLabel
-                  infoId="riff_section_bars"
-                  label="Sequence Flow"
-                  labelClassName="text-[9px] font-mono uppercase tracking-[0.15em] text-white/90"
-                />
-                <div className="flex items-center gap-1">
-                  <div className="grid grid-cols-2 overflow-hidden rounded-md border border-white/10 bg-white/[0.035]">
-                    {(['global', 'per-cell'] as const).map((mode) => (
-                      <button
-                        key={mode}
-                        data-guide={mode === 'global' ? 'riff-cell-global-mode' : 'riff-cell-per-cell-mode'}
-                        aria-pressed={sequenceBarsMode === mode}
-                        type="button"
-                        onClick={() => onSetSequenceBarsMode(mode)}
-                        className="px-1.5 py-0.5 text-[6.5px] font-mono uppercase tracking-[0.1em] transition"
-                        style={{
-                          background: sequenceBarsMode === mode ? 'rgba(255,209,102,0.16)' : 'transparent',
-                          color: sequenceBarsMode === mode ? '#FFD166' : 'rgba(255,255,255,0.38)',
-                        }}
-                      >
-                        {mode === 'global' ? 'Global' : 'Per Cell'}
-                      </button>
-                    ))}
-                  </div>
-                  <button
-                    type="button"
-                    data-guide="riff-cell-chain"
-                    onClick={() => onSetChainEnabled(!chainEnabled)}
-                    aria-pressed={chainEnabled}
-                    className="rounded-md border px-1.5 py-0.5 text-[6.5px] font-mono uppercase tracking-[0.1em] transition"
-                    style={{
-                      background: chainEnabled ? 'rgba(127,215,255,0.14)' : 'rgba(255,255,255,0.025)',
-                      borderColor: chainEnabled ? 'rgba(127,215,255,0.34)' : 'rgba(255,255,255,0.1)',
-                      color: chainEnabled ? '#9BE7FF' : 'rgba(255,255,255,0.38)',
-                    }}
-                    title={chainEnabled ? 'Phrases play linearly' : 'The current global restart behavior is unchanged'}
-                  >
-                    <span className="inline-flex items-center gap-1"><Link2 size={11} aria-hidden="true" />Chain<span aria-hidden="true" className={`h-1 w-1 rounded-full ${chainEnabled ? 'bg-sky-200 shadow-[0_0_5px_#7dd3fc80]' : 'bg-white/20'}`} /></span>
-                  </button>
-                </div>
+              <div className="instrument-actions w-full">
+                <InstrumentActionButton density="compact" label="Global" detail="Use bar restart" accent="#FFD166"
+                  data-guide="riff-cell-global-mode" active={sequenceBarsMode === 'global'}
+                  icon={<RotateCcw size={15} />} onClick={() => onSetSequenceBarsMode('global')} />
+                <InstrumentActionButton density="compact" label="Per cell" detail="Time each slot" accent="#7dd3fc"
+                  data-guide="riff-cell-per-cell-mode" active={sequenceBarsMode === 'per-cell'}
+                  icon={<SlidersVertical size={15} />} onClick={() => onSetSequenceBarsMode('per-cell')} />
               </div>
-
+              <button type="button" data-guide="riff-cell-chain" onClick={() => onSetChainEnabled(!chainEnabled)}
+                aria-pressed={chainEnabled} className="cell-chain-toggle" title="Advance through the phrases using their repeats">
+                <Link2 size={14} aria-hidden="true" /><span>Chain phrases</span><span className="ml-auto text-[9px]">{chainEnabled ? 'On' : 'Off'}</span>
+              </button>
 
               {chainEnabled ? (
                 <div className="rounded-md border border-sky-300/15 bg-sky-300/[0.05] px-2 py-1 text-center text-[6.5px] font-mono uppercase tracking-[0.1em] text-sky-100/55">
@@ -5216,6 +5140,7 @@ function RiffCellSequenceEditor({
                 )}
               </div>
             ) : null}
+            </details>
           </div>
         </>
       ) : null}
@@ -12894,13 +12819,17 @@ function OrbitalPolymeter() {
   }, [helpOpen, tutorialOpen, guideDocked, guideDockLayout.top, guideViewport.top, riffModeGuideOpen]);
 
   useEffect(() => {
-    if ((!helpOpen && !tutorialOpen) || !activeOverlayStep || !guideDocked) {
+    if ((!helpOpen && !tutorialOpen) || !activeOverlayStep || (!guideDocked && activeOverlayContext !== 'cell-sequencer')) {
       return;
     }
 
     const targetSelector = `[data-guide="${activeOverlayStep.target}"]`;
     const scrollTargetIntoView = () => {
       const element = document.querySelector<HTMLElement>(targetSelector);
+      if (activeOverlayContext === 'cell-sequencer') {
+        let fold = element?.closest('details');
+        while (fold) { fold.open = true; fold = fold.parentElement?.closest('details') ?? null; }
+      }
       element?.scrollIntoView({
         block: 'center',
         inline: 'nearest',
@@ -12915,7 +12844,7 @@ function OrbitalPolymeter() {
       window.clearTimeout(timeout);
       window.clearTimeout(retryTimeout);
     };
-  }, [activeOverlayStep, helpOpen, guideDocked, tutorialOpen]);
+  }, [activeOverlayStep, activeOverlayContext, helpOpen, guideDocked, tutorialOpen]);
 
   useEffect(() => {
     if ((!helpOpen && !tutorialOpen) || !activeOverlayStep) {
