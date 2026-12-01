@@ -11769,6 +11769,12 @@ function OrbitalPolymeter() {
     : guideSideSpace >= 310 ? Math.min(360, guideSideSpace - 30) : 360;
   const guideDocked = isMobile || Boolean(guideRect && guideSideSpace < 310 && guideRect.height > viewportHeight * 0.45);
   const riffModeGuideOpen = helpOpen && (helpContext === 'morph' || helpContext === 'modulation');
+  useEffect(() => {
+    if (isMobile || !helpOpen || appSurface !== 'riff-cycle-study' || !currentGuideStep) return;
+    if (riffModeGuideOpen) setRiffDesktopQuickCollapsed(currentGuideStep.target === 'riff-mode-canvas');
+    else if (helpContext === 'surface' && helpStepIndex === 0) setRiffDesktopQuickCollapsed(true);
+    else if (helpContext === 'surface' && currentGuideStep.target.startsWith('canvas-editor-')) setRiffDesktopQuickCollapsed(false);
+  }, [isMobile, helpOpen, appSurface, currentGuideStep, riffModeGuideOpen, helpContext, helpStepIndex]);
   const openingGuideStep = helpOpen && helpContext === 'surface' && helpStepIndex < 2 && appSurface !== 'flow';
   const guideDockLayout = getGuideDockLayout(guideViewport, isMobile, openingGuideStep ? Math.max(guideOpeningHeight, guideMeasuredHeight) : guideMeasuredHeight);
   const dockedGuidePanelHeight = guideDockLayout.height;
@@ -19857,7 +19863,7 @@ function OrbitalPolymeter() {
                 onRequestShapeEditor={!isMobile && !presentationMode && !helpOpen ? () => {
                   setRiffDesktopQuickCollapsed(false);
                 } : undefined}
-                guideEditorOpen={helpOpen && helpContext === 'surface' ? currentGuideStep?.actionId === 'canvas-open-editor' ? undefined : currentGuideStep?.target.startsWith('canvas-editor-') : undefined}
+                guideEditorOpen={riffModeGuideOpen ? isMobile && currentGuideStep?.target !== 'riff-mode-canvas' : helpOpen && helpContext === 'surface' ? currentGuideStep?.actionId === 'canvas-open-editor' ? undefined : currentGuideStep?.target.startsWith('canvas-editor-') : undefined}
                 onShapeEditorOpen={() => { if (helpOpen && currentGuideStep?.actionId === 'canvas-open-editor') setHelpStepIndex(index => index + 1); }}
                 shapeColorControl={riffShapeColorControl}
                 dockCellStripAboveControls
@@ -21690,7 +21696,7 @@ function OrbitalPolymeter() {
                 onRequestShapeEditor={!isMobile && !presentationMode && !helpOpen ? () => {
                   setRiffDesktopQuickCollapsed(false);
                 } : undefined}
-                guideEditorOpen={helpOpen && helpContext === 'surface' ? currentGuideStep?.actionId === 'canvas-open-editor' ? undefined : currentGuideStep?.target.startsWith('canvas-editor-') : undefined}
+                guideEditorOpen={riffModeGuideOpen ? isMobile && currentGuideStep?.target !== 'riff-mode-canvas' : helpOpen && helpContext === 'surface' ? currentGuideStep?.actionId === 'canvas-open-editor' ? undefined : currentGuideStep?.target.startsWith('canvas-editor-') : undefined}
                 onShapeEditorOpen={() => { if (helpOpen && currentGuideStep?.actionId === 'canvas-open-editor') setHelpStepIndex(index => index + 1); }}
                 shapeColorControl={riffShapeColorControl}
                             viewModeOverride="unwrapped"
@@ -22203,7 +22209,7 @@ function OrbitalPolymeter() {
                 onRequestShapeEditor={!isMobile && !presentationMode && !helpOpen ? () => {
                   setRiffDesktopQuickCollapsed(false);
                 } : undefined}
-                guideEditorOpen={helpOpen && helpContext === 'surface' ? currentGuideStep?.actionId === 'canvas-open-editor' ? undefined : currentGuideStep?.target.startsWith('canvas-editor-') : undefined}
+                guideEditorOpen={riffModeGuideOpen ? isMobile && currentGuideStep?.target !== 'riff-mode-canvas' : helpOpen && helpContext === 'surface' ? currentGuideStep?.actionId === 'canvas-open-editor' ? undefined : currentGuideStep?.target.startsWith('canvas-editor-') : undefined}
                 onShapeEditorOpen={() => { if (helpOpen && currentGuideStep?.actionId === 'canvas-open-editor') setHelpStepIndex(index => index + 1); }}
                 shapeColorControl={riffShapeColorControl}
             selectedSequencePhraseIndex={selectedRiffSequencePhraseIndex}
@@ -22572,7 +22578,7 @@ function OrbitalPolymeter() {
                 onRequestShapeEditor={!isMobile && !presentationMode && !helpOpen ? () => {
                   setRiffDesktopQuickCollapsed(false);
                 } : undefined}
-                guideEditorOpen={helpOpen && helpContext === 'surface' ? currentGuideStep?.actionId === 'canvas-open-editor' ? undefined : currentGuideStep?.target.startsWith('canvas-editor-') : undefined}
+                guideEditorOpen={riffModeGuideOpen ? isMobile && currentGuideStep?.target !== 'riff-mode-canvas' : helpOpen && helpContext === 'surface' ? currentGuideStep?.actionId === 'canvas-open-editor' ? undefined : currentGuideStep?.target.startsWith('canvas-editor-') : undefined}
                 onShapeEditorOpen={() => { if (helpOpen && currentGuideStep?.actionId === 'canvas-open-editor') setHelpStepIndex(index => index + 1); }}
                 shapeColorControl={riffShapeColorControl}
                   viewModeOverride="circular"

@@ -1,6 +1,6 @@
 export const MORPH_GUIDE = [
   {
-    target: 'morph-overview', title: 'Welcome to Morph',
+    target: 'riff-mode-canvas', title: 'Welcome to Morph',
     text: 'Morph changes how many notes fit between your accents. The accent rhythm stays fixed while the notes between those accents become faster or slower.',
     notice: 'Your accent shape is the anchor. You can listen and explore without knowing the theory first.',
   },
@@ -15,7 +15,7 @@ export const MORPH_GUIDE = [
     notice: 'The accents keep their timing and geometry. More notes fit into the same time between them.',
   },
   {
-    target: 'morph-overview', title: '3. See the shape and hear the detail',
+    target: 'riff-mode-canvas', title: '3. See the shape and hear the detail',
     text: 'The canvas connects the accents to show their fixed shape. The smaller notes are the subdivisions. Tap those notes to turn their sound on or off without reshaping the accents.',
     notice: 'In Tools, Grouping shows or hides the grouping labels. Subdivision sound switches the notes between accents on or off.',
   },
@@ -33,7 +33,7 @@ export const MORPH_GUIDE = [
 
 export const MODULATION_GUIDE = [
   {
-    target: 'modulation-overview', title: 'Welcome to Modulation',
+    target: 'riff-mode-canvas', title: 'Welcome to Modulation',
     text: 'Metric modulation lets a duration inside your rhythm become the new pulse. You hear the relationship first, then choose whether to adopt it.',
     notice: 'Play transition performs the whole path: Original → Both pulses → New pulse → Fitted riff. Or explore each stage yourself below.',
   },
@@ -58,7 +58,7 @@ export const MODULATION_GUIDE = [
     notice: 'Your step count, hits, rests and accents stay yours. A seven-step riff stays seven steps; its step duration changes when fitted.',
   },
   {
-    target: 'modulation-overview', title: '5. Read the fitted timing',
+    target: 'riff-mode-canvas', title: '5. Read the fitted timing',
     text: 'When fitted, cyan ticks beside the riff show the selected divisions of one new quarter-note pulse. The first tick blooms on each quarter, and the caption names the subdivision.',
     notice: 'The riff can cross the pulse and loop across it. Its seven steps do not have to match the number of pulse corners.',
   },

@@ -1,6 +1,7 @@
 import { transformedRiffEvents } from '../lib/riffTransformTiming';
 import { getVoiceImpactIntensity, drawVoiceImpactBloom, REFERENCE_BEAT_FLASH_DURATION, riffAttackDuration } from '../lib/riffImpact';
-import { modulationClickEvents, modulationRelationship, modulationPlaybackStage } from '../lib/riffModulation';
+import { modulationClickEvents, modulationRelationship, modulationPlaybackStage, modulationShapeLayout } from '../lib/riffModulation';
+import { hitsRiffShape } from '../lib/riffShapeHit';
 import { drawRiffModulationGeometry } from '../lib/riffModulationCanvas';
 import { riffStepPosition, riffMorphCaption } from '../lib/riffMorph';
 import CanvasEditorDialog from './CanvasEditorDialog';
@@ -49,6 +50,7 @@ import {
   getLandingWindowLength,
   getLandingSlotAtReferenceStep,
   getPhraseProgressAtReferenceProgress,
+  getRiffPhrasePoints,
   getReferenceStepsPerBar,
   getReferenceStepsPerBeat,
   getReferenceStepsPerSecond,
@@ -3515,8 +3517,23 @@ export default function RiffCycleCanvas({
       }
       const currentStudy = studyRef.current;
       if (currentStudy.modulation) {
-        requestShapeEditor();
+        const m = currentStudy.modulation;
+        const relation = modulationRelationship(currentStudy);
+        const layout = modulationShapeLayout(m.adopted ? 1 : 0);
+        const riffPoints = getRiffPhrasePoints(m.riffGrid && currentStudy.morph ? {...currentStudy,morph:undefined} : currentStudy,
+          metrics.circleCenterX,metrics.circleCenterY,metrics.outerRadius*.245).filter(p=>p.active);
+        const pulsePoints = (count: number, radius: number, origin: number) => Array.from({length:Math.min(count,96)},(_,i)=>{
+          const angle=(origin/relation.cycleSteps+i/count)*TAU-Math.PI/2;
+          return {x:metrics.circleCenterX+Math.cos(angle)*radius,y:metrics.circleCenterY+Math.sin(angle)*radius};
+        });
+        const hitShape = hitsRiffShape(riffPoints,localX,localY) ||
+          hitsRiffShape(pulsePoints(relation.sourceBeats,metrics.outerRadius*layout.sourceRadius,m.sourceOrigin ?? 0),localX,localY,false) ||
+          hitsRiffShape(pulsePoints(relation.newBeats,metrics.outerRadius*layout.newRadius,m.origin),localX,localY,false);
         clearPointerPaint(event);
+        if (shapeEditor && hitShape) {
+          shapePress.current = {x:event.clientX,y:event.clientY,pointerId:event.pointerId};
+          canvas.setPointerCapture(event.pointerId);
+        }
         return;
       }
       const visiblePhrase = getVisibleRiffPhraseAtReferenceStep(currentStudy,
@@ -3573,9 +3590,10 @@ export default function RiffCycleCanvas({
         clearPointerPaint(event);
         // Like Study, a tap on the shape or its ring opens the editor on release.
         // Step, voice and meter hits above retain their direct-edit behavior.
-        if (shapeEditor && currentStudy.viewMode !== 'unwrapped' &&
-            (hit?.target === 'riff-ring' ||
-              Math.hypot(localX - metrics.circleCenterX, localY - metrics.circleCenterY) < metrics.innerRadius)) {
+        const bodyHit = currentStudy.morph
+          ? hitsRiffShape(getRiffPhrasePoints(currentStudy,metrics.circleCenterX,metrics.circleCenterY,metrics.innerRadius).filter(p=>p.accented),localX,localY)
+          : hit?.target === 'riff-ring' || Math.hypot(localX - metrics.circleCenterX, localY - metrics.circleCenterY) < metrics.innerRadius;
+        if (shapeEditor && currentStudy.viewMode !== 'unwrapped' && bodyHit) {
           shapePress.current = { x: event.clientX, y: event.clientY, pointerId: event.pointerId };
           canvas.setPointerCapture(event.pointerId);
         }
@@ -3917,6 +3935,7 @@ export default function RiffCycleCanvas({
   return (
     <>
     <canvas
+      data-guide={study.modulation || study.morph ? 'riff-mode-canvas' : undefined}
       ref={(node) => {
         canvasRef.current = node;
         if (externalCanvasRef) {
@@ -3938,7 +3957,7 @@ export default function RiffCycleCanvas({
       style={{ touchAction: 'none' }}
     />
     {(guideEditorOpen ?? shapeEditorOpen) && shapeEditor && createPortal(
-      <CanvasEditorDialog mobileCompact={Boolean(study.modulation || study.morph)} guideMode={guideEditorOpen === true || shapeEditorGuideActive} title={study.modulation ? "Modulate" : study.morph ? "Morph" : "Edit Riff"} color={study.riff.color} colorControl={shapeColorControl} onClose={() => setShapeEditorOpen(false)}>
+      <CanvasEditorDialog mobileCompact guideMode={guideEditorOpen === true || shapeEditorGuideActive} title={study.modulation ? "Modulate" : study.morph ? "Morph" : "Edit Riff"} color={study.riff.color} colorControl={shapeColorControl} onClose={() => setShapeEditorOpen(false)}>
         {shapeEditor}
       </CanvasEditorDialog>, document.body)}
     {denseCenter != null && isMobile && magnifiedRiff.stepCount > 60 && (
