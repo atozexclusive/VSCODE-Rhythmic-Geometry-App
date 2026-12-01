@@ -47,8 +47,10 @@ export default function SceneCategoryBrowser({ categories, active, onSelect, onB
     {children}
   </section>;
   return <section ref={sectionRef} aria-label="Scene categories">
-    <h2 className="pb-4 text-[12px] font-mono uppercase tracking-[0.22em] text-[#FFD166]">Scenes</h2>
-    {saveAction ? <div className="mb-4">{saveAction}</div> : null}
+    <div className="mb-2 flex items-center justify-between gap-3">
+      <h2 className="text-[12px] font-mono uppercase tracking-[0.22em] text-[#FFD166]">Scenes</h2>
+      {saveAction}
+    </div>
     <div className="border-y border-white/10">
       {categories.map(item => <button key={item.id} type="button" onClick={() => onSelect(item.id)}
         className="flex min-h-[86px] w-full items-center gap-4 border-b border-white/10 py-3 text-left transition-colors last:border-b-0 hover:bg-white/[0.025] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-200/60">

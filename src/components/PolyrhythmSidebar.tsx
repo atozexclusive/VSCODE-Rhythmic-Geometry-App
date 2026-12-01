@@ -1,3 +1,5 @@
+import MenuTabSymbol from './MenuTabSymbol';
+import ModeSwitcher from './ModeSwitcher';
 import type { DesktopMenuRequest } from './DesktopHeader';
 import { getStudySceneCategory } from '../lib/sceneCategories';
 import SceneCategoryBrowser, { type SceneCategory } from './SceneCategoryBrowser';
@@ -509,46 +511,7 @@ export default function PolyrhythmSidebar({
 
         {isMobile ? (
           <div className="shrink-0 border-b border-white/8 px-3 py-2">
-            <div data-guide="study-mobile-mode-switcher" className="rounded-[14px] border px-2.5 py-2" style={mobileModeCardStyle}>
-              <div className="flex items-start justify-between gap-2">
-                <div>
-                  <div className="text-[10px] font-mono uppercase tracking-[0.18em]" style={mobilePrimaryTitleStyle}>
-                    Mode
-                  </div>
-                  <div className="mt-0.5 text-[9px] leading-snug text-white/42">
-                    Switch instruments without losing your place.
-                  </div>
-                </div>
-                <div className="rounded-full border border-white/10 bg-white/[0.03] shrink-0 whitespace-nowrap px-2 py-0.5 text-[7px] font-mono uppercase tracking-[0.16em] text-white/42">
-                  3 Modes
-                </div>
-              </div>
-              <div className="mt-2 flex gap-1.5">
-                {([
-                  ['orbital', 'Orbit'],
-                  ['polyrhythm-study', 'Study'],
-                  ['riff-cycle-study', 'Riff'],
-                ] as const).map(([surfaceId, label]) => {
-                  const active = currentSurface === surfaceId;
-                  return (
-                    <button
-                      key={surfaceId}
-                      type="button"
-                      onClick={() => onSurfaceChange(surfaceId)}
-                      className="h-7 flex-1 rounded-full border px-2 text-[9px] font-mono uppercase tracking-[0.16em]"
-                      style={{
-                        background: active ? 'rgba(114,241,184,0.15)' : 'rgba(255,255,255,0.032)',
-                        borderColor: active ? 'rgba(114,241,184,0.28)' : 'rgba(255,255,255,0.085)',
-                        color: active ? '#72F1B8' : 'rgba(255,255,255,0.56)',
-                        boxShadow: active ? '0 0 0 1px rgba(114,241,184,0.16) inset, 0 0 24px rgba(114,241,184,0.08), 0 10px 24px rgba(0,0,0,0.18)' : 'none',
-                      }}
-                    >
-                      {label}
-                    </button>
-                  );
-                })}
-              </div>
-            </div>
+            <ModeSwitcher value={currentSurface} onChange={onSurfaceChange} guideTarget="mobile-mode-switcher" />
           </div>
         ) : null}
 
@@ -570,7 +533,7 @@ export default function PolyrhythmSidebar({
                         boxShadow: active ? `0 0 0 1px ${tab.color}1c inset, 0 8px 18px rgba(0,0,0,0.12)` : 'none',
                       }}
                     >
-                      {tab.label.toUpperCase()}
+                      <span className="menu-tab-content"><MenuTabSymbol label={tab.label} />{tab.label}</span>
                     </button>
                   );
                 })}
@@ -594,8 +557,8 @@ export default function PolyrhythmSidebar({
                   filter: saveScenesLocked ? 'grayscale(0.45)' : undefined,
                 }}
               >
-                Save Scene
-                {saveScenesLocked ? <Lock className="absolute right-3 top-1/2 -translate-y-1/2 text-white/42" size={13} strokeWidth={2.4} /> : null}
+                <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="1.5" aria-hidden="true"><path d="M5 3h12l4 4v14H3V3h2Z"/><path d="M7 3v6h10V3M7 21v-8h10v8"/></svg><span>Save scene</span>
+                {saveScenesLocked ? <Lock className="scene-save-button absolute right-3 top-1/2 -translate-y-1/2 text-white/42" size={13} strokeWidth={2.4} /> : null}
               </button>} categories={sceneCategories} active={sceneCategory} onSelect={openSceneCategory} onBack={() => setSceneCategory(null)}><>{sceneCategory !== 'saved' ? (<div className="flex items-center gap-2 rounded-2xl border p-1" style={mobilePrimaryTabShellStyle}>
                 {([
                   { key: 'standard' as const, label: 'Free', color: '#88CCFF' },

@@ -1,3 +1,5 @@
+import MenuTabSymbol from './MenuTabSymbol';
+import ModeSwitcher from './ModeSwitcher';
 import SymmetrySceneLibrary from './SymmetrySceneLibrary';
 import PlanetarySceneLibrary from './PlanetarySceneLibrary';
 import type { DesktopMenuRequest } from './DesktopHeader';
@@ -484,46 +486,7 @@ export default function OrbitSidebar({
 
         {isMobile ? (
           <div className="shrink-0 border-b border-white/8 px-3 py-2">
-            <div data-guide="mobile-mode-switcher" className="rounded-[14px] border px-2.5 py-2" style={mobileModeCardStyle}>
-              <div className="flex items-start justify-between gap-2">
-                <div>
-                  <div className="text-[10px] font-mono uppercase tracking-[0.18em]" style={mobilePrimaryTitleStyle}>
-                    Mode
-                  </div>
-                  <div className="mt-0.5 text-[9px] leading-snug text-white/42">
-                    Switch instruments without losing your place.
-                  </div>
-                </div>
-                <div className="rounded-full border border-white/10 bg-white/[0.03] shrink-0 whitespace-nowrap px-2 py-0.5 text-[7px] font-mono uppercase tracking-[0.16em] text-white/42">
-                  3 Modes
-                </div>
-              </div>
-              <div className="mt-2 flex gap-1.5">
-                {([
-                  ['orbital', 'Orbit'],
-                  ['polyrhythm-study', 'Study'],
-                  ['riff-cycle-study', 'Riff'],
-                ] as const).map(([surfaceId, label]) => {
-                  const active = currentSurface === surfaceId;
-                  return (
-                    <button
-                      key={surfaceId}
-                      type="button"
-                      onClick={() => onSurfaceChange(surfaceId)}
-                      className="h-7 flex-1 rounded-full border px-2 text-[9px] font-mono uppercase tracking-[0.16em]"
-                      style={{
-                        background: active ? 'rgba(114,241,184,0.15)' : 'rgba(255,255,255,0.032)',
-                        borderColor: active ? 'rgba(114,241,184,0.28)' : 'rgba(255,255,255,0.085)',
-                        color: active ? '#72F1B8' : 'rgba(255,255,255,0.56)',
-                        boxShadow: active ? '0 0 0 1px rgba(114,241,184,0.16) inset, 0 0 24px rgba(114,241,184,0.08), 0 10px 24px rgba(0,0,0,0.18)' : 'none',
-                      }}
-                    >
-                      {label}
-                    </button>
-                  );
-                })}
-              </div>
-            </div>
+            <ModeSwitcher value={currentSurface} onChange={onSurfaceChange} guideTarget="mobile-mode-switcher" />
           </div>
         ) : null}
 
@@ -545,7 +508,7 @@ export default function OrbitSidebar({
                 boxShadow: activeTab === tab.key ? `inset 0 0 0 1px ${tab.activeColor}18, 0 8px 18px rgba(0,0,0,0.12)` : 'none',
               }}
             >
-              {tab.label.toUpperCase()}
+              <span className="menu-tab-content"><MenuTabSymbol label={tab.label} />{tab.label}</span>
             </button>
           ))}
           </div>
@@ -850,7 +813,7 @@ export default function OrbitSidebar({
             <SceneCategoryBrowser saveAction={<button
                 type="button"
                 onClick={onSaveScene}
-                className="flex w-full items-center justify-center rounded-2xl border px-4 py-3 text-[11px] font-mono uppercase tracking-[0.18em] transition-transform active:scale-[0.985]"
+                className="scene-save-button flex w-full items-center justify-center rounded-2xl border px-4 py-3 text-[11px] font-mono uppercase tracking-[0.18em] transition-transform active:scale-[0.985]"
                 style={{
                   background: 'linear-gradient(180deg, rgba(0,255,170,0.18), rgba(0,255,170,0.09))',
                   borderColor: 'rgba(0,255,170,0.28)',
@@ -858,7 +821,7 @@ export default function OrbitSidebar({
                   boxShadow: 'inset 0 1px 0 rgba(255,255,255,0.08), 0 0 24px rgba(0,255,170,0.1)',
                 }}
               >
-                Save Scene
+                <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="1.5" aria-hidden="true"><path d="M5 3h12l4 4v14H3V3h2Z"/><path d="M7 3v6h10V3M7 21v-8h10v8"/></svg><span>Save scene</span>
               </button>} categories={sceneCategories} active={sceneCategory} onSelect={openSceneCategory} onBack={() => setSceneCategory(null)}>{sceneCategory === 'symmetry' ? <SymmetrySceneLibrary scenes={builtInScenes} onLoad={onLoadBuiltInScene} /> : sceneCategory === 'planetary' ? <PlanetarySceneLibrary scenes={builtInScenes} onLoad={onLoadBuiltInScene} /> : <>{sceneCategory !== 'saved' ? (<div className="rounded-[1.15rem] border p-1 flex gap-1" style={isMobile ? mobileSceneSubTabShellStyle : { background: 'rgba(255,255,255,0.03)', borderColor: 'rgba(255,255,255,0.08)' }}>
                 {[
                   { key: 'built-in' as const, label: 'Free', color: '#FFD166' },
