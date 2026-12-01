@@ -1,4 +1,6 @@
 import RiffModulationControls from '../components/RiffModulationControls';
+import { useModulationTransition } from '../hooks/useModulationTransition';
+import { chooseModulationSubdivision, currentModulationGrid } from '../lib/riffModulation';
 import RiffMorphControls from '../components/RiffMorphControls';
 import RiffVoiceOptions from '../components/RiffVoiceOptions';
 import InstrumentActionButton from '../components/InstrumentActionButton';
@@ -23,6 +25,7 @@ import DistantPlanetsControl from '../components/DistantPlanetsControl';
 import NoteOrderControl from '../components/NoteOrderControl';
 import OrbitReadAids from '../components/OrbitReadAids';
 import { CELL_SEQUENCER_GUIDE } from '../lib/cellSequencerGuide';
+import { MORPH_GUIDE, MODULATION_GUIDE } from '../lib/riffModeGuides';
 import FullscreenControls from '../components/FullscreenControls';
 import { getGuideViewport, getGuideDockLayout, getGuideHighlightHorizontalBounds } from '../lib/guideViewport';
 // ============================================================
@@ -2389,7 +2392,7 @@ type ActiveSceneSource =
 
 type AppSurface = 'orbital' | 'polyrhythm-study' | 'riff-cycle-study' | 'flow';
 type RiffEditMode = 'phrase' | 'landing';
-type GuideContext = 'surface' | 'study-editor' | 'riff-editor' | 'cell-sequencer';
+type GuideContext = 'surface' | 'study-editor' | 'riff-editor' | 'cell-sequencer' | 'morph' | 'modulation';
 type BeginnerGuideSeenState = Partial<Record<AppSurface, boolean>>;
 
 function getGuideNextContextForStep(step: StartGuideStep | null): GuideContext | null {
@@ -2553,6 +2556,8 @@ function loadCanvasDisplayState(): StudyModeCanvasDisplayState {
 }
 
 function getGuideLabel(surface: AppSurface, context: GuideContext): string {
+  if (context === 'morph') return 'Morph Guide';
+  if (context === 'modulation') return 'Modulation Guide';
   if (context === 'cell-sequencer') return 'Cell Sequencer Guide';
   if (context === 'study-editor') {
     return 'Study Editor Guide';
@@ -11180,6 +11185,10 @@ function OrbitalPolymeter() {
       ? []
       : helpContext === 'cell-sequencer'
         ? cellSequencerGuideSteps
+      : helpContext === 'morph'
+        ? MORPH_GUIDE
+      : helpContext === 'modulation'
+        ? MODULATION_GUIDE
       : helpContext === 'study-editor'
         ? STUDY_EDITOR_GUIDE
         : helpContext === 'riff-editor'
@@ -11834,6 +11843,7 @@ function OrbitalPolymeter() {
     ? Math.max(0, viewportWidth - 24)
     : guideSideSpace >= 310 ? Math.min(360, guideSideSpace - 30) : 360;
   const guideDocked = isMobile || Boolean(guideRect && guideSideSpace < 310 && guideRect.height > viewportHeight * 0.45);
+  const riffModeGuideOpen = helpOpen && (helpContext === 'morph' || helpContext === 'modulation');
   const openingGuideStep = helpOpen && helpContext === 'surface' && helpStepIndex < 2 && appSurface !== 'flow';
   const guideDockLayout = getGuideDockLayout(guideViewport, isMobile, openingGuideStep ? Math.max(guideOpeningHeight, guideMeasuredHeight) : guideMeasuredHeight);
   const dockedGuidePanelHeight = guideDockLayout.height;
@@ -12854,7 +12864,7 @@ function OrbitalPolymeter() {
   }, [appSurface, currentTutorialStep, handleSetRiffEditMode, isMobile, tutorialContext, tutorialOpen]);
 
   useEffect(() => {
-    if ((!helpOpen && !tutorialOpen) || !guideDocked) return;
+    if ((!helpOpen && !tutorialOpen) || !guideDocked || riffModeGuideOpen) return;
     const root = document.getElementById('root');
     if (!root) return;
     const originalStyle = root.getAttribute('style');
@@ -12873,15 +12883,15 @@ function OrbitalPolymeter() {
       else root.setAttribute('style', originalStyle);
       window.scrollTo({ top: nextScroll, behavior: 'instant' });
     };
-  }, [helpOpen, tutorialOpen, guideDocked, isMobile]);
+  }, [helpOpen, tutorialOpen, guideDocked, isMobile, riffModeGuideOpen]);
 
   useEffect(() => {
-    if ((!helpOpen && !tutorialOpen) || !guideDocked) return;
+    if ((!helpOpen && !tutorialOpen) || !guideDocked || riffModeGuideOpen) return;
     const root = document.getElementById('root');
     if (!root) return;
     root.style.top = `${guideViewport.top}px`;
     root.style.height = `${Math.max(1, guideDockLayout.top - guideViewport.top - 16)}px`;
-  }, [helpOpen, tutorialOpen, guideDocked, guideDockLayout.top, guideViewport.top]);
+  }, [helpOpen, tutorialOpen, guideDocked, guideDockLayout.top, guideViewport.top, riffModeGuideOpen]);
 
   useEffect(() => {
     if ((!helpOpen && !tutorialOpen) || !activeOverlayStep || !guideDocked) {
@@ -13191,6 +13201,27 @@ function OrbitalPolymeter() {
     setGuideStepStartTick(tutorialEvent?.tick ?? 0);
     setHelpOpen(true);
   }, [isMobile, tutorialEvent?.tick]);
+
+  const modeGuidesOpened = useRef(new Set<string>());
+  const activeRiffGuideMode = appSurface === 'riff-cycle-study'
+    ? riffCycleStudy.modulation ? 'modulation' : riffCycleStudy.morph ? 'morph' : null
+    : null;
+  useEffect(() => {
+    if (helpOpen && (helpContext === 'morph' || helpContext === 'modulation') && helpContext !== activeRiffGuideMode) {
+      setHelpOpen(false);
+    }
+  }, [activeRiffGuideMode, helpContext, helpOpen]);
+  useEffect(() => {
+    if (!activeRiffGuideMode) return;
+    const key = `rg-riff-${activeRiffGuideMode}-guide-v1`;
+    if (modeGuidesOpened.current.has(key)) return;
+    modeGuidesOpened.current.add(key);
+    try {
+      if (window.localStorage.getItem(key) === 'seen') return;
+      window.localStorage.setItem(key, 'seen');
+    } catch { /* The session guard still works when storage is unavailable. */ }
+    openStartGuide(activeRiffGuideMode);
+  }, [activeRiffGuideMode, openStartGuide]);
 
   const openTutorial = useCallback((context: GuideContext = 'surface') => {
     setHelpOpen(false);
@@ -15677,6 +15708,7 @@ function OrbitalPolymeter() {
     setRiffCycleStudy(next);
     setSelectedRiffCycleStep(null);
   };
+  const riffTransformationSubdivision = riffCycleStudy.modulation ? currentModulationGrid(riffCycleStudy).subdivision : riffEditableReference.subdivision;
   const riffTransformationBarEditor = <div className="space-y-3">
       <div className="grid grid-cols-2 gap-3">
         <div className="space-y-2"><InlineInfoLabel infoId="riff_meter" label="Meter" labelClassName="text-[10px] text-white/60" />
@@ -15688,21 +15720,23 @@ function OrbitalPolymeter() {
         </div>
         <div className="space-y-2"><InlineInfoLabel infoId="riff_subdivision" label="Subdivision" labelClassName="text-[10px] text-white/60" />
           <div className="flex items-center gap-1 rounded-lg border border-sky-200/15 bg-sky-200/[.04] px-2 text-sky-200/80">
-            <span className="w-8 shrink-0" aria-hidden="true"><RiffSubdivisionSymbol count={riffEditableReference.subdivision} /></span>
-            <select aria-label="Bar subdivision" disabled={Boolean(riffCycleStudy.morph || riffCycleStudy.modulation)} title="Exit Morph or Modulate to change the source subdivision grid" value={riffEditableReference.subdivision} onChange={event => handleUpdateRiffReference({ subdivision: Number(event.target.value) as ReferenceMeter['subdivision'] })} className="min-w-0 flex-1 bg-transparent py-2 text-xs outline-none">{[...(riffEditableReference.subdivision === 4 ? [4] : []),8,12,16,20,32].map(value => <option key={value} value={value} className="bg-[#202026]">{getRiffSubdivisionButtonLabel(value)}</option>)}</select>
+            <span className="w-8 shrink-0" aria-hidden="true"><RiffSubdivisionSymbol count={riffTransformationSubdivision} /></span>
+            <select aria-label="Bar subdivision" disabled={Boolean(riffCycleStudy.morph && !riffCycleStudy.modulation)} title={riffCycleStudy.modulation ? 'Choose the subdivision used to count the modulation grouping' : 'Exit Morph to change the source subdivision grid'} value={riffCycleStudy.modulation ? currentModulationGrid(riffCycleStudy).subdivision : riffEditableReference.subdivision} onChange={event => riffCycleStudy.modulation ? handleRiffMorphChange(chooseModulationSubdivision(riffCycleStudy, Number(event.target.value))) : handleUpdateRiffReference({ subdivision: Number(event.target.value) as ReferenceMeter['subdivision'] })} className="min-w-0 flex-1 bg-transparent py-2 text-xs outline-none">{[4,8,12,16,20,32].map(value => <option key={value} value={value} className="bg-[#202026]">{getRiffSubdivisionButtonLabel(value)}</option>)}</select>
           </div>
         </div>
       </div>
       <RiffRestartSliderControl study={riffCycleStudy} onUpdateRiff={handleUpdateRiffPhrase} onSetSequenceRestartBars={handleSetRiffSequenceBars} compact />
     </div>;
-  const riffMorphEditor = <RiffMorphControls study={riffCycleStudy} onChange={handleRiffMorphChange} timingControls={riffTransformationBarEditor}>
+  const modulationTransition = useModulationTransition(riffCycleStudy, appSurface === 'riff-cycle-study' && Boolean(riffCycleStudy.modulation),
+    riffCyclePlaybackStateRef, setRiffCycleStudy, () => { resumeRiffCycleAudio(); setRiffCycleRestartToken(value => value + 1); });
+  const riffMorphEditor = <RiffMorphControls study={riffCycleStudy} onChange={handleRiffMorphChange} onOpenGuide={() => openStartGuide('morph')} timingControls={riffTransformationBarEditor}>
     <div className="pt-2" aria-label="Morph subdivisions">
       <RiffRollEditor compact activeSteps={riffCycleStudy.riff.activeSteps} accents={riffCycleStudy.riff.accents}
         color={riffCycleStudy.riff.color} selectedStepIndex={selectedRiffCycleStep} labelPrefix="morph"
         onPressStep={index => { handleSelectRiffCycleStep(index); handleToggleRiffCycleStep(index); }} />
     </div>
   </RiffMorphControls>;
-  const riffModulationEditor = <RiffModulationControls study={riffCycleStudy} onChange={handleRiffMorphChange} timingControls={riffTransformationBarEditor}>
+  const riffModulationEditor = <RiffModulationControls study={riffCycleStudy} transition={modulationTransition} onChange={handleRiffMorphChange} onOpenGuide={() => openStartGuide('modulation')} timingControls={riffTransformationBarEditor}>
     <RiffRollEditor compact activeSteps={riffCycleStudy.riff.activeSteps} accents={riffCycleStudy.riff.accents}
       color={riffCycleStudy.riff.color} selectedStepIndex={selectedRiffCycleStep} labelPrefix="modulation"
       onPressStep={index => { handleSelectRiffCycleStep(index); handleToggleRiffCycleStep(index); }} />
@@ -16404,7 +16438,11 @@ function OrbitalPolymeter() {
         ? riffCycleStudy.riff.color
         : currentModeAccent;
   const guideNextMoveText =
-    activeOverlayContext === 'cell-sequencer'
+    activeOverlayContext === 'morph'
+      ? 'Next move: expand once and listen for the accents staying in place.'
+      : activeOverlayContext === 'modulation'
+      ? 'Next move: preview a new pulse, then compare keeping and fitting your riff.'
+      : activeOverlayContext === 'cell-sequencer'
       ? 'Next move: try an A → B phrase and listen to the return.'
       : activeOverlayContext === 'study-editor'
       ? 'Next move: write one hit, then compare the layer against the full stack.'
@@ -19886,6 +19924,7 @@ function OrbitalPolymeter() {
               <RiffCycleCanvas
                 study={riffCanvasStudy}
                 shapeEditor={riffShapeEditor}
+                shapeEditorGuideActive={riffModeGuideOpen}
                 onRequestShapeEditor={!isMobile && !presentationMode && !helpOpen ? () => {
                   setRiffDesktopQuickCollapsed(false);
                 } : undefined}
@@ -21718,6 +21757,7 @@ function OrbitalPolymeter() {
                           <RiffCycleCanvas
                             study={riffCanvasStudy}
                 shapeEditor={riffShapeEditor}
+                shapeEditorGuideActive={riffModeGuideOpen}
                 onRequestShapeEditor={!isMobile && !presentationMode && !helpOpen ? () => {
                   setRiffDesktopQuickCollapsed(false);
                 } : undefined}
@@ -22028,7 +22068,7 @@ function OrbitalPolymeter() {
 
           {appSurfaceToggle}
 
-          {helpContext === 'surface' || helpContext === 'cell-sequencer' ? renderGuideOverlay(guideAccent, helpContext === 'cell-sequencer' ? 90 : 30) : null}
+          {helpContext === 'surface' || helpContext === 'cell-sequencer' || helpContext === 'morph' || helpContext === 'modulation' ? renderGuideOverlay(helpContext === 'modulation' ? '#7dd3fc' : guideAccent, helpContext === 'surface' ? 30 : 90) : null}
           {tutorialContext === 'surface' ? renderTutorialOverlay(guideAccent, 30) : null}
 
         <RiffCycleSidebar
@@ -22230,6 +22270,7 @@ function OrbitalPolymeter() {
           <RiffCycleCanvas
             study={riffCanvasStudy}
                 shapeEditor={riffShapeEditor}
+                shapeEditorGuideActive={riffModeGuideOpen}
                 onRequestShapeEditor={!isMobile && !presentationMode && !helpOpen ? () => {
                   setRiffDesktopQuickCollapsed(false);
                 } : undefined}
@@ -22598,6 +22639,7 @@ function OrbitalPolymeter() {
                 <RiffCycleCanvas
                   study={riffCanvasStudy}
                 shapeEditor={riffShapeEditor}
+                shapeEditorGuideActive={riffModeGuideOpen}
                 onRequestShapeEditor={!isMobile && !presentationMode && !helpOpen ? () => {
                   setRiffDesktopQuickCollapsed(false);
                 } : undefined}
@@ -23512,7 +23554,7 @@ function OrbitalPolymeter() {
           </div>
         )}
 
-        {(helpContext === 'surface' || helpContext === 'cell-sequencer') && !presentationMode ? renderGuideOverlay(guideAccent, helpContext === 'cell-sequencer' ? 90 : 30) : null}
+        {(helpContext === 'surface' || helpContext === 'cell-sequencer' || helpContext === 'morph' || helpContext === 'modulation') && !presentationMode ? renderGuideOverlay(helpContext === 'modulation' ? '#7dd3fc' : guideAccent, helpContext === 'surface' ? 30 : 90) : null}
         {tutorialContext === 'surface' && !presentationMode ? renderTutorialOverlay(guideAccent, 30) : null}
 
         <RiffCycleSidebar

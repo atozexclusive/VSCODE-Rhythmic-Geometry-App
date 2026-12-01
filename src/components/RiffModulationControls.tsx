@@ -1,12 +1,13 @@
 import { useEffect, useId, type ReactNode } from 'react';
-import { ArrowRightToLine, Undo2, Square, RotateCcw, LogOut } from 'lucide-react';
+import { ArrowRightToLine, Undo2, Square, RotateCcw, LogOut, CircleHelp } from 'lucide-react';
 import './RiffModulationControls.css';
 import InstrumentActionButton from './InstrumentActionButton';
+import RiffModulationTransitionControls, { type ModulationTransitionControls } from './RiffModulationTransitionControls';
 import { RIFF_MAX_STEP_COUNT, type RiffCycleStudy } from '../lib/riffCycleStudy';
 import { adoptModulation, canAdoptModulation, chooseModulationSpan, modulationBpm, undoModulation, modulationPlaybackStage, reverseModulation, nextModulationBpm, exitModulation, fitModulationRiff, keepModulationRiffTiming, modulationRiffSubdivisions, resetModulation, currentModulationGrid, currentModulationStepCount, chooseModulationSteps, modulationNoteName, modulationNoteEquation, modulationSharedGridCaption, normalizeModulationBeat } from '../lib/riffModulation';
 import { StudyShellButton } from './StudyInstrumentShell';
 
-export default function RiffModulationControls({ study, onChange, children, timingControls }: { study: RiffCycleStudy; onChange: (study: RiffCycleStudy) => void; children?: ReactNode; timingControls?: ReactNode }) {
+export default function RiffModulationControls({ study, onChange, children, timingControls, onOpenGuide, transition }: { study: RiffCycleStudy; onChange: (study: RiffCycleStudy) => void; children?: ReactNode; timingControls?: ReactNode; onOpenGuide?: () => void; transition?: ModulationTransitionControls }) {
   const riffGridId = useId();
   const m = study.modulation;
   const start = Math.min(m?.start ?? 0, study.riff.stepCount - 1);
@@ -29,21 +30,23 @@ export default function RiffModulationControls({ study, onChange, children, timi
   const isReverse = Boolean(m?.adopted || m?.proposalKind === 'reverse');
   const adoptDraft = m?.adopted ? reverseModulation(study) : draft;
   const foldClass = 'group overflow-hidden rounded-xl border border-white/10 bg-white/[0.025]';
-  return <section aria-label="Modulate editor" className="space-y-2 text-[11px]">
+  return <section aria-label="Modulate editor" data-guide="modulation-overview" className="space-y-2 text-[11px]">
+    <fieldset disabled={transition?.stage != null} className="min-w-0 space-y-2 disabled:opacity-65">
     <div className="space-y-2 rounded-xl border border-sky-400/20 bg-gradient-to-br from-sky-400/[0.07] to-[#111116]/70 p-2.5">
       <div className="flex items-center justify-between gap-2">
         <span className="min-w-0 text-[10px] text-sky-200" title="The selected notes become one new beat; tempo is measured in quarter-note beats">{modulationNoteEquation(draft)}</span>
         <div className="flex items-center gap-2">
           <output aria-live="polite" className="font-mono text-[13px] text-sky-200">{m?.adopted?'':`${format(study.reference.bpm)} → `}{format(bpm)}<span className="ml-1 text-[8px] text-white/35">BPM</span></output>
+          {onOpenGuide ? <button type="button" onClick={onOpenGuide} aria-label="Open Modulation guide" title="Modulation guide" className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border border-sky-300/20 text-sky-200/75 hover:bg-sky-300/10 focus-visible:outline-2 focus-visible:outline-sky-300"><CircleHelp size={15} /></button> : null}
         </div>
       </div>
-      <div className="flex items-center gap-1.5">
+      <div data-guide="modulation-grouping" className="flex items-center gap-1.5">
         <StudyShellButton size="square" className="!h-8 !w-8 !rounded-lg" aria-label="Decrease modulation grouping" disabled={locked||stepCount<=1} onClick={()=>onChange(chooseModulationSteps(draft,Math.max(1,Math.floor(stepCount-1e-8))))}>−</StudyShellButton>
         <span className="min-w-0 flex-1 text-center font-mono text-[12px] text-sky-200" aria-label="Grouping in current grid steps" title="Steps on the current pulse grid">{format(stepCount)} <span className="text-[9px] text-white/55">{stepLabel}</span></span>
         <StudyShellButton size="square" className="!h-8 !w-8 !rounded-lg" aria-label="Increase modulation grouping" disabled={locked||stepCount>=RIFF_MAX_STEP_COUNT} onClick={()=>onChange(chooseModulationSteps(draft,Math.min(RIFF_MAX_STEP_COUNT,Math.ceil(stepCount+1e-8))))}>+</StudyShellButton>
 
       </div>
-      <div className="instrument-actions">
+      <div data-guide="modulation-listen" className="instrument-actions">
         <InstrumentActionButton label={m?.preview ? 'Stop' : 'Preview'} detail={m?.preview ? 'Both pulses on' : isReverse ? 'Reverse pulse' : 'Hear both pulses'}
           disabled={locked} active={Boolean(m?.preview)} aria-label={m?.preview ? 'Stop preview' : isReverse ? 'Preview reverse' : 'Preview new pulse'}
           onClick={()=>onChange(m?.adopted ? {...reverseModulation(study,true),playing:true} : {...draft,playing:true,modulation:{...draft.modulation!,preview:!m?.preview}})}
@@ -75,12 +78,21 @@ export default function RiffModulationControls({ study, onChange, children, timi
         </select>
       </div> : null}
     </div>
-    <div className="instrument-actions">
+    <div data-guide="modulation-return" className="instrument-actions">
       <InstrumentActionButton density="compact" label="Original" detail="Reset tempo & timing" icon={<RotateCcw size={16} />}
         aria-label="Back to original" title="Restore the tempo, pulse and riff timing from when Modulate was opened" onClick={()=>onChange(resetModulation(study))} />
       <InstrumentActionButton density="compact" label="Exit Modulate" detail="Keep adopted tempo" icon={<LogOut size={16} />}
         aria-label="Exit Modulate" title="Leave Modulate, restore the normal riff editor and keep the adopted tempo" onClick={()=>onChange(exitModulation(study))} />
     </div>
+    </fieldset>
+    {transition ? <details className={foldClass}>
+      <summary className="cursor-pointer px-2.5 py-2 text-[10px] text-white/65">Play transition <span className="float-right text-[9px] text-sky-200/60">{transition.stage === 4 ? 'Complete' : transition.stage !== null ? 'Playing' : 'Original → Fitted'}</span></summary>
+      <div className="border-t border-white/5 p-2">
+        <RiffModulationTransitionControls transition={transition} subdivision={m?.riffGrid?.subdivision}
+          disabled={locked || (!m?.adopted && !canAdoptModulation(draft))} />
+      </div>
+    </details> : null}
+    <fieldset disabled={transition?.stage != null} className="min-w-0 space-y-2 disabled:opacity-65">
     {timingControls || children ? <details className={foldClass}>
       <summary className="cursor-pointer px-2.5 py-2 text-[10px] text-white/65">Riff & bar <span className="float-right text-[9px] text-white/30">{study.riff.stepCount} steps · restart</span></summary>
       <div className="space-y-3 border-t border-white/5 p-2.5">
@@ -90,5 +102,6 @@ export default function RiffModulationControls({ study, onChange, children, timi
     </details> : null}
     {!m?.adopted&&!canAdoptModulation(draft)&&!locked?<p className="text-[10px] text-amber-200/65">Choose a span giving 45–320 BPM.</p>:null}
     {locked?<p className="text-[10px] text-white/35">Use a single riff with Ending and Overlay off.</p>:null}
+    </fieldset>
   </section>;
 }

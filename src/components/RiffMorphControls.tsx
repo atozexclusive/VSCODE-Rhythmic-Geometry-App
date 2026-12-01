@@ -1,14 +1,15 @@
 import { chooseModulationSpan } from '../lib/riffModulation';
 import type { ReactNode } from 'react';
-import { ChevronDown, RotateCcw, SlidersHorizontal, Power, LogOut } from 'lucide-react';
+import { ChevronDown, RotateCcw, SlidersHorizontal, Power, LogOut, CircleHelp } from 'lucide-react';
 import type { RiffCycleStudy } from '../lib/riffCycleStudy';
 import { startRiffMorph, stopRiffMorph, setRiffMorphLevel, RIFF_MORPH_GROUPINGS, selectRiffMorphGrouping, setRiffMorphSubdivisions } from '../lib/riffMorph';
 import InstrumentActionButton from './InstrumentActionButton';
 import './RiffMorphControls.css';
 import { DropdownMenu, DropdownMenuTrigger, DropdownMenuContent, DropdownMenuItem, DropdownMenuCheckboxItem } from './ui/dropdown-menu';
 
-export default function RiffMorphControls({ study, onChange, children, timingControls }: {
+export default function RiffMorphControls({ study, onChange, children, timingControls, onOpenGuide }: {
   study: RiffCycleStudy; onChange: (study: RiffCycleStudy) => void; children?: ReactNode; timingControls?: ReactNode;
+  onOpenGuide?: () => void;
 }) {
   const morph = study.morph;
   const color = study.riff.color;
@@ -20,12 +21,13 @@ export default function RiffMorphControls({ study, onChange, children, timingCon
   const foldClass = 'group overflow-hidden rounded-xl border border-white/[0.08] bg-white/[0.02]';
   const menuClass = 'min-h-9 cursor-pointer gap-2 rounded-lg text-[11px] focus:bg-white/10';
 
-  return <section aria-label="Morph editor" data-morph-controls className="space-y-2">
+  return <section aria-label="Morph editor" data-guide="morph-overview" data-morph-controls className="space-y-2">
     {morph ? <div className="space-y-2 rounded-xl border p-3" style={{ borderColor: `${color}26`, background: `linear-gradient(145deg, ${color}0d, rgba(17,17,22,.65))` }}>
       <div className="flex items-center justify-between gap-2">
         <span className="text-[10px] text-white">Accent rhythm</span>
         <div className="flex items-center gap-2">
-          <span className="text-[9px] font-mono text-white/40" aria-live="polite">{study.riff.stepCount} notes · {morph.level === 0 ? 'original' : `${morph.level > 0 ? '+' : ''}${morph.level}`}</span>
+          {onOpenGuide ? <button type="button" onClick={onOpenGuide} aria-label="Open Morph guide" title="Morph guide" className="inline-flex h-7 w-7 items-center justify-center rounded-lg border border-white/10 text-white/60 hover:bg-white/10 focus-visible:outline-2 focus-visible:outline-sky-300"><CircleHelp size={15} /></button> : null}
+          <span className="sr-only" aria-live="polite">{study.riff.stepCount} notes · {morph.level === 0 ? 'original' : `${morph.level > 0 ? '+' : ''}${morph.level}`}</span>
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
             <button type="button" aria-label="Morph tools" className="inline-flex min-h-7 items-center gap-1.5 rounded-lg border border-white/10 bg-white/[0.035] px-2 text-[10px] text-white/60 transition hover:bg-white/[0.06] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/25">
@@ -40,8 +42,8 @@ export default function RiffMorphControls({ study, onChange, children, timingCon
         </DropdownMenu>
         </div>
       </div>
-      <output aria-label="Current morph grouping" aria-live="polite" title={grouping} className="block truncate rounded-lg border px-2 py-2 text-center text-[14px] font-mono font-semibold" style={{ color, background: `${color}12`, borderColor: `${color}30` }}>{grouping}</output>
-      <div className="instrument-actions">
+      <output data-guide="morph-grouping" aria-label="Current morph grouping" aria-live="polite" title={grouping} className="block truncate rounded-lg border px-2 py-2 text-center text-[14px] font-mono font-semibold" style={{ color, background: `${color}12`, borderColor: `${color}30` }}>{grouping}</output>
+      <div data-guide="morph-density" className="instrument-actions">
         <InstrumentActionButton label="Contract" detail="−1 in each group" accent={color} icon={<MorphDensityGlyph expanded={false} />}
           aria-label="Contract morph" disabled={Math.min(...morph.groups) + morph.level <= 1 || study.riff.stepCount - morph.groups.length < 3}
           onClick={() => onChange(setRiffMorphLevel(study, morph.level - 1))} />
@@ -49,7 +51,7 @@ export default function RiffMorphControls({ study, onChange, children, timingCon
           aria-label="Expand morph" disabled={study.riff.stepCount + morph.groups.length > 96}
           onClick={() => onChange(setRiffMorphLevel(study, morph.level + 1))} />
       </div>
-      <div className="instrument-actions">
+      <div data-guide="morph-return" className="instrument-actions">
         <InstrumentActionButton density="compact" label="Original" detail="Reset grouping" accent={color}
           aria-label="Reset Morph to original" icon={<RotateCcw size={16} />} onClick={() => onChange(setRiffMorphLevel(study, 0))} />
         <InstrumentActionButton density="compact" label="Exit Morph" detail="Restore base riff" accent={color}
@@ -62,7 +64,7 @@ export default function RiffMorphControls({ study, onChange, children, timingCon
       {locked ? <p className="text-[10px] text-white/40">Use a single riff with Ending and Overlay off.</p> : null}
     </div>}
 
-    <details className={foldClass} open={!morph}>
+    <details data-guide="morph-presets" className={foldClass} open={!morph}>
       <summary className={summaryClass}>
         <span>Starting grouping</span>
         <span className="ml-auto font-mono text-[10px]" style={{ color: morph ? color : undefined }}>{baseGrouping ?? 'Presets'}</span>

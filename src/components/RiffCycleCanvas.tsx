@@ -138,6 +138,7 @@ interface RiffCycleCanvasProps {
   externalCanvasRef?: MutableRefObject<HTMLCanvasElement | null>;
   shapeEditor?: ReactNode;
   guideEditorOpen?: boolean;
+  shapeEditorGuideActive?: boolean;
   onShapeEditorOpen?: () => void;
   onRequestShapeEditor?: () => void;
   shapeColorControl?: ReactNode;
@@ -515,6 +516,7 @@ export default function RiffCycleCanvas({
   onSelectStep,
   shapeEditor,
   guideEditorOpen,
+  shapeEditorGuideActive = false,
   onShapeEditorOpen,
   onRequestShapeEditor,
   shapeColorControl,
@@ -3936,7 +3938,7 @@ export default function RiffCycleCanvas({
       style={{ touchAction: 'none' }}
     />
     {(guideEditorOpen ?? shapeEditorOpen) && shapeEditor && createPortal(
-      <CanvasEditorDialog guideMode={guideEditorOpen === true} title={study.modulation ? "Modulate" : study.morph ? "Morph" : "Edit Riff"} color={study.riff.color} colorControl={shapeColorControl} onClose={() => setShapeEditorOpen(false)}>
+      <CanvasEditorDialog guideMode={guideEditorOpen === true || shapeEditorGuideActive} title={study.modulation ? "Modulate" : study.morph ? "Morph" : "Edit Riff"} color={study.riff.color} colorControl={shapeColorControl} onClose={() => setShapeEditorOpen(false)}>
         {shapeEditor}
       </CanvasEditorDialog>, document.body)}
     {denseCenter != null && isMobile && magnifiedRiff.stepCount > 60 && (

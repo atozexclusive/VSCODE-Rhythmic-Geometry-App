@@ -58,7 +58,8 @@ export function chooseModulationSpan(study: RiffCycleStudy, start: number, end: 
 
 /** The active tempo and subdivision define the grid for the next modulation. */
 export function currentModulationGrid(study: RiffCycleStudy) {
-  const subdivision = study.modulation?.riffGrid?.subdivision ?? study.reference.subdivision;
+  const m = study.modulation;
+  const subdivision = (!m?.adopted ? m?.groupingSubdivision : undefined) ?? m?.riffGrid?.subdivision ?? study.reference.subdivision;
   const quarterSteps = getReferenceStepsPerSecond(study.reference) * 60 / study.reference.bpm;
   return { subdivision, stepSteps: quarterSteps * 4 / subdivision };
 }
@@ -96,8 +97,19 @@ export const modulationRiffSubdivisions = [
   { value: 8, label: 'Eighth notes', short: '1/8' },
   { value: 12, label: 'Eighth-note triplets', short: '1/8 triplet' },
   { value: 16, label: 'Sixteenth notes', short: '1/16' },
+  { value: 20, label: 'Quintuplets', short: 'Quintuplets' },
   { value: 32, label: 'Thirty-second notes', short: '1/32' },
 ] as const;
+
+/** Change the proposal's ruler without retiming the riff or the source pulse. */
+export function chooseModulationSubdivision(study: RiffCycleStudy, subdivision: number): RiffCycleStudy {
+  if (!modulationRiffSubdivisions.some(option => option.value === subdivision)) return study;
+  const count = Math.max(1, Math.min(RIFF_MAX_STEP_COUNT, Math.round(currentModulationStepCount(study))));
+  const base = study.modulation?.adopted ? reverseModulation(study) : study;
+  if (!base.modulation) return study;
+  return chooseModulationSteps({ ...base, modulation: { ...base.modulation,
+    groupingSubdivision: subdivision as RiffCycleSubdivision } }, count);
+}
 
 /** Place the existing hit/rest sequence on the adopted pulse without changing that pulse. */
 export function fitModulationRiff(study: RiffCycleStudy, subdivision: number): RiffCycleStudy {
