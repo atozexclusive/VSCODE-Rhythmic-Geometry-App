@@ -22,12 +22,15 @@ export function createModulationTransition(study: RiffCycleStudy, subdivision = 
   const adopted = { ...adoptedPulse, modulation: { ...adoptedPulse.modulation!, riffGrid: both.modulation?.riffGrid } };
   const fitted = fitModulationRiff(adopted, subdivision);
   if (!fitted.modulation?.riffGrid) return null;
-  const stageSteps = modulationRelationship(original).cycleSteps * 2;
+  const relation = modulationRelationship(original);
+  const stageSteps = relation.cycleSteps * 4;
+  const stageBoundaries = [0,stageSteps,stageSteps*2,stageSteps*3,stageSteps*4];
   const fittedStage: RiffCycleStudy = { ...fitted, modulation: { ...fitted.modulation,
-    riffGrid: { ...fitted.modulation.riffGrid, origin: stageSteps * 3 } } };
+    riffGrid: { ...fitted.modulation.riffGrid, origin: stageBoundaries[3] } } };
   return {
-    stages: [original, both, adopted, fittedStage],
+    stages: [original,both,adopted,fittedStage],
     stageSteps,
+    stageBoundaries,
     // Keep restores the user's restart policy after the uninterrupted preview.
     result: { ...fitted, playing: false, riff: { ...fitted.riff, resetMode: study.riff.resetMode } },
   };

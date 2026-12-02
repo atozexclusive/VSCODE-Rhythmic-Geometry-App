@@ -505,6 +505,7 @@ export default function RiffCycleSidebar({
   const firstSavedScene = savedScenes.find(scene => !scene.deletedAt);
   const sceneCategories: SceneCategory[] = [
     { id: 'saved', title: 'Saved Scenes', description: 'Your ideas, ready to revisit.', color: '#72F1B8', preview: firstSavedScene ? <RiffSceneThumbnail preset={{ ...firstSavedScene, id: `${firstSavedScene.id}-category-saved`, study: { ...firstSavedScene.study, riff: { ...firstSavedScene.study.riff, color: '#72F1B8' } } }} className="h-full w-full" /> : undefined },
+    { id: 'modulation', title: 'Modulation', description: 'Hear one pulse become another.', color: '#7FD7FF', preview: categoryPreview('modulation') },
     { id: 'songs', title: 'Songs', description: 'Explore rhythms from real music.', color: '#FF88C2', preview: categoryPreview('songs') },
     { id: 'exercises', title: 'Exercises', description: 'Build your rhythm skills.', color: '#7FD7FF', preview: categoryPreview('exercises') },
     { id: 'experiments', title: 'Experiments', description: 'Explore unusual rhythms and shapes.', color: '#B6A0FF', preview: categoryPreview('experiments') },
@@ -648,7 +649,7 @@ export default function RiffCycleSidebar({
           <SceneCategoryBrowser saveAction={<button
               type="button"
               onClick={() => (saveScenesLocked ? promptLockedSaveScenes() : onSaveScene())}
-              className={`${isMobile ? "h-8 px-3 text-[9px] rounded-xl" : "px-4 py-3 text-[11px] rounded-2xl"} relative flex w-full items-center justify-center border font-mono uppercase tracking-[0.18em] transition-transform active:scale-[0.985]`}
+              className={`scene-save-button ${isMobile ? "h-8 px-3 text-[9px] rounded-xl" : "px-4 py-3 text-[11px] rounded-2xl"} relative flex w-full items-center justify-center border font-mono uppercase tracking-[0.18em] transition-transform active:scale-[0.985]`}
               style={{
                 background: saveScenesLocked
                   ? 'linear-gradient(180deg, rgba(255,255,255,0.045), rgba(255,255,255,0.025))'
@@ -662,7 +663,7 @@ export default function RiffCycleSidebar({
               }}
             >
               <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="1.5" aria-hidden="true"><path d="M5 3h12l4 4v14H3V3h2Z"/><path d="M7 3v6h10V3M7 21v-8h10v8"/></svg><span>Save scene</span>
-              {saveScenesLocked ? <Lock className="scene-save-button absolute right-3 top-1/2 -translate-y-1/2 text-white/42" size={13} strokeWidth={2.4} /> : null}
+              {saveScenesLocked ? <Lock className="absolute right-3 top-1/2 -translate-y-1/2 text-white/42" size={13} strokeWidth={2.4} /> : null}
             </button>} categories={sceneCategories} active={sceneCategory} onSelect={openSceneCategory} onBack={() => setSceneCategory(null)}><>{sceneCategory !== 'saved' ? (<div className="flex items-center gap-2 rounded-2xl border p-1" style={mobilePrimaryTabShellStyle}>
               {([
                 { key: 'standard' as const, label: 'Free', color: '#88CCFF' },
@@ -714,8 +715,7 @@ export default function RiffCycleSidebar({
                         style={{ color: 'rgba(255,255,255,0.48)' }}
                       >
                         {preset.description}
-                        {preset.source ? <a href={preset.source.url} target="_blank" rel="noreferrer" onClick={event=>event.stopPropagation()} className="mt-1 block text-sky-200/70 underline underline-offset-2">Source · {preset.source.title}</a> : null}
-                        {preset.collection === 'modulation-lessons' ? <span className="mt-1 block text-sky-200/60">Load → Preview both → Adopt · or use Play transition</span> : null}
+                        {preset.collection === 'modulation-lessons' ? <span className="mt-1 block text-sky-200/60">Original → Both pulses → New pulse → Fitted riff</span> : null}
                       </div>
                     </div>
                     <button
@@ -786,8 +786,7 @@ export default function RiffCycleSidebar({
                           </div>
                           <div className={`${isMobile ? "mt-1 text-[9px] leading-snug" : "mt-2 text-[11px] leading-relaxed"} text-white/46`}>
                             {preset.description}
-                        {preset.source ? <a href={preset.source.url} target="_blank" rel="noreferrer" onClick={event=>event.stopPropagation()} className="mt-1 block text-sky-200/70 underline underline-offset-2">Source · {preset.source.title}</a> : null}
-                        {preset.collection === 'modulation-lessons' ? <span className="mt-1 block text-sky-200/60">Load → Preview both → Adopt · or use Play transition</span> : null}
+                        {preset.collection === 'modulation-lessons' ? <span className="mt-1 block text-sky-200/60">Original → Both pulses → New pulse → Fitted riff</span> : null}
                           </div>
                         </div>
                         <span className={`${isMobile ? "px-2 py-1.5 text-[8px] rounded-lg" : "px-3 py-2 text-[9px] rounded-xl"} shrink-0 border font-mono uppercase tracking-[0.14em]`} style={{ borderColor: active ? `${preset.study.riff.color}36` : 'rgba(255,255,255,0.08)', color: active ? preset.study.riff.color : 'rgba(255,255,255,0.68)' }}>

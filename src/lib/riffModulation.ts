@@ -14,6 +14,7 @@ export interface RiffModulationState {
   origin: number;
   keepRiffTiming?: boolean;
   hideRiff?: boolean;
+  connectGrids?: boolean;
   riffGrid?: { subdivision: RiffCycleSubdivision; stepSteps: number; origin: number };
   resetVersion?: number;
   direction?: number;
@@ -42,7 +43,7 @@ export function chooseModulationSpan(study: RiffCycleStudy, start: number, end: 
   if (study.riffSequenceEnabled || study.landingEditEnabled || study.overlay.enabled) return study;
   const base = study.modulation?.adopted ? reverseModulation(study) : study;
   const span = modulationSpan(base, start, end);
-  return { ...base, modulation: {
+  return { ...base, pulseLayerVisible: study.modulation ? study.pulseLayerVisible : false, modulation: {
     entry: base.modulation?.entry ?? { initialSpan:{start,end,beatValue},reference:{...study.reference},showReferenceRing:study.showReferenceRing,referenceSoundEnabled:study.referenceSoundEnabled,backbeatSoundEnabled:study.backbeatSoundEnabled },
     riffGrid:base.modulation?.riffGrid,
     resetVersion:base.modulation?.resetVersion,
@@ -109,15 +110,16 @@ export function chooseModulationSubdivision(study: RiffCycleStudy, subdivision: 
   const count = Math.max(1, Math.min(RIFF_MAX_STEP_COUNT, Math.round(currentModulationStepCount(study))));
   const base = study.modulation?.adopted ? reverseModulation(study) : study;
   if (!base.modulation) return study;
-  return chooseModulationSteps({ ...base, modulation: { ...base.modulation,
+  const next = chooseModulationSteps({ ...base, modulation: { ...base.modulation,
     groupingSubdivision: subdivision as RiffCycleSubdivision } }, count);
+  return next.modulation?.keepRiffTiming ? next : fitModulationRiff(next,subdivision);
 }
 
 /** Place the existing hit/rest sequence on the adopted pulse without changing that pulse. */
 export function fitModulationRiff(study: RiffCycleStudy, subdivision: number): RiffCycleStudy {
   const m = study.modulation;
   if (!m || !modulationRiffSubdivisions.some(option => option.value === subdivision)) return study;
-  return { ...study, modulation: { ...m, keepRiffTiming: false, riffGrid: {
+  return { ...study, modulation: { ...m, groupingSubdivision: subdivision as RiffCycleSubdivision, keepRiffTiming: false, riffGrid: {
     subdivision: subdivision as RiffCycleSubdivision, stepSteps: (m.adopted ? m.pulseSteps : modulationRelationship(study).sourceSteps) * 4 / subdivision, origin: m.adopted ? m.origin : (m.sourceOrigin ?? 0),
   } } };
 }
@@ -340,4 +342,25 @@ export function normalizeModulationBeat(study: RiffCycleStudy): RiffCycleStudy {
     pulseSteps: m.adopted ? m.pulseSteps : m.pulseSteps * 4 / m.beatValue,
     entry: m.entry ? { ...m.entry, initialSpan: m.entry.initialSpan ? { ...m.entry.initialSpan, beatValue: 4 } : undefined } : undefined,
   } };
+}
+
+/** Subdivision clicks follow the active pulse's existing shared tactus grid. */
+export function modulationSubdivisionEvents(study: RiffCycleStudy, after: number, through: number): number[] {
+  const m=study.modulation;
+  if (!m || !study.pulseLayerVisible || !study.subdivisionSoundEnabled) return [];
+  const relation=modulationRelationship(study);
+  const origin=m.adopted ? m.origin : (m.sourceOrigin ?? 0);
+  const interval=(m.adopted || m.riffGrid) ? (m.adopted ? relation.newSteps : relation.sourceSteps)*4/(m.riffGrid?.subdivision ?? m.groupingSubdivision ?? study.reference.subdivision) : relation.gridUnit;
+  return transformationEvents(study,after,through,interval,[origin]).map(event=>event.time);
+}
+
+/** Connections are meaningful only when whole riff loops close at the shared cycle. */
+export function canConnectModulationGrids(study: RiffCycleStudy): boolean {
+  const m=study.modulation;
+  if (!m || m.hideRiff) return false;
+  const period=riffPeriod(study), cycle=modulationRelationship(study).cycleSteps;
+  const loops=cycle/period;
+  const origin=m.riffGrid?.origin ?? 0;
+  return Number.isFinite(loops) && loops>=1 && Math.abs(loops-Math.round(loops))<1e-8
+    && Math.abs(origin/period-Math.round(origin/period))<1e-8;
 }

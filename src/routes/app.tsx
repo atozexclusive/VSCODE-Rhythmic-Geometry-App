@@ -1,6 +1,7 @@
+import { stopRiffMorph } from '../lib/riffMorph';
 import RiffModulationControls from '../components/RiffModulationControls';
 import { useModulationTransition } from '../hooks/useModulationTransition';
-import { chooseModulationSubdivision, currentModulationGrid } from '../lib/riffModulation';
+import { canConnectModulationGrids, exitModulation, chooseModulationSubdivision, currentModulationGrid } from '../lib/riffModulation';
 import RiffMorphControls from '../components/RiffMorphControls';
 import RiffVoiceOptions from '../components/RiffVoiceOptions';
 import CellPatternGlyph from '../components/CellPatternGlyph';
@@ -9455,6 +9456,8 @@ function OrbitalPolymeter() {
     setPolyrhythmRestartToken((value) => value + 1);
   }, [effectivePlan, polyrhythmStudy.showContour, polyrhythmStudy.ensembleView, polyrhythmStudy.barMarkerSoundEnabled, polyrhythmStudy.barMarkerVisualEnabled, polyrhythmStudy.playing, polyrhythmStudy.showInactiveSteps, polyrhythmStudy.showStepLabels, polyrhythmStudy.showInnerNumbers]);
 
+  const pendingModulationLesson = useRef(false);
+  const playModulationLesson = useRef<(() => void) | null>(null);
   const handleLoadRiffCyclePreset = useCallback((presetId: string) => {
     const preset = RIFF_CYCLE_PRESETS.find((entry) => entry.id === presetId);
     if (!preset) {
@@ -9464,6 +9467,7 @@ function OrbitalPolymeter() {
       showProPrompt('pro-scenes');
       return;
     }
+    pendingModulationLesson.current = preset.collection === 'modulation-lessons';
     const nextStudy = {
       ...cloneRiffCycleStudy(preset.study),
       playing: riffCycleStudy.playing,
@@ -9544,6 +9548,10 @@ function OrbitalPolymeter() {
   }, []);
 
   const handleToggleRiffCyclePlayback = useCallback(() => {
+    if (!riffCycleStudy.playing && pendingModulationLesson.current && riffCycleStudy.modulation) {
+      playModulationLesson.current?.();
+      return;
+    }
     if (!riffCycleStudy.playing) {
       resumeRiffCycleAudio();
     } else {
@@ -15672,6 +15680,7 @@ function OrbitalPolymeter() {
     </div>;
   const modulationTransition = useModulationTransition(riffCycleStudy, appSurface === 'riff-cycle-study' && Boolean(riffCycleStudy.modulation),
     riffCyclePlaybackStateRef, setRiffCycleStudy, () => { resumeRiffCycleAudio(); setRiffCycleRestartToken(value => value + 1); });
+  playModulationLesson.current = () => modulationTransition.play(riffCycleStudy.modulation?.riffGrid?.subdivision ?? 16);
   const riffMorphEditor = <RiffMorphControls study={riffCycleStudy} onChange={handleRiffMorphChange} onOpenGuide={() => openStartGuide('morph')} timingControls={riffTransformationBarEditor} />;
   const riffModulationEditor = <RiffModulationControls study={riffCycleStudy} transition={modulationTransition} onChange={handleRiffMorphChange} onOpenGuide={() => openStartGuide('modulation')} timingControls={riffTransformationBarEditor}>
     <RiffRollEditor compact activeSteps={riffCycleStudy.riff.activeSteps} accents={riffCycleStudy.riff.accents}
@@ -15989,12 +15998,14 @@ function OrbitalPolymeter() {
   const riffReadAids = (<div data-guide="riff-mobile-lane-settings" data-quick-panel="read" className="grid grid-cols-2 gap-1.5">
                     {[
                       { label: 'Fill', icon: <PaintBucket size={13} />, active: Boolean(riffCycleStudy.showPhraseFill), action: handleToggleRiffPhraseFill },
+                      ...(riffCycleStudy.modulation ? [{ label: 'Show riff', icon: <CircleDot size={13} />, active: !riffCycleStudy.modulation.hideRiff, action: () => setRiffCycleStudy(current => current.modulation ? {...current,modulation:{...current.modulation,hideRiff:!current.modulation.hideRiff}} : current) }] : []),
                       { label: 'Contour', icon: <Zap size={13} />, active: Boolean(riffCycleStudy.showStructureView), action: handleToggleRiffStructureView },
                       { label: 'Numbers', icon: <Hash size={13} />, active: Boolean(riffCycleStudy.showStepLabels) && !riffCycleStudy.showCountLabels, action: handleToggleRiffStepLabels },
                       { label: 'Grouping', icon: <CircleDot size={13} />, active: Boolean(riffCycleStudy.showPhraseGroupings), action: handleToggleRiffPhraseGroupings },
+                      ...(riffCycleStudy.modulation && canConnectModulationGrids(riffCycleStudy) ? [{label:'Connect grids',icon:<Grid3X3 size={13} />,active:Boolean(riffCycleStudy.modulation.connectGrids) && canConnectModulationGrids(riffCycleStudy),action:()=>setRiffCycleStudy(current=>current.modulation && canConnectModulationGrids(current) ? {...current,modulation:{...current.modulation,connectGrids:!current.modulation.connectGrids}} : current),unavailable:!canConnectModulationGrids(riffCycleStudy)}] : []),
                       { label: 'Subdivisions', icon: <Grid3X3 size={13} />, active: Boolean(riffCycleStudy.pulseLayerVisible) && !riffSubdivisionsLocked, action: handleToggleRiffPulseLayer, locked: riffSubdivisionsLocked },
                     ].filter(item => !riffCycleStudy.modulation || item.label !== 'Contour').map((item) => (
-                      <Fragment key={item.label}>{item.label === 'Fill' ? <h3 className="col-span-2 mb-0.5 text-[9px] font-mono font-medium uppercase tracking-[0.14em] text-white/40">Visuals</h3> : item.label === 'Numbers' ? <h3 className="col-span-2 mb-0.5 text-[9px] font-mono font-medium uppercase tracking-[0.14em] text-white/40">Timing</h3> : null}<button type="button" aria-pressed={item.active} aria-label={item.locked ? 'Unlock Subdivisions with Pro' : item.label}
+                      <Fragment key={item.label}>{item.label === 'Fill' ? <h3 className="col-span-2 mb-0.5 text-[9px] font-mono font-medium uppercase tracking-[0.14em] text-white/40">Visuals</h3> : item.label === 'Numbers' ? <h3 className="col-span-2 mb-0.5 text-[9px] font-mono font-medium uppercase tracking-[0.14em] text-white/40">Timing</h3> : null}<button type="button" aria-pressed={item.active} disabled={'unavailable' in item && item.unavailable} title={'unavailable' in item && item.unavailable ? 'Available when whole riff loops fit the shared tactus cycle' : undefined} aria-label={item.locked ? 'Unlock Subdivisions with Pro' : item.label}
                         className={`flex items-center gap-2 border px-2.5 py-2 ${item.label === 'Subdivisions' ? 'col-span-2' : ''}`}
                         style={{ color: item.active ? '#B5DCEF' : 'rgba(255,255,255,.55)', background: item.active ? 'rgba(127,215,255,.09)' : 'rgba(255,255,255,.025)', borderColor: item.active ? 'rgba(127,215,255,.18)' : 'rgba(255,255,255,.045)' }}
                         onClick={() => item.locked ? openProPrompt('riff-subdivisions') : item.action()}>
@@ -16002,7 +16013,7 @@ function OrbitalPolymeter() {
                         {item.locked ? <Lock size={10} className="ml-auto opacity-50" /> : <span className="ml-auto h-1 w-1 rounded-full" style={{ background: item.active ? '#9ED9F0' : 'rgba(255,255,255,.15)' }} />}
                       </button></Fragment>
                     ))}
-                    {riffCycleStudy.modulation ? <button type="button" aria-pressed={!riffCycleStudy.modulation.hideRiff} className="col-span-2 flex items-center gap-2 rounded-lg border border-white/10 px-2.5 py-2 text-white/65" onClick={() => setRiffCycleStudy(current => current.modulation ? {...current,modulation:{...current.modulation,hideRiff:!current.modulation.hideRiff}} : current)}><CircleDot size={13} /> Show riff <span className="ml-auto">{riffCycleStudy.modulation.hideRiff ? 'Off' : 'On'}</span></button> : null}
+
                     {!riffCycleStudy.modulation && riffCycleStudy.pulseLayerVisible && !riffSubdivisionsLocked ? (
                       <div className="col-span-2 grid grid-cols-2 gap-1.5 pt-1">
                         {(['geometry', 'circle'] as const).map((placement) => (
@@ -19924,6 +19935,7 @@ function OrbitalPolymeter() {
               />
               {mobileCanvasTapHint}
               <QuickCanvasControls
+                aboveLeftAccessory={riffCycleStudy.modulation || riffCycleStudy.morph ? <button type="button" className="flex min-h-7 items-center gap-1.5 rounded-lg border border-white/12 bg-[#17171e]/80 px-2.5 py-1 text-[10px] text-white/70 backdrop-blur-md hover:bg-white/10" onClick={() => { setRiffCanvasQuickPanel(null); handleRiffMorphChange(riffCycleStudy.modulation ? exitModulation(riffCycleStudy) : stopRiffMorph(riffCycleStudy)); }}><span aria-hidden="true">↪</span> Exit {riffCycleStudy.modulation ? 'Modulate' : 'Morph'}</button> : undefined}
                 prefix="riff-mobile" panel={riffCanvasQuickPanel} onPanelChange={setRiffCanvasQuickPanel}
                 soundLocked={soundEditingLocked} canvasLocked={canvasOptionsLocked} randomPlusLocked={randomPlusLocked} remixLocked={remixLocked}
                 onLocked={openProPrompt}

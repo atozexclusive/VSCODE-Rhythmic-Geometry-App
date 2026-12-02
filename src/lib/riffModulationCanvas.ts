@@ -1,8 +1,9 @@
+import { getRiffGroupingArc } from './riffCycleLayout';
 import { transformationProgress } from './riffTransformTiming';
 import { getVoiceImpactIntensity, drawVoiceImpactBloom, REFERENCE_BEAT_FLASH_DURATION, riffAttackDuration, impactRemaining } from './riffImpact';
 import type { RiffCycleStudy } from './riffCycleStudy';
 import { getReferenceStepsPerSecond, getRiffPhrasePoints, getPhraseProgressAtReferenceProgress } from './riffCycleStudy';
-import { modulationBpm, modulationRelationship, modulationShapeLayout, modulationPlaybackStage, modulationRiffBloom, modulationBeatCaption, modulationSharedGridCaption, modulationNoteName } from './riffModulation';
+import { canConnectModulationGrids, riffPeriod, modulationBpm, modulationRelationship, modulationShapeLayout, modulationPlaybackStage, modulationRiffBloom, modulationBeatCaption, modulationSharedGridCaption, modulationNoteName } from './riffModulation';
 
 const TAU = Math.PI * 2;
 const wrap = (n: number) => ((n % 1) + 1) % 1;
@@ -32,25 +33,67 @@ export function drawRiffModulationGeometry(ctx: CanvasRenderingContext2D, study:
   const sourceRadius = outerRadius * layout.sourceRadius, newRadius = outerRadius * layout.newRadius;
   const point = (phase: number, radius: number) => ({ x: cx + Math.cos(phase * TAU - Math.PI / 2) * radius, y: cy + Math.sin(phase * TAU - Math.PI / 2) * radius });
   const dot = (phase: number, radius: number, size: number) => { const p = point(phase, radius); ctx.beginPath(); ctx.arc(p.x,p.y,size,0,TAU); ctx.fill(); };
+  const drawSubdivisionImpact = (phase:number,radius:number,remaining:number,color:string) => {
+    if (remaining<=0) return;
+    const intensity=getVoiceImpactIntensity(remaining), p=point(phase,radius);
+    ctx.save();
+    drawVoiceImpactBloom(ctx,p.x,p.y,remaining,.72,color);
+    ctx.globalAlpha=Math.min(1,.42+intensity*.58);
+    ctx.fillStyle=color; ctx.shadowColor=color;ctx.shadowBlur=(2+intensity*18)*glow;
+    dot(phase,radius,1.8+intensity*2.2);
+    ctx.shadowBlur=0;ctx.globalAlpha=intensity*.85;ctx.fillStyle='#f0f9ff';
+    dot(phase,radius,1+intensity);
+    ctx.restore();
+  };
   const stage = modulationPlaybackStage(study);
   const sourceLive = stage !== 'adopted' && study.playing;
   const newLive = stage !== 'original' && study.playing;
   ctx.save(); ctx.lineJoin = 'round'; ctx.lineCap = 'round'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
   const gridStride = Math.max(1, Math.ceil(relation.gridCount / 96));
-  for (let i = 0; study.pulseLayerVisible && i < relation.gridCount; i += gridStride) {
+  for (let i = 0; i < relation.gridCount; i += gridStride) {
     const phase = i / relation.gridCount;
+    const a = point(phase, sourceRadius), b = point(phase, newRadius);
+    if (relation.gridCount <= 48) {
+      ctx.beginPath(); ctx.moveTo(a.x,a.y); ctx.lineTo(b.x,b.y); ctx.lineWidth = 1;
+      ctx.strokeStyle = stage === 'preview' ? 'rgba(255,255,255,.07)' : 'rgba(255,255,255,.035)'; ctx.stroke();
+    }
+    const sourceColor = m.sourceVoice === 'new' ? CYAN : '#cbd5e1';
+    const newColor = m.newVoice === 'source' ? '#cbd5e1' : CYAN;
+    ctx.save();
+    ctx.globalAlpha = stage === 'adopted' ? .15 : .42;
+    ctx.fillStyle = study.showPhraseGroupings && stage !== 'adopted' ? sourceColor : '#94a3b8';
+    if (m.adopted || !m.riffGrid) dot(phase,sourceRadius,1.8);
+    ctx.globalAlpha = stage === 'original' ? .15 : .42;
+    ctx.fillStyle = study.showPhraseGroupings && stage !== 'original' ? newColor : '#94a3b8';
+    if (!m.adopted) dot(phase,newRadius,1.8);
+    ctx.restore();
     const hit = phase * relation.cycleSteps;
     const last = hit + Math.floor((progress-hit)/relation.cycleSteps)*relation.cycleSteps;
     const age = (progress-last)/getReferenceStepsPerSecond(study.reference)*1000;
-    const remaining = animate && study.playing && last >= 0 ? impactRemaining(age,REFERENCE_BEAT_FLASH_DURATION) : 0;
-    if (remaining > 0) {
-      for (const radius of [sourceRadius,newRadius]) {
-        const p = point(phase,radius);
-        drawVoiceImpactBloom(ctx,p.x,p.y,remaining,.2,'#94a3b8');
+    const remaining = study.pulseLayerVisible && animate && study.playing && last >= 0 ? impactRemaining(age,REFERENCE_BEAT_FLASH_DURATION) : 0;
+    if (remaining > 0 && !m.adopted && !m.riffGrid) {
+      for (const radius of [m.adopted ? newRadius : sourceRadius]) {
+        drawSubdivisionImpact(phase,radius,remaining,m.adopted ? newColor : sourceColor);
       }
     }
-    ctx.fillStyle = stage === 'adopted' ? 'rgba(148,163,184,.15)' : 'rgba(148,163,184,.42)'; dot(phase, sourceRadius, 1.8);
-    ctx.fillStyle = stage === 'original' ? 'rgba(148,163,184,.15)' : 'rgba(148,163,184,.42)'; dot(phase, newRadius, 1.8);
+  }
+  if (m.adopted || m.riffGrid) {
+    const activeRadius = m.adopted ? newRadius : sourceRadius;
+    const activeInterval = m.adopted ? relation.newSteps : relation.sourceSteps;
+    const activeOrigin = m.adopted ? m.origin : (m.sourceOrigin ?? 0);
+    const divisions = (m.riffGrid?.subdivision ?? m.groupingSubdivision ?? study.reference.subdivision)/4;
+    const count = (m.adopted ? relation.newBeats : relation.sourceBeats)*divisions;
+    const interval = activeInterval/divisions;
+    const color = m.adopted ? (m.newVoice === 'source' ? '#cbd5e1' : CYAN) : (m.sourceVoice === 'new' ? CYAN : '#cbd5e1');
+    for (let i=0;i<count;i+=Math.max(1,Math.ceil(count/192))) {
+      const phase=wrap(activeOrigin/relation.cycleSteps+i/count);
+      ctx.save(); ctx.globalAlpha=.42; ctx.fillStyle=color; dot(phase,activeRadius,1.8); ctx.restore();
+      const hit=activeOrigin+i*interval;
+      const last=hit+Math.floor((progress-hit)/relation.cycleSteps)*relation.cycleSteps;
+      const age=(progress-last)/getReferenceStepsPerSecond(study.reference)*1000;
+      const remaining=study.pulseLayerVisible && animate && study.playing && last>=0 ? impactRemaining(age,REFERENCE_BEAT_FLASH_DURATION) : 0;
+      drawSubdivisionImpact(phase,activeRadius,remaining,color);
+    }
   }
   const drawPulse = (count: number, interval: number, origin: number, radius: number, color: string, opacity: number, main: boolean, moving: boolean) => {
     ctx.globalAlpha = opacity; ctx.strokeStyle = color; ctx.lineWidth = main ? 2 : 1.5;
@@ -72,6 +115,11 @@ export function drawRiffModulationGeometry(ctx: CanvasRenderingContext2D, study:
       drawVoiceImpactBloom(ctx,p.x,p.y,remaining,.72,color);
       ctx.fillStyle = color; ctx.shadowColor = color; ctx.shadowBlur = (2 + intensity * 18) * glow;
       dot(phase,radius,4+intensity*2.2); ctx.shadowBlur=0;
+      if (study.showPhraseGroupings && main) {
+        ctx.strokeStyle=color; ctx.lineWidth=1;
+        const node=point(phase,radius);
+        ctx.beginPath(); ctx.arc(node.x,node.y,7+intensity*2,0,TAU); ctx.stroke();
+      }
       if (study.showStepLabels) {
         const label = point(phase,radius + 13);
         ctx.font = '9px "SF Mono", monospace'; ctx.fillStyle=color;
@@ -89,25 +137,32 @@ export function drawRiffModulationGeometry(ctx: CanvasRenderingContext2D, study:
   };
   drawPulse(relation.sourceBeats,relation.sourceSteps,m.sourceOrigin ?? 0,sourceRadius,m.sourceVoice === 'new' ? CYAN : '#cbd5e1',layout.sourceOpacity,!m.adopted,sourceLive);
   drawPulse(relation.newBeats,relation.newSteps,m.origin,newRadius,stage === 'original' ? '#94a3b8' : m.newVoice === 'source' ? '#cbd5e1' : CYAN,stage === 'original' ? .17 : .9,stage !== 'original',newLive);
-  // Group only the active reference; the competing polygon explains the proposal.
+  // Adoption promotes the new pulse grouping; preview alone shows both.
   if (study.showPhraseGroupings) {
-    const count = m.adopted ? relation.newBeats : relation.sourceBeats;
-    const interval = m.adopted ? relation.newSteps : relation.sourceSteps;
-    const origin = m.adopted ? m.origin : (m.sourceOrigin ?? 0);
-    const radius = (m.adopted ? newRadius : sourceRadius) + 8;
-    const divisions = interval / relation.gridUnit;
+    for (const useNew of stage === 'preview' ? [false,true] : [m.adopted]) {
+    const count = useNew ? relation.newBeats : relation.sourceBeats;
+    const interval = useNew ? relation.newSteps : relation.sourceSteps;
+    const origin = useNew ? m.origin : (m.sourceOrigin ?? 0);
+    const radius = useNew ? newRadius : sourceRadius;
+    const divisions = (useNew === m.adopted && (m.adopted || m.riffGrid)) ? (m.riffGrid?.subdivision ?? m.groupingSubdivision ?? study.reference.subdivision)/4 : interval / relation.gridUnit;
+    const groupingColor = useNew
+      ? (m.newVoice === 'source' ? '#cbd5e1' : CYAN)
+      : (m.sourceVoice === 'new' ? CYAN : '#cbd5e1');
     if (count <= 32 && Number.isFinite(divisions)) {
-      ctx.save(); ctx.strokeStyle='rgba(125,211,252,.3)'; ctx.fillStyle='#bae6fd';
-      ctx.lineWidth=1; ctx.font='9px "SF Mono", monospace';
+      ctx.save(); ctx.strokeStyle=groupingColor; ctx.fillStyle=groupingColor;
+      ctx.globalAlpha=.72; ctx.shadowColor=groupingColor; ctx.shadowBlur=10*glow;
+      ctx.lineWidth=1.45; ctx.font='9px "SF Mono", monospace';
       for (let i=0;i<count;i++) {
         const phase=origin/relation.cycleSteps+i/count;
-        const gap=Math.min(.012,.12/count);
-        ctx.beginPath(); ctx.arc(cx,cy,radius,(phase+gap)*TAU-Math.PI/2,(phase+1/count-gap)*TAU-Math.PI/2); ctx.stroke();
-        const label=point(phase+.5/count,radius+10);
+        const arc=getRiffGroupingArc(phase*TAU-Math.PI/2,(phase+1/count)*TAU-Math.PI/2);
+        if (!arc || divisions<=1) continue;
+        ctx.beginPath(); ctx.arc(cx,cy,radius,arc[0],arc[1]); ctx.stroke();
+        const label=point(phase+.5/count,radius+16);
         ctx.fillText(String(Number(divisions.toFixed(2))),label.x,label.y);
       }
       ctx.restore();
     }
+  }
   }
   if (!m.hideRiff) {
   // Give the riff its own protected space. Its revolution remains the actual riff cycle.
@@ -130,7 +185,7 @@ export function drawRiffModulationGeometry(ctx: CanvasRenderingContext2D, study:
       ctx.beginPath(); ctx.moveTo(a.x,a.y); ctx.lineTo(b.x,b.y); ctx.stroke();
       if (i === 0) {
         const ageMs = pulsePhase * grid.stepSteps * divisions / getReferenceStepsPerSecond(study.reference) * 1000;
-        const remaining = animate && study.playing && progress >= grid.origin ? impactRemaining(ageMs,REFERENCE_BEAT_FLASH_DURATION) : 0;
+        const remaining = study.pulseLayerVisible && animate && study.playing && progress >= grid.origin ? impactRemaining(ageMs,REFERENCE_BEAT_FLASH_DURATION) : 0;
         const p = point(phase,timingRadius);
         drawVoiceImpactBloom(ctx,p.x,p.y,remaining,.3,CYAN);
       }
@@ -138,6 +193,20 @@ export function drawRiffModulationGeometry(ctx: CanvasRenderingContext2D, study:
   }
   // One node per riff step, even after fitting. Only the playback clock changes.
   const riffPoints = getRiffPhrasePoints(grid && study.morph ? {...study,morph:undefined} : study,cx,cy,riffRadius);
+  if (m.connectGrids && canConnectModulationGrids(study)) {
+    const period=riffPeriod(study), loops=Math.round(relation.cycleSteps/period);
+    ctx.save(); ctx.strokeStyle='rgba(148,163,184,.065)'; ctx.lineWidth=.8;
+    for (let loop=0;loop<Math.min(loops,96);loop++) {
+      for (const node of riffPoints) {
+        const time=loop*period+(grid ? node.index*grid.stepSteps : (study.morph?.positions[node.index] ?? node.index));
+        const phase=wrap(time/relation.cycleSteps);
+        const a=point(phase,sourceRadius),b=point(phase,newRadius);
+        ctx.beginPath();ctx.moveTo(a.x,a.y);ctx.lineTo(b.x,b.y);ctx.lineTo(node.x,node.y);ctx.stroke();
+        ctx.fillStyle='#94a3b8';dot(phase,sourceRadius,1.8);dot(phase,newRadius,1.8);
+      }
+    }
+    ctx.restore();
+  }
   const shapePoints = riffPoints.filter(p => study.morph && !grid ? p.accented : p.active);
   const color = study.riff.color;
   ctx.strokeStyle = `${color}28`; ctx.lineWidth = 1;

@@ -544,7 +544,7 @@ export default function PolyrhythmSidebar({
             <SceneCategoryBrowser saveAction={<button
                 type="button"
                 onClick={() => (saveScenesLocked ? promptLockedSaveScenes() : onSaveScene())}
-                className={`${isMobile ? "h-8 px-3 text-[9px] rounded-xl" : "px-4 py-3 text-[11px] rounded-2xl"} relative flex w-full items-center justify-center border font-mono uppercase tracking-[0.18em] transition-transform active:scale-[0.985]`}
+                className={`scene-save-button ${isMobile ? "h-8 px-3 text-[9px] rounded-xl" : "px-4 py-3 text-[11px] rounded-2xl"} relative flex w-full items-center justify-center border font-mono uppercase tracking-[0.18em] transition-transform active:scale-[0.985]`}
                 style={{
                   background: saveScenesLocked
                     ? 'linear-gradient(180deg, rgba(255,255,255,0.045), rgba(255,255,255,0.025))'
@@ -558,7 +558,7 @@ export default function PolyrhythmSidebar({
                 }}
               >
                 <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="1.5" aria-hidden="true"><path d="M5 3h12l4 4v14H3V3h2Z"/><path d="M7 3v6h10V3M7 21v-8h10v8"/></svg><span>Save scene</span>
-                {saveScenesLocked ? <Lock className="scene-save-button absolute right-3 top-1/2 -translate-y-1/2 text-white/42" size={13} strokeWidth={2.4} /> : null}
+                {saveScenesLocked ? <Lock className="absolute right-3 top-1/2 -translate-y-1/2 text-white/42" size={13} strokeWidth={2.4} /> : null}
               </button>} categories={sceneCategories} active={sceneCategory} onSelect={openSceneCategory} onBack={() => setSceneCategory(null)}><>{sceneCategory !== 'saved' ? (<div className="flex items-center gap-2 rounded-2xl border p-1" style={mobilePrimaryTabShellStyle}>
                 {([
                   { key: 'standard' as const, label: 'Free', color: '#88CCFF' },

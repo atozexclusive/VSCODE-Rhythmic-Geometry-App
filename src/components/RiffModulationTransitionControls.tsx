@@ -26,7 +26,7 @@ export default function RiffModulationTransitionControls({ transition, subdivisi
           aria-label="Play modulation transition" disabled={disabled} onClick={() => play(fit)} icon={<Play size={17} />} />
       </div>
       <div className="flex items-center justify-between gap-2 text-[9px] text-white/40">
-        <span>2 shared cycles per stage</span>
+        <span>4 complete shared cycles per stage</span>
         <select aria-label="Transition final riff subdivision" value={fit} onChange={event => setFit(Number(event.target.value))}
           className="min-w-0 rounded-md border border-white/10 bg-[#181b24] px-1 py-1 text-[9px] text-sky-200/80">
           {modulationRiffSubdivisions.map(option => <option key={option.value} value={option.value}>Fit · {option.short}</option>)}

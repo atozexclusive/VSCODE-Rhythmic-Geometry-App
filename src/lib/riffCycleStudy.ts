@@ -2059,7 +2059,19 @@ export function setRiffStepActive(
 }
 
 export function toggleRiffAccent(study: RiffCycleStudy, stepIndex: number): RiffCycleStudy {
-  if (study.morph) return study;
+  if (study.morph) {
+    if (!Number.isInteger(stepIndex) || stepIndex < 0 || stepIndex >= study.riff.stepCount) return study;
+    const accents = study.riff.accents.map((accent,index)=>index===stepIndex ? !accent : accent);
+    const anchors = accents.flatMap((accent,index)=>accent ? [index] : []);
+    if (anchors.length < 2) return study;
+    const count = study.riff.stepCount;
+    const riff = {...study.riff,accents,activeSteps:study.riff.activeSteps.map((active,index)=>index===stepIndex && accents[index] ? true : active)};
+    return {...study,riff,morph:{...study.morph,level:0,
+      original:{...riff,activeSteps:[...riff.activeSteps],accents:[...accents]},
+      anchors,groups:anchors.map((anchor,index)=>(anchors[(index+1)%anchors.length]-anchor+count)%count || count),
+      positions:Array.from({length:count},(_,index)=>index),
+    }};
+  }
   const nextAccented = !Boolean(study.riff.accents[stepIndex]);
   return {
     ...study,
@@ -3557,10 +3569,10 @@ export const RIFF_CATALOG_PRESETS: RiffCyclePreset[] = RIFF_SCENE_CATALOG.map((s
 export const RIFF_MODULATION_PRESETS: RiffCyclePreset[] = MODULATION_LESSONS.map(lesson => {
   const base = createRiffCycleStudy({ name:lesson.name, description:lesson.description,
     reference:createReferenceMeter({bpm:lesson.bpm,numerator:4,denominator:4,subdivision:lesson.sub}),
-    riff:createRiffPhrase(lesson.length,{activeSteps:Array.from({length:lesson.length},(_,i)=>i%lesson.stride===0),
+    riff:createRiffPhrase(lesson.length,{resetMode:'free',activeSteps:Array.from({length:lesson.length},(_,i)=>i%lesson.stride===0),
       accents:Array.from({length:lesson.length},(_,i)=>'accents' in lesson ? (lesson.accents as readonly number[]).includes(i) : i===0)}),
     playing:false, riffSequenceEnabled:false, landingEditEnabled:false, showPhraseGroupings:true,
-    pulseLayerVisible:true, showPhraseFill:true,
+    pulseLayerVisible:false, showPhraseFill:true,
   });
   return {id:`modulation-${lesson.id}`,name:lesson.name,description:lesson.description,
     collection:'modulation-lessons',sceneCategory:lesson.kind==='music'?'songs':lesson.kind==='exercise'?'exercises':'experiments',

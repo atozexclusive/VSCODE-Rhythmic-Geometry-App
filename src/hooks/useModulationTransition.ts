@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState, type MutableRefObject } from 'react';
 import type { RiffCycleStudy } from '../lib/riffCycleStudy';
-import { createModulationTransition, modulationTransitionStage } from '../lib/riffModulationTransition';
+import { createModulationTransition } from '../lib/riffModulationTransition';
 
 type Session = {
   original: RiffCycleStudy;
@@ -26,8 +26,8 @@ export function useModulationTransition(study: RiffCycleStudy, active: boolean,
     latest.current.onRestart();
   }, []);
 
-  const play = useCallback((subdivision: number) => {
-    const original = session.current?.original ?? latest.current.study;
+  const play = useCallback((subdivision: number, scene?: RiffCycleStudy) => {
+    const original = scene ?? session.current?.original ?? latest.current.study;
     const plan = createModulationTransition(original, subdivision);
     if (!plan) return;
     session.current = { original, plan, stage: 0, lastProgress: 0 };
@@ -59,7 +59,7 @@ export function useModulationTransition(study: RiffCycleStudy, active: boolean,
         if (!live.modulation || progress + 1e-6 < current.lastProgress) { stop(); return; }
         current.lastProgress = progress;
         if (live.playing) {
-          const next = modulationTransitionStage(progress, current.plan.stageSteps);
+          const next = Math.min(4,current.plan.stageBoundaries.filter(boundary=>progress+1e-8>=boundary).length-1);
           if (next !== current.stage) {
             current.stage = next;
             setStage(next);

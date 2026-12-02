@@ -1,6 +1,6 @@
 import { transformedRiffEvents } from '../lib/riffTransformTiming';
 import { getVoiceImpactIntensity, drawVoiceImpactBloom, REFERENCE_BEAT_FLASH_DURATION, riffAttackDuration } from '../lib/riffImpact';
-import { modulationClickEvents, modulationRelationship, modulationPlaybackStage, modulationShapeLayout } from '../lib/riffModulation';
+import { modulationSubdivisionEvents, modulationClickEvents, modulationRelationship, modulationPlaybackStage, modulationShapeLayout } from '../lib/riffModulation';
 import { hitsRiffShape } from '../lib/riffShapeHit';
 import { drawRiffModulationGeometry } from '../lib/riffModulationCanvas';
 import { riffStepPosition, riffMorphCaption } from '../lib/riffMorph';
@@ -3124,6 +3124,9 @@ export default function RiffCycleCanvas({
         const progress = playbackState.referenceProgress;
         if (!modulationWasPlaying || progress < previousModulationProgress) previousModulationProgress = progress - 1e-6;
         if (audioEnabledRef.current && currentStudy.soundEnabled) {
+          for (const _time of modulationSubdivisionEvents(currentStudy, previousModulationProgress, progress)) {
+            triggerSubdivisionPulse(currentStudy.soundSettings,currentStudy.subdivisionGain);
+          }
           modulationClickEvents(currentStudy, previousModulationProgress, progress).forEach(event => {
             triggerModulationPulse(event.voice, currentStudy.referenceGain * event.gain, undefined, undefined, currentStudy.soundSettings);
           });
@@ -3137,7 +3140,7 @@ export default function RiffCycleCanvas({
         if (!morphWasPlaying || progress < previousMorphProgress) previousMorphProgress = Math.max(-1e-6, progress - 1e-6);
         for (const event of transformedRiffEvents(currentStudy, previousMorphProgress, progress)) {
           riffAttackUntilRef.current[event.index] = performance.now() + riffAttackDuration(event.accented);
-          if (audioEnabledRef.current && currentStudy.soundEnabled && currentStudy.riff.soundEnabled) triggerRiffPulse({ frequency: currentStudy.riff.pitchHz, gain: currentStudy.riff.gain, accented: event.accented, phraseIndex: event.index, sound: currentStudy.soundSettings });
+          if (audioEnabledRef.current && currentStudy.soundEnabled && !currentStudy.modulation?.hideRiff && currentStudy.riff.soundEnabled) triggerRiffPulse({ frequency: currentStudy.riff.pitchHz, gain: currentStudy.riff.gain, accented: event.accented, phraseIndex: event.index, sound: currentStudy.soundSettings });
         }
         previousMorphProgress = progress;
       } else previousMorphProgress = playbackState.referenceProgress - 1e-6;
@@ -3602,6 +3605,12 @@ export default function RiffCycleCanvas({
         return;
       }
 
+      if (currentStudy.morph && hit?.stepIndex != null) {
+        onToggleAccent(hit.stepIndex);
+        onSelectStep(hit.stepIndex);
+        clearPointerPaint(event);
+        return;
+      }
       if (voiceEditModeRef.current && onToggleVoiceSubdivision) {
         onToggleVoiceSubdivision(hit.stepIndex);
         onSelectStep(hit.stepIndex);

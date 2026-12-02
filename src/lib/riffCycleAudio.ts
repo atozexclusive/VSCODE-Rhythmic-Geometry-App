@@ -1,4 +1,4 @@
-import { modulationClickEvents, type ModulationPulseRole } from './riffModulation';
+import { modulationSubdivisionEvents, modulationClickEvents, type ModulationPulseRole } from './riffModulation';
 import { transformedRiffEvents } from './riffTransformTiming';
 import { NOTE_NAMES, SCALE_PRESETS } from './audioEngine';
 import {
@@ -677,12 +677,15 @@ export function createRiffCycleExportAudioStream(
     }
   }
 
-  if ((study.morph || study.modulation) && study.soundEnabled && study.riff.soundEnabled) {
+  if ((study.morph || study.modulation) && study.soundEnabled && !study.modulation?.hideRiff && study.riff.soundEnabled) {
     for (const event of transformedRiffEvents(study, -1e-6, totalSteps)) {
       triggerRiffPulse({ frequency: study.riff.pitchHz, gain: study.riff.gain, accented: event.accented, phraseIndex: event.index, sound: study.soundSettings, atTime: scheduleStartTime + event.time / stepsPerSecond, target });
     }
   }
   if (study.soundEnabled) {
+    for (const time of modulationSubdivisionEvents(study,-1e-6,totalSteps)) {
+      triggerSubdivisionPulse(study.soundSettings,study.subdivisionGain,scheduleStartTime+time/stepsPerSecond,target);
+    }
     for (const event of modulationClickEvents(study, -1e-6, totalSteps)) {
       triggerModulationPulse(event.voice, study.referenceGain * event.gain, scheduleStartTime + event.time / stepsPerSecond, target, study.soundSettings);
     }
