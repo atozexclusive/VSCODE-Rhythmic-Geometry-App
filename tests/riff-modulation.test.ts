@@ -410,3 +410,32 @@ test('five triplets use the minimal 15-division shared grid before and after ado
   assert.equal(relation.gridCount,15);
   assert.equal(modulationRelationship(adoptModulation(draft)).gridCount,15);
 });
+
+test('back-and-forth previews keep triangle and square clicks on the same twelve tactus nodes', () => {
+  let study = {...chooseModulationSteps(fixture(),3),pulseLayerVisible:true,subdivisionSoundEnabled:true};
+  const initial = modulationRelationship(study);
+  for (let pass=0;pass<6;pass++) {
+    study = switchModulationPulse(study);
+    const preview = toggleModulationPreview(study);
+    assert.deepEqual(modulationRelationship(preview),initial);
+    const clicks = modulationClickEvents(preview,-1e-6,initial.cycleSteps);
+    for (const event of clicks) {
+      const index = event.time / initial.gridUnit;
+      assert.ok(Math.abs(index-Math.round(index))<1e-8);
+    }
+    assert.deepEqual(clicks.filter(e=>e.role==='source').map(e=>e.time),[0,4,8,12]);
+    assert.deepEqual(clicks.filter(e=>e.role==='new').map(e=>e.time),[0,3,6,9,12]);
+    study = toggleModulationPreview(preview);
+  }
+});
+
+test('reselecting the adopted subdivision does not create another proposal', () => {
+  const adopted = adoptModulation(chooseModulationSteps(fixture(),3));
+  assert.equal(chooseModulationRiffSubdivision(adopted,16),adopted);
+  const changed = chooseModulationRiffSubdivision(adopted,12);
+  assert.equal(changed.modulation?.adopted,false);
+  assert.equal(canAdoptModulation(changed),true);
+  const regrouped = chooseModulationSteps(adopted,4);
+  assert.equal(regrouped.modulation?.adopted,false);
+  assert.equal(canAdoptModulation(regrouped),true);
+});

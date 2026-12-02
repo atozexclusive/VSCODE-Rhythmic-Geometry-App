@@ -1,7 +1,7 @@
 import NoteValueGlyph from './NoteValueGlyph';
 import {DropdownMenu,DropdownMenuTrigger,DropdownMenuContent,DropdownMenuItem} from './ui/dropdown-menu';
 import { useEffect, useId, type ReactNode } from 'react';
-import { ArrowRightToLine, Undo2, Square, RotateCcw, LogOut, CircleHelp, ChevronDown } from 'lucide-react';
+import { ArrowRightToLine, Check, Square, RotateCcw, LogOut, CircleHelp, ChevronDown } from 'lucide-react';
 import './RiffModulationControls.css';
 import InstrumentActionButton from './InstrumentActionButton';
 import RiffModulationTransitionControls, { type ModulationTransitionControls } from './RiffModulationTransitionControls';
@@ -21,7 +21,7 @@ export default function RiffModulationControls({ study, onChange, children, onOp
   }, [study, onChange]);
   const draft = m ? study : chooseModulationSpan(study, start, end);
   const proposal = draft;
-  const bpm = modulationActionBpm(proposal);
+  const bpm = m?.adopted ? study.reference.bpm : modulationActionBpm(proposal);
   const stage = modulationPlaybackStage(draft);
   const fitsCurrentPulse = Boolean(m?.riffGrid && Math.abs(m.riffGrid.stepSteps - m.pulseSteps * 4 / m.riffGrid.subdivision) < 1e-8);
   const locked = study.riffSequenceEnabled || study.landingEditEnabled || study.overlay.enabled;
@@ -30,14 +30,14 @@ export default function RiffModulationControls({ study, onChange, children, onOp
   const stepLabel = modulationNoteName(currentGrid.subdivision,stepCount);
   const format = (n: number) => Number(n.toFixed(2)).toString();
 
-  const isReverse = Boolean(m?.adopted);
+  const needsChoice = Boolean(m?.adopted);
   const adoptDraft = proposal;
   const foldClass = 'group overflow-hidden rounded-xl border border-white/10 bg-white/[0.025]';
   return <section aria-label="Modulate editor" data-guide="modulation-overview" className="space-y-2 text-[11px]">
     <fieldset disabled={transition?.stage != null} className="min-w-0 space-y-2 disabled:opacity-65">
     <div className="space-y-2 rounded-xl border border-sky-400/20 bg-gradient-to-br from-sky-400/[0.07] to-[#111116]/70 p-2.5">
       <div className="grid grid-cols-[minmax(0,1fr)_auto_auto] items-baseline gap-x-3 gap-y-1.5">
-        <p className="col-span-2 text-[9px] font-medium leading-normal tracking-[0.02em] text-white/55">Choose your new pulse</p>
+        <p className="col-span-2 text-[9px] font-medium leading-normal tracking-[0.02em] text-white/55">{needsChoice ? 'Change grouping or subdivision to modulate again' : 'Choose your new pulse'}</p>
         {onOpenGuide ? <button type="button" onClick={onOpenGuide} aria-label="Open Modulation guide" title="Modulation guide" className="col-start-3 row-span-2 row-start-1 inline-flex h-7 w-7 self-center items-center justify-center rounded-lg border border-sky-300/20 text-sky-200/75"><CircleHelp size={15}/></button> : null}
         <span className="min-w-0 text-[11px] leading-normal text-sky-200" title="These notes on the current grid become one new beat">{modulationNoteEquation(proposal)}</span>
         <output aria-live="polite" className="whitespace-nowrap font-mono text-[13px] leading-snug text-sky-200">{format(study.reference.bpm)} → {format(bpm)}<span className="ml-1 text-[8px] text-white/35">BPM</span></output>
@@ -67,7 +67,7 @@ export default function RiffModulationControls({ study, onChange, children, onOp
       </div> : null}
       <div data-guide="modulation-listen" className="instrument-actions">
         <InstrumentActionButton label={m?.preview ? 'Stop preview' : 'Preview'} detail={m?.preview ? 'Return to current pulse' : 'Hear both pulses'}
-          disabled={locked} active={Boolean(m?.preview)} aria-label={m?.preview ? 'Stop preview' : isReverse ? 'Preview reverse' : 'Preview new pulse'}
+          disabled={locked || needsChoice} active={Boolean(m?.preview)} aria-label={m?.preview ? 'Stop preview' : 'Preview new pulse'}
           onClick={()=>onChange(toggleModulationPreview(proposal))}
           indicator={m?.preview ? <span className="riff-mod-live-dot" aria-hidden="true" /> : null}
           icon={<>{m?.preview ? <Square size={12} fill="currentColor" strokeWidth={0} /> : null}
@@ -76,10 +76,10 @@ export default function RiffModulationControls({ study, onChange, children, onOp
               <circle cx="20" cy="16" r="8" stroke="currentColor" strokeWidth="1.2" opacity=".8" />
               <circle cx="12" cy="8" r="2" fill="currentColor" /><circle cx="20" cy="24" r="2" fill="currentColor" />
             </svg></>} />
-        <InstrumentActionButton label={<>Adopt{isReverse ? <span className="riff-mod-reverse-mark" aria-hidden="true">↶</span> : null}</>}
-          detail={`Use ${format(modulationActionBpm(adoptDraft))} BPM`} disabled={locked||(!m?.adopted && !canAdoptModulation(adoptDraft))}
-          aria-label={isReverse ? 'Adopt reverse' : 'Adopt pulse'} onClick={()=>onChange(switchModulationPulse(adoptDraft))}
-          icon={isReverse ? <Undo2 size={20} strokeWidth={1.7} /> : <ArrowRightToLine size={20} strokeWidth={1.7} />} />
+        <InstrumentActionButton label={needsChoice ? 'Adopted' : 'Adopt'}
+          detail={needsChoice ? `${format(study.reference.bpm)} BPM` : `Use ${format(modulationActionBpm(adoptDraft))} BPM`} disabled={locked || needsChoice || !canAdoptModulation(adoptDraft)}
+          aria-label={needsChoice ? 'Pulse adopted' : 'Adopt pulse'} onClick={()=>onChange(switchModulationPulse(adoptDraft))}
+          icon={needsChoice ? <Check size={20} strokeWidth={1.7} /> : <ArrowRightToLine size={20} strokeWidth={1.7} />} />
       </div>
     <div data-guide="modulation-return" className="instrument-actions">
       <InstrumentActionButton density="compact" label="Original" detail="Reset tempo & timing" icon={<RotateCcw size={16} />}

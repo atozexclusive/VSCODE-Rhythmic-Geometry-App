@@ -128,6 +128,7 @@ export function fitModulationRiff(study: RiffCycleStudy, subdivision: number): R
 export function chooseModulationRiffSubdivision(study: RiffCycleStudy, subdivision: number): RiffCycleStudy {
   const m = study.modulation;
   if (!m) return study;
+  if (m.adopted && subdivision === (m.riffGrid?.subdivision ?? m.groupingSubdivision ?? study.reference.subdivision) && !m.keepRiffTiming) return study;
   // Selecting a note value exits Keep timing and updates both the proposal and riff.
   return chooseModulationSubdivision({...study,modulation:{...m,keepRiffTiming:false}},subdivision);
 }
