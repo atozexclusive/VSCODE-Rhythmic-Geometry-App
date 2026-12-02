@@ -15993,7 +15993,7 @@ function OrbitalPolymeter() {
                       { label: 'Numbers', icon: <Hash size={13} />, active: Boolean(riffCycleStudy.showStepLabels) && !riffCycleStudy.showCountLabels, action: handleToggleRiffStepLabels },
                       { label: 'Grouping', icon: <CircleDot size={13} />, active: Boolean(riffCycleStudy.showPhraseGroupings), action: handleToggleRiffPhraseGroupings },
                       { label: 'Subdivisions', icon: <Grid3X3 size={13} />, active: Boolean(riffCycleStudy.pulseLayerVisible) && !riffSubdivisionsLocked, action: handleToggleRiffPulseLayer, locked: riffSubdivisionsLocked },
-                    ].map((item) => (
+                    ].filter(item => !riffCycleStudy.modulation || item.label !== 'Contour').map((item) => (
                       <Fragment key={item.label}>{item.label === 'Fill' ? <h3 className="col-span-2 mb-0.5 text-[9px] font-mono font-medium uppercase tracking-[0.14em] text-white/40">Visuals</h3> : item.label === 'Numbers' ? <h3 className="col-span-2 mb-0.5 text-[9px] font-mono font-medium uppercase tracking-[0.14em] text-white/40">Timing</h3> : null}<button type="button" aria-pressed={item.active} aria-label={item.locked ? 'Unlock Subdivisions with Pro' : item.label}
                         className={`flex items-center gap-2 border px-2.5 py-2 ${item.label === 'Subdivisions' ? 'col-span-2' : ''}`}
                         style={{ color: item.active ? '#B5DCEF' : 'rgba(255,255,255,.55)', background: item.active ? 'rgba(127,215,255,.09)' : 'rgba(255,255,255,.025)', borderColor: item.active ? 'rgba(127,215,255,.18)' : 'rgba(255,255,255,.045)' }}
@@ -16002,7 +16002,8 @@ function OrbitalPolymeter() {
                         {item.locked ? <Lock size={10} className="ml-auto opacity-50" /> : <span className="ml-auto h-1 w-1 rounded-full" style={{ background: item.active ? '#9ED9F0' : 'rgba(255,255,255,.15)' }} />}
                       </button></Fragment>
                     ))}
-                    {riffCycleStudy.pulseLayerVisible && !riffSubdivisionsLocked ? (
+                    {riffCycleStudy.modulation ? <button type="button" aria-pressed={!riffCycleStudy.modulation.hideRiff} className="col-span-2 flex items-center gap-2 rounded-lg border border-white/10 px-2.5 py-2 text-white/65" onClick={() => setRiffCycleStudy(current => current.modulation ? {...current,modulation:{...current.modulation,hideRiff:!current.modulation.hideRiff}} : current)}><CircleDot size={13} /> Show riff <span className="ml-auto">{riffCycleStudy.modulation.hideRiff ? 'Off' : 'On'}</span></button> : null}
+                    {!riffCycleStudy.modulation && riffCycleStudy.pulseLayerVisible && !riffSubdivisionsLocked ? (
                       <div className="col-span-2 grid grid-cols-2 gap-1.5 pt-1">
                         {(['geometry', 'circle'] as const).map((placement) => (
                           <button key={placement} type="button" className="border border-white/10 bg-white/[.03] px-2 text-white/60"

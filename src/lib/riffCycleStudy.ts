@@ -1,3 +1,4 @@
+import { MODULATION_LESSONS } from './modulationLessons';
 import { transformationResetSteps, transformationProgress } from './riffTransformTiming';
 import type { RiffModulationState } from './riffModulation';
 import { riffStepPosition, stopRiffMorph, type RiffMorphState } from './riffMorph';
@@ -228,7 +229,9 @@ export interface RiffCyclePreset {
   name: string;
   description: string;
   pro?: boolean;
-  collection?: 'polyrhythm-breakdowns';
+  collection?: 'polyrhythm-breakdowns' | 'modulation-lessons';
+  sceneCategory?: 'songs' | 'exercises' | 'experiments';
+  source?: { title: string; url: string };
   catalogTier?: 'free' | 'pro';
   study: RiffCycleStudy;
 }
@@ -3551,7 +3554,26 @@ export const RIFF_CATALOG_PRESETS: RiffCyclePreset[] = RIFF_SCENE_CATALOG.map((s
   };
 });
 
+export const RIFF_MODULATION_PRESETS: RiffCyclePreset[] = MODULATION_LESSONS.map(lesson => {
+  const base = createRiffCycleStudy({ name:lesson.name, description:lesson.description,
+    reference:createReferenceMeter({bpm:lesson.bpm,numerator:4,denominator:4,subdivision:lesson.sub}),
+    riff:createRiffPhrase(lesson.length,{activeSteps:Array.from({length:lesson.length},(_,i)=>i%lesson.stride===0),
+      accents:Array.from({length:lesson.length},(_,i)=>'accents' in lesson ? (lesson.accents as readonly number[]).includes(i) : i===0)}),
+    playing:false, riffSequenceEnabled:false, landingEditEnabled:false, showPhraseGroupings:true,
+    pulseLayerVisible:true, showPhraseFill:true,
+  });
+  return {id:`modulation-${lesson.id}`,name:lesson.name,description:lesson.description,
+    collection:'modulation-lessons',sceneCategory:lesson.kind==='music'?'songs':lesson.kind==='exercise'?'exercises':'experiments',
+    source:'source' in lesson ? {title:lesson.source,url:lesson.url} : undefined,
+    study:{...base,modulation:{start:0,end:lesson.group%lesson.length,beatValue:4,preview:false,adopted:false,
+      pulseSteps:lesson.group,groupingSubdivision:lesson.sub,origin:0,sourceOrigin:0,
+      sourceSoundEnabled:true,newSoundEnabled:true,sourceMeter:{numerator:4,denominator:4,quarterSteps:lesson.sub/4},
+      entry:{reference:{...base.reference},showReferenceRing:base.showReferenceRing,referenceSoundEnabled:base.referenceSoundEnabled,backbeatSoundEnabled:base.backbeatSoundEnabled}}},
+  };
+});
+
 export const RIFF_CYCLE_PRESETS: RiffCyclePreset[] = [
+  ...RIFF_MODULATION_PRESETS,
   withPhraseMask(
     'default-riff',
     'First Return',

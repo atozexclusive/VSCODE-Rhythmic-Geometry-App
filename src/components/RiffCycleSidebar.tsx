@@ -714,6 +714,8 @@ export default function RiffCycleSidebar({
                         style={{ color: 'rgba(255,255,255,0.48)' }}
                       >
                         {preset.description}
+                        {preset.source ? <a href={preset.source.url} target="_blank" rel="noreferrer" onClick={event=>event.stopPropagation()} className="mt-1 block text-sky-200/70 underline underline-offset-2">Source · {preset.source.title}</a> : null}
+                        {preset.collection === 'modulation-lessons' ? <span className="mt-1 block text-sky-200/60">Load → Preview both → Adopt · or use Play transition</span> : null}
                       </div>
                     </div>
                     <button
@@ -784,6 +786,8 @@ export default function RiffCycleSidebar({
                           </div>
                           <div className={`${isMobile ? "mt-1 text-[9px] leading-snug" : "mt-2 text-[11px] leading-relaxed"} text-white/46`}>
                             {preset.description}
+                        {preset.source ? <a href={preset.source.url} target="_blank" rel="noreferrer" onClick={event=>event.stopPropagation()} className="mt-1 block text-sky-200/70 underline underline-offset-2">Source · {preset.source.title}</a> : null}
+                        {preset.collection === 'modulation-lessons' ? <span className="mt-1 block text-sky-200/60">Load → Preview both → Adopt · or use Play transition</span> : null}
                           </div>
                         </div>
                         <span className={`${isMobile ? "px-2 py-1.5 text-[8px] rounded-lg" : "px-3 py-2 text-[9px] rounded-xl"} shrink-0 border font-mono uppercase tracking-[0.14em]`} style={{ borderColor: active ? `${preset.study.riff.color}36` : 'rgba(255,255,255,0.08)', color: active ? preset.study.riff.color : 'rgba(255,255,255,0.68)' }}>

@@ -7,6 +7,7 @@ export function getStudySceneCategory(preset: PolyrhythmStudyPreset): 'grooves' 
 }
 
 export function getRiffSceneCategory(preset: RiffCyclePreset): 'songs' | 'exercises' | 'experiments' {
+  if (preset.sceneCategory) return preset.sceneCategory;
   if (preset.catalogTier || preset.id === 'rational-gaze') return 'songs';
   return preset.collection === 'polyrhythm-breakdowns' || preset.id === 'default-riff'
     ? 'exercises' : 'experiments';

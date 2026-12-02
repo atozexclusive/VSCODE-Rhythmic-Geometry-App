@@ -21,24 +21,21 @@ export default function CanvasEditorDialog({ title, color, colorControl, headerA
   }, [embedded]);
   useEffect(() => {
     if (embedded || !mobileCompact || guideMode || !window.matchMedia('(max-width: 767px)').matches) return;
-    const previousX = window.scrollX;
-    const previousY = window.scrollY;
     const frame = requestAnimationFrame(() => {
       window.scrollTo({ top: document.documentElement.scrollHeight, behavior: 'instant' });
     });
     return () => {
       cancelAnimationFrame(frame);
-      // Restore after the dialog and its focus/layout updates have been removed.
-      // Mobile browser scroll anchoring can override a synchronous cleanup scroll.
-      requestAnimationFrame(() => {
+      const returnToTop = () => {
         if (document.querySelector('[data-mobile-mode-editor="true"]')) return;
-        window.scrollTo({ left: previousX, top: previousY, behavior: 'instant' });
-        requestAnimationFrame(() => {
-          if (!document.querySelector('[data-mobile-mode-editor="true"]')) {
-            window.scrollTo({ left: previousX, top: previousY, behavior: 'instant' });
-          }
-        });
-      });
+        // Reset the page, including the root scroller used by mobile guides.
+        document.scrollingElement?.scrollTo({ top: 0, left: 0, behavior: 'instant' });
+        document.getElementById('root')?.scrollTo({ top: 0, left: 0, behavior: 'instant' });
+        window.scrollTo({ top: 0, left: 0, behavior: 'instant' });
+      };
+      requestAnimationFrame(() => requestAnimationFrame(returnToTop));
+      // iOS may finish its focus/viewport adjustment after the first layout frames.
+      window.setTimeout(returnToTop, 180);
     };
   }, [embedded, mobileCompact, guideMode]);
   return <CloseCanvasEditorContext.Provider value={onClose}>

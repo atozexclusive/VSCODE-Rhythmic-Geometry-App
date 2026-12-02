@@ -13,6 +13,7 @@ export interface RiffModulationState {
   groupingSubdivision?: RiffCycleSubdivision;
   origin: number;
   keepRiffTiming?: boolean;
+  hideRiff?: boolean;
   riffGrid?: { subdivision: RiffCycleSubdivision; stepSteps: number; origin: number };
   resetVersion?: number;
   direction?: number;
