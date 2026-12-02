@@ -66,3 +66,10 @@
   [data-mobile-mode-editor] [aria-label="Modulate editor"] > details { margin-top: 4px; }
   [data-mobile-mode-editor] [aria-label="Modulate editor"] > details > summary { min-height: 26px; padding: 5px 8px; }
 }
+@media (max-width: 767px) {
+  [data-mobile-mode-editor] [data-canvas-editor-dialog]:has([aria-label="Modulate editor"]) { padding: 7px; }
+  [data-mobile-mode-editor] [data-canvas-editor-dialog]:has([aria-label="Modulate editor"]) > div:first-child { padding-bottom:4px;margin-bottom:4px; }
+  [data-mobile-mode-editor] [data-canvas-editor-dialog]:has([aria-label="Modulate editor"]) > div:first-child button { min-height:28px;height:28px;width:28px;padding:5px; }
+  [aria-label="Modulate editor"] > fieldset > div:first-child > * + * { margin-top:4px; }
+  [data-mobile-mode-editor] [aria-label="Modulate editor"] > details > summary { min-height:24px;padding-block:4px; }
+}
