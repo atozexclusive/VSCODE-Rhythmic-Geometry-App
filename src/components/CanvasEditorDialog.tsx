@@ -17,26 +17,16 @@ export default function CanvasEditorDialog({ title, color, colorControl, headerA
     if (embedded) return;
     const previous = document.activeElement instanceof HTMLElement ? document.activeElement : null;
     dialogRef.current?.focus({ preventScroll: true });
-    return () => { if (previous?.isConnected) previous.focus({ preventScroll: true }); };
+    return () => { if (previous?.isConnected && !window.matchMedia('(max-width: 767px)').matches) previous.focus({ preventScroll: true }); };
   }, [embedded]);
   useEffect(() => {
     if (embedded || !mobileCompact || guideMode || !window.matchMedia('(max-width: 767px)').matches) return;
     const frame = requestAnimationFrame(() => {
+      const opening=document.querySelector<HTMLElement>('[data-mobile-opening]');
+      opening?.scrollTo({top:opening.scrollHeight,behavior:'instant'});
       window.scrollTo({ top: document.documentElement.scrollHeight, behavior: 'instant' });
     });
-    return () => {
-      cancelAnimationFrame(frame);
-      const returnToTop = () => {
-        if (document.querySelector('[data-mobile-mode-editor="true"]')) return;
-        // Reset the page, including the root scroller used by mobile guides.
-        document.scrollingElement?.scrollTo({ top: 0, left: 0, behavior: 'instant' });
-        document.getElementById('root')?.scrollTo({ top: 0, left: 0, behavior: 'instant' });
-        window.scrollTo({ top: 0, left: 0, behavior: 'instant' });
-      };
-      requestAnimationFrame(() => requestAnimationFrame(returnToTop));
-      // iOS may finish its focus/viewport adjustment after the first layout frames.
-      window.setTimeout(returnToTop, 180);
-    };
+    return () => cancelAnimationFrame(frame);
   }, [embedded, mobileCompact, guideMode]);
   return <CloseCanvasEditorContext.Provider value={onClose}>
     <div data-canvas-editor-backdrop={embedded ? undefined : true} data-mobile-mode-editor={!embedded && mobileCompact ? true : undefined} className={embedded ? undefined : "fixed inset-0 z-[150] flex items-end justify-end bg-black/10 p-3 pb-24 sm:p-6"} onPointerDown={event => { if (!embedded && event.target === event.currentTarget) onClose(); }}>
