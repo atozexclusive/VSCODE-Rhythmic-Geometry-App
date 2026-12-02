@@ -73,3 +73,25 @@ test('Morph captions explain the fixed rhythm and changing subdivision density',
   assert.equal(riffMorphCaption(setRiffMorphLevel(original,-1))?.detail,'7 steps · Grouped as 2 - 2 - 3');
   assert.equal(riffMorphCaption(fixture()),null);
 });
+
+
+test('individual group edits preserve accent times and only redistribute the selected gap',async()=>{
+ const {setMorphGroupCount,morphGroupCounts}=await import('../src/lib/riffMorph.ts');
+ const base=startRiffMorph(fixture());
+ const before=base.morph!.anchors;
+ const changed=setMorphGroupCount(base,1,5);
+ assert.deepEqual(changed.morph!.anchors,before);
+ assert.deepEqual(morphGroupCounts(changed),base.morph!.groups.map((n,i)=>i===1?5:n));
+ const accents=changed.morph!.positions.filter((_,i)=>changed.riff.accents[i]);
+ assert.deepEqual(accents,before);
+ assert.equal(setMorphGroupCount(changed,1,97),changed);
+ const expanded=setRiffMorphLevel(changed,1);
+ assert.deepEqual(morphGroupCounts(expanded),morphGroupCounts(changed).map(n=>n+1));
+});
+
+
+test('automatic range travels out and back and holds each variation for its loop count',async()=>{
+ const {morphAutomationLevel}=await import('../src/lib/riffMorph.ts');
+ assert.deepEqual(Array.from({length:9},(_,i)=>morphAutomationLevel(i,0,2,1)),[0,1,2,1,0,1,2,1,0]);
+ assert.deepEqual(Array.from({length:9},(_,i)=>morphAutomationLevel(i,0,2,2)),[0,0,1,1,2,2,1,1,0]);
+});

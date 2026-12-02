@@ -11,6 +11,8 @@ export interface RiffMorphState {
   positions: number[];
   level: number;
   subdivisionsEnabled?: boolean;
+  groupOffsets?: number[];
+  auto?: { enabled: boolean; min: number; max: number; loops: number };
 }
 
 export function startRiffMorph(study: RiffCycleStudy): RiffCycleStudy {
@@ -58,13 +60,15 @@ export function stopRiffMorph(study: RiffCycleStudy): RiffCycleStudy {
 export function setRiffMorphLevel(study: RiffCycleStudy, requested: number): RiffCycleStudy {
   const m = study.morph;
   if (!m || !Number.isFinite(requested)) return study;
-  const lower = Math.max(1 - Math.min(...m.groups), Math.ceil((3 - m.original.stepCount) / m.groups.length));
-  const upper = Math.floor((96 - m.original.stepCount) / m.groups.length);
+  const baseCounts=m.groups.map((n,i)=>n+(m.groupOffsets?.[i] ?? 0));
+  const baseTotal=baseCounts.reduce((a,b)=>a+b,0);
+  const lower = Math.max(1 - Math.min(...baseCounts), Math.ceil((3 - baseTotal) / m.groups.length));
+  const upper = Math.floor((96 - baseTotal) / m.groups.length);
   const level = Math.max(lower, Math.min(upper, Math.round(requested)));
-  if (level === m.level && level !== 0) return study;
-  if (level === 0) return { ...study, riff: { ...study.riff, stepCount: m.original.stepCount, activeSteps: [...m.original.activeSteps], accents: [...m.original.accents] }, morph: { ...m, level, subdivisionsEnabled: undefined, positions: Array.from({ length: m.original.stepCount }, (_, i) => i) } };
-  const events = m.groups.flatMap((gap, group) => Array.from({ length: gap + level }, (_, j) => ({
-    position: (m.anchors[group] + gap * j / (gap + level)) % m.original.stepCount,
+  if (level === m.level && level !== 0 && !m.groupOffsets) return study;
+  if (level === 0 && !m.groupOffsets) return { ...study, riff: { ...study.riff, stepCount: m.original.stepCount, activeSteps: [...m.original.activeSteps], accents: [...m.original.accents] }, morph: { ...m, level, subdivisionsEnabled: undefined, positions: Array.from({ length: m.original.stepCount }, (_, i) => i) } };
+  const events = m.groups.flatMap((gap, group) => Array.from({ length: Math.max(1,gap + level + (m.groupOffsets?.[group] ?? 0)) }, (_, j) => ({
+    position: (m.anchors[group] + gap * j / Math.max(1,gap + level + (m.groupOffsets?.[group] ?? 0))) % m.original.stepCount,
     accented: j === 0,
   }))).sort((a, b) => a.position - b.position);
   return { ...study, riff: { ...study.riff, stepCount: events.length, activeSteps: events.map(e => {
@@ -109,6 +113,25 @@ export function setRiffMorphSubdivisions(study: RiffCycleStudy, enabled: boolean
 export function riffMorphCaption(study: RiffCycleStudy) {
   const m = study.morph;
   if (!m) return null;
-  const current = m.groups.map(n=>n+m.level).join(' - ');
+  const current = morphGroupCounts(study).join(' - ');
   return { title: 'MORPH', detail: `${study.riff.stepCount} steps · Grouped as ${current}` };
+}
+
+export function morphGroupCounts(study: RiffCycleStudy): number[] {
+ return study.morph?.groups.map((n,i)=>Math.max(1,n+study.morph!.level+(study.morph!.groupOffsets?.[i] ?? 0))) ?? [];
+}
+export function setMorphGroupCount(study: RiffCycleStudy,group:number,count:number): RiffCycleStudy {
+ const m=study.morph;
+ if(!m || !Number.isInteger(group) || group<0 || group>=m.groups.length || !Number.isInteger(count) || count<1) return study;
+ const counts=morphGroupCounts(study);counts[group]=count;
+ if(counts.reduce((a,b)=>a+b,0)>96 || counts.reduce((a,b)=>a+b,0)<3)return study;
+ const offsets=m.groups.map((n,i)=>counts[i]-n-m.level);
+ return setRiffMorphLevel({...study,morph:{...m,groupOffsets:offsets,auto:m.auto?{...m.auto,enabled:false}:undefined}},m.level);
+}
+
+export function morphAutomationLevel(completedLoops:number,min:number,max:number,loops:number):number {
+ const low=Math.min(min,max),high=Math.max(min,max),width=high-low;
+ const step=Math.floor(Math.max(0,completedLoops)/Math.max(1,loops));
+ const phase=width ? step%(width*2):0;
+ return low+(phase<=width?phase:width*2-phase);
 }

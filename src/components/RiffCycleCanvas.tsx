@@ -3,7 +3,7 @@ import { getVoiceImpactIntensity, drawVoiceImpactBloom, REFERENCE_BEAT_FLASH_DUR
 import { modulationSubdivisionEvents, modulationClickEvents, modulationRelationship, modulationPlaybackStage, modulationShapeLayout } from '../lib/riffModulation';
 import { hitsRiffShape } from '../lib/riffShapeHit';
 import { drawRiffModulationGeometry } from '../lib/riffModulationCanvas';
-import { riffStepPosition, riffMorphCaption } from '../lib/riffMorph';
+import { morphGroupCounts, riffStepPosition, riffMorphCaption } from '../lib/riffMorph';
 import CanvasEditorDialog from './CanvasEditorDialog';
 import { createPortal } from 'react-dom';
 import { drawRhythmContour } from '../lib/rhythmContour';
@@ -144,6 +144,7 @@ interface RiffCycleCanvasProps {
   onShapeEditorOpen?: () => void;
   onRequestShapeEditor?: () => void;
   shapeColorControl?: ReactNode;
+  onSetMorphGroup?: (group:number,count:number)=>void;
   shapeHeaderActions?: ReactNode;
   onSelectStep: (stepIndex: number | null) => void;
   onSetStepActive: (stepIndex: number, active: boolean) => void;
@@ -524,6 +525,7 @@ export default function RiffCycleCanvas({
   onRequestShapeEditor,
   shapeColorControl,
   shapeHeaderActions,
+  onSetMorphGroup,
   onSetStepActive,
   onToggleAccent,
   onAddDetachedNote,
@@ -536,6 +538,7 @@ export default function RiffCycleCanvas({
   onToggleLandingAccent,
   className,
 }: RiffCycleCanvasProps) {
+  const [editingMorphGroup,setEditingMorphGroup]=useState<number|null>(null);
   const [shapeEditorOpen, setShapeEditorOpen] = useState(false);
   const requestShapeEditor = useCallback(() => {
     if (onRequestShapeEditor) onRequestShapeEditor();
@@ -3583,6 +3586,17 @@ export default function RiffCycleCanvas({
         clearPointerPaint(event);
         return;
       }
+      if (currentStudy.morph && !currentStudy.modulation && onSetMorphGroup && currentStudy.showPhraseGroupings) {
+        const points=getRiffPhrasePoints(currentStudy,metrics.circleCenterX,metrics.circleCenterY,metrics.innerRadius).filter(p=>p.accented).sort((a,b)=>a.index-b.index);
+        for(let group=0;group<points.length;group++){
+          const a=points[group],b=points[(group+1)%points.length];
+          const end=b.angle+(group===points.length-1?TAU:0);
+          const angle=(a.angle+end)/2,radius=metrics.innerRadius+(currentStudy.riff.stepCount>24?19:16);
+          if(Math.hypot(localX-(metrics.circleCenterX+Math.cos(angle)*radius),localY-(metrics.circleCenterY+Math.sin(angle)*radius))<18){
+            setEditingMorphGroup(group);clearPointerPaint(event);return;
+          }
+        }
+      }
       const hit = findRiffCycleHit(
         studyRef.current,
         metrics,
@@ -3967,6 +3981,15 @@ export default function RiffCycleCanvas({
       onKeyDown={event => { if (shapeEditor && (event.key === 'Enter' || event.key === ' ')) { event.preventDefault(); requestShapeEditor(); } }}
       style={{ touchAction: 'none' }}
     />
+    {editingMorphGroup !== null && study.morph && onSetMorphGroup && createPortal(
+      <CanvasEditorDialog mobileCompact title={`Group ${editingMorphGroup+1}`} color={study.riff.color} onClose={()=>setEditingMorphGroup(null)}>
+        <div className="flex items-center gap-3">
+          <button type="button" aria-label="Fewer group subdivisions" className="h-9 w-9 rounded-lg border border-white/15 text-white" onClick={()=>onSetMorphGroup(editingMorphGroup,Math.max(1,(morphGroupCounts(study)[editingMorphGroup] ?? 1)-1))}>−</button>
+          <label className="flex-1 text-center text-[10px] text-white/60">Subdivisions<input aria-label="Group subdivisions" type="number" min="1" max="94" value={morphGroupCounts(study)[editingMorphGroup] ?? 1} onChange={event=>onSetMorphGroup(editingMorphGroup,Number(event.target.value))} className="block w-full rounded-lg bg-white/5 p-2 text-center text-sm text-white" /></label>
+          <button type="button" aria-label="More group subdivisions" className="h-9 w-9 rounded-lg border border-white/15 text-white" onClick={()=>onSetMorphGroup(editingMorphGroup,(morphGroupCounts(study)[editingMorphGroup] ?? 1)+1)}>+</button>
+        </div>
+        <p className="mt-2 text-[9px] text-white/40">Only this group changes. Accent timing stays fixed.</p>
+      </CanvasEditorDialog>,document.body)}
     {(guideEditorOpen ?? shapeEditorOpen) && shapeEditor && createPortal(
       <CanvasEditorDialog mobileCompact headerActions={shapeHeaderActions} guideMode={guideEditorOpen === true || shapeEditorGuideActive} title={study.modulation ? "Modulate" : study.morph ? "Morph" : "Edit Riff"} color={study.riff.color} colorControl={shapeColorControl} onClose={() => setShapeEditorOpen(false)}>
         {shapeEditor}

@@ -8,6 +8,7 @@ import { canConnectModulationGrids, riffPeriod, modulationBpm, modulationRelatio
 const TAU = Math.PI * 2;
 const wrap = (n: number) => ((n % 1) + 1) % 1;
 const CYAN = '#38bdf8';
+const gridLocks = new WeakMap<CanvasRenderingContext2D, { key: string; at: number; adopted: boolean; direction: number }>();
 const transitions = new WeakMap<CanvasRenderingContext2D, { target: number; from: number; at: number; direction: number }>();
 
 /** Both regular polygons use one time window and one shared subdivision grid. */
@@ -19,6 +20,17 @@ export function drawRiffModulationGeometry(ctx: CanvasRenderingContext2D, study:
   progress = transformationProgress(study,progress);
   const { circleCenterX: cx, circleCenterY: cy, outerRadius } = metrics;
   const now = performance.now();
+  const fit = m.riffGrid;
+  const lockKey = fit ? `${fit.subdivision}:${fit.stepSteps}:${m.adopted}` : '';
+  let lock = gridLocks.get(ctx);
+  if (!lock || lock.key !== lockKey || lock.adopted !== m.adopted || lock.direction !== (m.direction ?? 0)) {
+    const justAdopted = Boolean(lock && m.adopted && (!lock.adopted || lock.direction !== (m.direction ?? 0)));
+    lock = {key:lockKey,at:justAdopted && fit ? now : -Infinity,adopted:m.adopted,direction:m.direction ?? 0};
+    gridLocks.set(ctx,lock);
+  }
+  const lockAge = now-lock.at;
+  const lockFlash = animate && fit ? Math.max(0,1-lockAge/450) : 0;
+
   const target = m.adopted ? 1 : 0;
   let transition = transitions.get(ctx);
   const interpolate = (t: NonNullable<typeof transition>) => {
@@ -170,26 +182,18 @@ export function drawRiffModulationGeometry(ctx: CanvasRenderingContext2D, study:
   const riffRadius = outerRadius * .245;
   ctx.fillStyle = 'rgba(16,16,23,.97)';
   ctx.beginPath(); ctx.arc(cx,cy,outerRadius*.31,0,TAU); ctx.fill();
-  // This small clock measures one adopted pulse, independently of the riff's
-  // step count. Seven riff steps can cross its four sixteenth-note divisions.
   if (grid) {
-    const timingRadius = riffRadius + Math.min(10, outerRadius * .035);
-    const divisions = grid.subdivision / 4;
-    const pulsePhase = wrap((progress - grid.origin) / (grid.stepSteps * divisions));
-    ctx.lineWidth = 1;
-    for (let i = 0; i < divisions; i++) {
-      const phase = i / divisions;
-      const a = point(phase,timingRadius - (i === 0 ? 3 : 2));
-      const b = point(phase,timingRadius + (i === 0 ? 4 : 2));
-      ctx.strokeStyle = i === 0 ? '#bae6fd' : CYAN;
-      ctx.beginPath(); ctx.moveTo(a.x,a.y); ctx.lineTo(b.x,b.y); ctx.stroke();
-      if (i === 0) {
-        const ageMs = pulsePhase * grid.stepSteps * divisions / getReferenceStepsPerSecond(study.reference) * 1000;
-        const remaining = study.pulseLayerVisible && animate && study.playing && progress >= grid.origin ? impactRemaining(ageMs,REFERENCE_BEAT_FLASH_DURATION) : 0;
-        const p = point(phase,timingRadius);
-        drawVoiceImpactBloom(ctx,p.x,p.y,remaining,.3,CYAN);
-      }
+    const timingRadius=riffRadius+Math.min(10,outerRadius*.035);
+    const divisions=grid.subdivision/4;
+    ctx.save();ctx.lineWidth=1;
+    for(let i=0;i<divisions;i++) {
+      const phase=i/divisions;
+      const a=point(phase,timingRadius-(i===0?3:2));
+      const b=point(phase,timingRadius+(i===0?4:2));
+      ctx.strokeStyle=i===0?'#bae6fd':CYAN;
+      ctx.beginPath();ctx.moveTo(a.x,a.y);ctx.lineTo(b.x,b.y);ctx.stroke();
     }
+    ctx.restore();
   }
   // One node per riff step, even after fitting. Only the playback clock changes.
   const riffPoints = getRiffPhrasePoints(grid && study.morph ? {...study,morph:undefined} : study,cx,cy,riffRadius);
@@ -232,6 +236,23 @@ export function drawRiffModulationGeometry(ctx: CanvasRenderingContext2D, study:
       ctx.beginPath(); ctx.arc(p.x,p.y,5+strength*2,0,TAU); ctx.stroke();
     }
   });
+  if (lockFlash>0) {
+    ctx.save();
+    ctx.globalAlpha=lockFlash*.45;
+    ctx.fillStyle='#bae6fd';
+    // One shared envelope: every node flashes together, independent of playback.
+    for(const node of riffPoints) {
+      ctx.beginPath();ctx.arc(node.x,node.y,2.5,0,TAU);ctx.fill();
+    }
+    ctx.restore();
+  }
+  if (animate && grid && lockAge>=0 && lockAge<1000) {
+    ctx.save();ctx.globalAlpha=Math.min(1,(1000-lockAge)/250);
+    ctx.font='9px "SF Mono", monospace';ctx.textAlign='center';ctx.fillStyle='#bae6fd';
+    ctx.shadowColor='#080b12';ctx.shadowBlur=5;ctx.lineWidth=3;ctx.strokeStyle='#080b12';
+    const text=`Locked to ${modulationNoteName(grid.subdivision,2,true)}`;
+    ctx.strokeText(text,cx,cy+riffRadius+16);ctx.fillText(text,cx,cy+riffRadius+16);ctx.restore();
+  }
   if(study.playing) {
     ctx.fillStyle=`${color}80`; dot(wrap(riffPhase+study.riff.rotationOffset/360),riffRadius,1.7);
   }
