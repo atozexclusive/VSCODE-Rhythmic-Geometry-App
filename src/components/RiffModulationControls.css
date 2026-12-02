@@ -50,3 +50,19 @@
 .riff-mod-timing > div { display:flex; align-items:center; gap:8px; flex-wrap:wrap; }
 .riff-mod-timing select { height:28px; max-width:55%; background:#ffffff04; border-color:#ffffff12; font-size:9px; }
 .riff-mod-timing [role="status"] { font-size:7px; color:#bfeaff80; }
+
+@media (max-width: 767px) {
+  [data-mobile-mode-editor] [data-canvas-editor-dialog]:has([aria-label="Modulate editor"]) { padding: 8px; }
+  [data-mobile-mode-editor] [data-canvas-editor-dialog]:has([aria-label="Modulate editor"]) > div:first-child { margin-bottom: 5px; padding-bottom: 5px; }
+  [aria-label="Modulate editor"] > fieldset > div:first-child { padding: 6px !important; }
+  [aria-label="Modulate editor"] > fieldset > div:first-child > * + * { margin-top: 5px; }
+  [aria-label="Modulate editor"] .riff-mod-timing { padding: 3px 5px; gap: 5px; }
+  [aria-label="Modulate editor"] .riff-mod-timing > div { gap: 3px; }
+  [aria-label="Modulate editor"] .riff-mod-timing [role="status"] { display: none; }
+  [aria-label="Modulate editor"] .riff-mod-timing select { height: 26px; }
+  [aria-label="Modulate editor"] .instrument-actions[data-guide="modulation-listen"] > .instrument-action { min-height: 36px; padding: 4px 6px; }
+  [aria-label="Modulate editor"] [data-guide="modulation-return"] .instrument-action-copy small { display: none; }
+  [aria-label="Modulate editor"] [data-guide="modulation-return"] .instrument-action { min-height: 27px !important; padding-block: 3px !important; }
+  [data-mobile-mode-editor] [aria-label="Modulate editor"] > details { margin-top: 4px; }
+  [data-mobile-mode-editor] [aria-label="Modulate editor"] > details > summary { min-height: 26px; padding: 5px 8px; }
+}
