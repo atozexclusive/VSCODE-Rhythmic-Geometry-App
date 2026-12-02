@@ -6,7 +6,7 @@ import './RiffModulationControls.css';
 import InstrumentActionButton from './InstrumentActionButton';
 import RiffModulationTransitionControls, { type ModulationTransitionControls } from './RiffModulationTransitionControls';
 import { RIFF_MAX_STEP_COUNT, type RiffCycleStudy } from '../lib/riffCycleStudy';
-import { switchModulationPulse, toggleModulationPreview, modulationActionBpm, modulationGroupingCount, canAdoptModulation, chooseModulationSpan, modulationPlaybackStage, exitModulation, fitModulationRiff, keepModulationRiffTiming, modulationRiffSubdivisions, resetModulation, chooseModulationSteps, modulationNoteName, modulationNoteEquation, normalizeModulationBeat } from '../lib/riffModulation';
+import { switchModulationPulse, toggleModulationPreview, modulationActionBpm, modulationGroupingCount, canAdoptModulation, chooseModulationSpan, modulationPlaybackStage, exitModulation, chooseModulationRiffSubdivision, keepModulationRiffTiming, modulationRiffSubdivisions, resetModulation, chooseModulationSteps, modulationNoteName, modulationNoteEquation, normalizeModulationBeat } from '../lib/riffModulation';
 import { StudyShellButton } from './StudyInstrumentShell';
 
 export default function RiffModulationControls({ study, onChange, children, onOpenGuide, transition }: { study: RiffCycleStudy; onChange: (study: RiffCycleStudy) => void; children?: ReactNode; onOpenGuide?: () => void; transition?: ModulationTransitionControls }) {
@@ -36,12 +36,11 @@ export default function RiffModulationControls({ study, onChange, children, onOp
   return <section aria-label="Modulate editor" data-guide="modulation-overview" className="space-y-2 text-[11px]">
     <fieldset disabled={transition?.stage != null} className="min-w-0 space-y-2 disabled:opacity-65">
     <div className="space-y-2 rounded-xl border border-sky-400/20 bg-gradient-to-br from-sky-400/[0.07] to-[#111116]/70 p-2.5">
-      <div className="flex items-center justify-between gap-2">
-        <span className="min-w-0 text-[10px] text-sky-200" title="These notes on the current grid become one new beat">{modulationNoteEquation(proposal)}</span>
-        <div className="flex items-center gap-2">
-          <output aria-live="polite" className="font-mono text-[13px] text-sky-200">{format(study.reference.bpm)} → {format(bpm)}<span className="ml-1 text-[8px] text-white/35">BPM</span></output>
-          {onOpenGuide ? <button type="button" onClick={onOpenGuide} aria-label="Open Modulation guide" title="Modulation guide" className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border border-sky-300/20 text-sky-200/75"><CircleHelp size={15}/></button> : null}
-        </div>
+      <div className="grid grid-cols-[minmax(0,1fr)_auto_auto] items-baseline gap-x-3 gap-y-1.5">
+        <p className="col-span-2 text-[9px] font-medium leading-normal tracking-[0.02em] text-white/55">Choose your new pulse</p>
+        {onOpenGuide ? <button type="button" onClick={onOpenGuide} aria-label="Open Modulation guide" title="Modulation guide" className="col-start-3 row-span-2 row-start-1 inline-flex h-7 w-7 self-center items-center justify-center rounded-lg border border-sky-300/20 text-sky-200/75"><CircleHelp size={15}/></button> : null}
+        <span className="min-w-0 text-[11px] leading-normal text-sky-200" title="These notes on the current grid become one new beat">{modulationNoteEquation(proposal)}</span>
+        <output aria-live="polite" className="whitespace-nowrap font-mono text-[13px] leading-snug text-sky-200">{format(study.reference.bpm)} → {format(bpm)}<span className="ml-1 text-[8px] text-white/35">BPM</span></output>
       </div>
       <div data-guide="modulation-grouping" className="flex items-center gap-1.5">
         <StudyShellButton size="square" className="!h-8 !w-8 !rounded-lg" aria-label="Decrease modulation grouping" disabled={locked||stepCount<=1} onClick={()=>onChange(chooseModulationSteps(proposal,Math.max(1,Math.floor(stepCount-1e-8))))}>−</StudyShellButton>
@@ -62,7 +61,7 @@ export default function RiffModulationControls({ study, onChange, children, onOp
         </DropdownMenuTrigger>
         <DropdownMenuContent align="end" className="z-[190] min-w-48 rounded-xl border-white/15 bg-[#181b24] p-1 text-white">
           <DropdownMenuItem className="min-h-8 gap-2 text-[11px] focus:bg-white/10" onSelect={()=>onChange(keepModulationRiffTiming(study))}>Keep existing timing</DropdownMenuItem>
-          {modulationRiffSubdivisions.map(option=><DropdownMenuItem key={option.value} className="min-h-8 gap-2 text-[11px] focus:bg-white/10" onSelect={()=>onChange(fitModulationRiff(study,option.value))}><NoteValueGlyph subdivision={option.value}/>{option.label}</DropdownMenuItem>)}
+          {modulationRiffSubdivisions.map(option=><DropdownMenuItem key={option.value} className="min-h-8 gap-2 text-[11px] focus:bg-white/10" onSelect={()=>onChange(chooseModulationRiffSubdivision(study,option.value))}><NoteValueGlyph subdivision={option.value}/>{option.label}</DropdownMenuItem>)}
         </DropdownMenuContent></DropdownMenu>
 
       </div> : null}

@@ -104,10 +104,10 @@ export const modulationRiffSubdivisions = [
   { value: 32, label: 'Thirty-second notes', short: '1/32' },
 ] as const;
 
-/** Change the proposal's ruler without retiming the riff or the source pulse. */
+/** Set up a proposal on the current pulse using the selected subdivision. */
 export function chooseModulationSubdivision(study: RiffCycleStudy, subdivision: number): RiffCycleStudy {
   if (!modulationRiffSubdivisions.some(option => option.value === subdivision)) return study;
-  const count = Math.max(1, Math.min(RIFF_MAX_STEP_COUNT, Math.round(currentModulationStepCount(study))));
+  const count = Math.max(1, Math.min(RIFF_MAX_STEP_COUNT, Math.round(modulationGroupingCount(study))));
   const base = study.modulation?.adopted ? reverseModulation(study) : study;
   if (!base.modulation) return study;
   const next = chooseModulationSteps({ ...base, modulation: { ...base.modulation,
@@ -122,6 +122,14 @@ export function fitModulationRiff(study: RiffCycleStudy, subdivision: number): R
   return { ...study, modulation: { ...m, keepRiffTiming: false, riffGrid: {
     subdivision: subdivision as RiffCycleSubdivision, stepSteps: (m.adopted ? m.pulseSteps : modulationRelationship(study).sourceSteps) * 4 / subdivision, origin: m.adopted ? m.origin : (m.sourceOrigin ?? 0),
   } } };
+}
+
+/** The selector links riff spacing and the proposed pulse on every modulation. */
+export function chooseModulationRiffSubdivision(study: RiffCycleStudy, subdivision: number): RiffCycleStudy {
+  const m = study.modulation;
+  if (!m) return study;
+  // Selecting a note value exits Keep timing and updates both the proposal and riff.
+  return chooseModulationSubdivision({...study,modulation:{...m,keepRiffTiming:false}},subdivision);
 }
 
 export function keepModulationRiffTiming(study: RiffCycleStudy): RiffCycleStudy {
@@ -214,19 +222,15 @@ export function modulationRelationship(study: RiffCycleStudy): ModulationRelatio
   const newSteps = m?.pulseSteps ?? sourceSteps;
   const [sourceBeats, newBeats] = fraction(newSteps / sourceSteps);
   const cycleSteps = sourceSteps * sourceBeats;
-  const [, intervalDenominator] = fraction(sourceSteps / newBeats);
-  const [, newOriginDenominator] = fraction(m?.origin ?? 0);
-  const [, sourceOriginDenominator] = fraction(m?.sourceOrigin ?? 0);
-  const gcd = (a: number, b: number): number => b === 0 ? a : gcd(b, a % b);
-  const originDenominator = newOriginDenominator / gcd(newOriginDenominator,sourceOriginDenominator) * sourceOriginDenominator;
-  const gridDenominator = intervalDenominator / gcd(intervalDenominator, originDenominator) * originDenominator;
-  // A chained pair is measured against its current pulse, not the entry clock.
-  // Preserve any relative phase offset without retaining historical clock factors.
+  // Use the smallest shared division of the two pulse streams, independent of
+  // the original riff clock. Include offsets so every pulse lands on a grid node.
   const pairGridUnit = cycleSteps / (sourceBeats * newBeats);
-  const [, phaseDivisions] = fraction(((m?.origin ?? 0) - (m?.sourceOrigin ?? 0)) / pairGridUnit);
-  const chained = (m?.direction ?? 0) > 0;
-  const gridCount = chained ? sourceBeats * newBeats * phaseDivisions : Math.max(1, Math.round(cycleSteps * gridDenominator));
-  const result = { sourceSteps, newSteps, cycleSteps, sourceBeats, newBeats, gridCount, gridUnit: chained ? cycleSteps / gridCount : 1 / gridDenominator };
+  const [, sourcePhaseDivisions] = fraction((m?.sourceOrigin ?? 0) / pairGridUnit);
+  const [, newPhaseDivisions] = fraction((m?.origin ?? 0) / pairGridUnit);
+  const gcd = (a: number, b: number): number => b === 0 ? a : gcd(b, a % b);
+  const phaseDivisions = sourcePhaseDivisions / gcd(sourcePhaseDivisions,newPhaseDivisions) * newPhaseDivisions;
+  const gridCount = sourceBeats * newBeats * phaseDivisions;
+  const result = { sourceSteps, newSteps, cycleSteps, sourceBeats, newBeats, gridCount, gridUnit: cycleSteps / gridCount };
   relationshipCache.set(study, result);
   return result;
 }
@@ -367,7 +371,7 @@ export function modulationNoteEquation(study: RiffCycleStudy): string {
   const duration = m.pulseSteps * 4 / m.beatValue;
   const count = Number((duration / (modulationRelationship(study).sourceSteps * 4 / subdivision)).toFixed(2));
   const target = m.beatValue === 2 ? 'half' : m.beatValue === 8 ? 'eighth' : 'quarter';
-  return `${count} ${modulationNoteName(subdivision,count,true)} → 1 ${m.beatValue === 4 ? 'new beat' : target}`;
+  return `${count} ${modulationNoteName(subdivision,count,true)} = ${m.beatValue === 4 ? 'New Tempo' : `1 ${target}`}`;
 }
 
 export function modulationSharedGridCaption(study: RiffCycleStudy): string {

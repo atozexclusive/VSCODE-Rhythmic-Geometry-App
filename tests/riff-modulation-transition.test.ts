@@ -92,8 +92,8 @@ test('grouping subdivision changes the proposed tempo without changing the sourc
   const next = chooseModulationSubdivision(adopted,8);
   assert.equal(next.modulation?.adopted,false);
   assert.equal(next.reference.bpm,160);
-  assert.equal(currentModulationStepCount(next),4);
-  assert.equal(modulationBpm(next),80);
+  assert.equal(currentModulationStepCount(next),3);
+  assert.ok(Math.abs(modulationBpm(next)-160*2/3)<1e-8);
   assert.equal(createModulationTransition(selected,20)?.result.modulation?.riffGrid?.subdivision,20);
 });
 

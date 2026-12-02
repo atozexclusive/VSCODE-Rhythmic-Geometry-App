@@ -4,7 +4,7 @@ import { buildRiffCycleMidiFile } from '../src/lib/riffCycleMidi.ts';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createRiffCycleStudy, getReferenceStepsPerSecond, cloneRiffCycleStudy } from '../src/lib/riffCycleStudy.ts';
-import { modulationSubdivisionEvents, keepModulationRiffTiming, toggleModulationPreview, switchModulationPulse, modulationActionBpm, modulationGroupingCount, nextModulationProposal, reverseModulation, currentModulationStepCount, chooseModulationSteps, fitModulationRiff, chooseModulationSpan, modulationBpm, adoptModulation, modulationEvents, canAdoptModulation, undoModulation, modulationRelationship, modulationShapeLayout, modulationClickEvents, modulationPlaybackStage, modulationRiffBloom } from '../src/lib/riffModulation.ts';
+import { chooseModulationRiffSubdivision, modulationNoteEquation, modulationSubdivisionEvents, keepModulationRiffTiming, toggleModulationPreview, switchModulationPulse, modulationActionBpm, modulationGroupingCount, nextModulationProposal, reverseModulation, currentModulationStepCount, chooseModulationSteps, fitModulationRiff, chooseModulationSpan, modulationBpm, adoptModulation, modulationEvents, canAdoptModulation, undoModulation, modulationRelationship, modulationShapeLayout, modulationClickEvents, modulationPlaybackStage, modulationRiffBloom } from '../src/lib/riffModulation.ts';
 import { startRiffMorph, setRiffMorphLevel } from '../src/lib/riffMorph.ts';
 
 function fixture() {
@@ -137,7 +137,8 @@ test('fractional Morph intervals keep exact durations on the shared grid', () =>
   assert.equal(r.sourceBeats,1);
   assert.equal(r.newBeats,6);
   assert.equal(r.cycleSteps,4);
-  assert.equal(r.gridCount,12);
+  assert.equal(r.gridCount,6);
+  assert.equal(r.cycleSteps / r.gridUnit,6);
 });
 
 test('adoption promotes the inner pulse while fading the original reference', () => {
@@ -363,4 +364,49 @@ test('imported bar restarts are suspended only in Modulate and restored on exit'
   assert.equal(original.riff.resetMode,'per-bar');
   const clicks = modulationClickEvents(toggleModulationPreview(mod),-1e-6,24);
   assert.ok(clicks.every(e=>e.gain===1));
+});
+
+test('subdivision selection links riff and pulse proposal before and after adoption', () => {
+  const draft = chooseModulationSteps(fixture(),3);
+  const triplets = chooseModulationRiffSubdivision(draft,12);
+  assert.equal(modulationGroupingCount(triplets),3);
+  assert.equal(triplets.modulation?.groupingSubdivision,12);
+  assert.equal(triplets.modulation?.riffGrid?.subdivision,12);
+  assert.equal(modulationBpm(triplets),120);
+  assert.match(modulationNoteEquation(triplets),/3 eighth-note triplets/);
+  assert.equal(modulationRelationship(triplets).sourceBeats,1);
+  assert.equal(modulationRelationship(triplets).newBeats,1);
+  const adopted = adoptModulation(draft);
+  const next = chooseModulationRiffSubdivision(adopted,12);
+  assert.equal(next.reference.bpm,160);
+  assert.equal(next.modulation?.adopted,false);
+  assert.equal(next.modulation?.riffGrid?.subdivision,12);
+  assert.equal(next.modulation?.groupingSubdivision,12);
+  assert.equal(modulationGroupingCount(next),3);
+  assert.equal(modulationBpm(next),160);
+  assert.equal(modulationRelationship(next).sourceSteps,adopted.modulation?.pulseSteps);
+  assert.equal(modulationRelationship(next).sourceBeats,1);
+  assert.equal(modulationRelationship(next).newBeats,1);
+  const quintuplets = chooseModulationRiffSubdivision(adopted,20);
+  assert.equal(quintuplets.reference.bpm,160);
+  assert.ok(Math.abs(modulationBpm(quintuplets)-160*5/3)<1e-8);
+  assert.equal(modulationRelationship(quintuplets).sourceBeats,3);
+  assert.equal(modulationRelationship(quintuplets).newBeats,5);
+  assert.equal(modulationRelationship(quintuplets).gridCount,15);
+  assert.equal(modulationGroupingCount(quintuplets),3);
+  const second = adoptModulation(quintuplets);
+  const again = chooseModulationRiffSubdivision(second,16);
+  assert.equal(again.reference.bpm,second.reference.bpm);
+  assert.equal(modulationGroupingCount(again),3);
+  assert.equal(again.modulation?.groupingSubdivision,16);
+
+});
+
+test('five triplets use the minimal 15-division shared grid before and after adoption', () => {
+  const draft = chooseModulationRiffSubdivision(chooseModulationSteps(fixture(),5),12);
+  const relation = modulationRelationship(draft);
+  assert.equal(relation.sourceBeats,5);
+  assert.equal(relation.newBeats,3);
+  assert.equal(relation.gridCount,15);
+  assert.equal(modulationRelationship(adoptModulation(draft)).gridCount,15);
 });
