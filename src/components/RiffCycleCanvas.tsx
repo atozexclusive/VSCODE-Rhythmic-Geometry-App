@@ -3111,7 +3111,7 @@ export default function RiffCycleCanvas({
         }
 
         if (
-          !currentStudy.morph && !pickupActive && (isForcedResetAtReferenceStep(currentStudy, riffReferenceStep) ||
+          !currentStudy.morph && !currentStudy.modulation && !pickupActive && (isForcedResetAtReferenceStep(currentStudy, riffReferenceStep) ||
           isFreeResolutionAtReferenceStep(currentStudy, riffReferenceStep))
         ) {
           resetFlashUntilRef.current =

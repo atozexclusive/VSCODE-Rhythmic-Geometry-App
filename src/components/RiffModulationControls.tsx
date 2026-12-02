@@ -6,10 +6,10 @@ import './RiffModulationControls.css';
 import InstrumentActionButton from './InstrumentActionButton';
 import RiffModulationTransitionControls, { type ModulationTransitionControls } from './RiffModulationTransitionControls';
 import { RIFF_MAX_STEP_COUNT, type RiffCycleStudy } from '../lib/riffCycleStudy';
-import { adoptModulation, canAdoptModulation, chooseModulationSpan, modulationBpm, modulationPlaybackStage, reverseModulation, exitModulation, fitModulationRiff, keepModulationRiffTiming, modulationRiffSubdivisions, resetModulation, currentModulationGrid, currentModulationStepCount, chooseModulationSteps, modulationNoteName, modulationNoteEquation, normalizeModulationBeat } from '../lib/riffModulation';
+import { switchModulationPulse, toggleModulationPreview, modulationActionBpm, modulationGroupingCount, canAdoptModulation, chooseModulationSpan, modulationPlaybackStage, exitModulation, fitModulationRiff, keepModulationRiffTiming, modulationRiffSubdivisions, resetModulation, chooseModulationSteps, modulationNoteName, modulationNoteEquation, normalizeModulationBeat } from '../lib/riffModulation';
 import { StudyShellButton } from './StudyInstrumentShell';
 
-export default function RiffModulationControls({ study, onChange, children, timingControls, onOpenGuide, transition }: { study: RiffCycleStudy; onChange: (study: RiffCycleStudy) => void; children?: ReactNode; timingControls?: ReactNode; onOpenGuide?: () => void; transition?: ModulationTransitionControls }) {
+export default function RiffModulationControls({ study, onChange, children, onOpenGuide, transition }: { study: RiffCycleStudy; onChange: (study: RiffCycleStudy) => void; children?: ReactNode; onOpenGuide?: () => void; transition?: ModulationTransitionControls }) {
   const riffGridId = useId();
   const m = study.modulation;
   const start = Math.min(m?.start ?? 0, study.riff.stepCount - 1);
@@ -20,17 +20,17 @@ export default function RiffModulationControls({ study, onChange, children, timi
     if (normalized !== study) onChange(normalized);
   }, [study, onChange]);
   const draft = m ? study : chooseModulationSpan(study, start, end);
-  const proposal = m?.adopted ? reverseModulation(study) : draft;
-  const bpm = modulationBpm(proposal);
+  const proposal = draft;
+  const bpm = modulationActionBpm(proposal);
   const stage = modulationPlaybackStage(draft);
   const fitsCurrentPulse = Boolean(m?.riffGrid && Math.abs(m.riffGrid.stepSteps - m.pulseSteps * 4 / m.riffGrid.subdivision) < 1e-8);
   const locked = study.riffSequenceEnabled || study.landingEditEnabled || study.overlay.enabled;
-  const stepCount = currentModulationStepCount(proposal);
-  const currentGrid = currentModulationGrid(proposal);
+  const stepCount = modulationGroupingCount(proposal);
+  const currentGrid = {subdivision:m?.groupingSubdivision ?? study.reference.subdivision};
   const stepLabel = modulationNoteName(currentGrid.subdivision,stepCount);
   const format = (n: number) => Number(n.toFixed(2)).toString();
 
-  const isReverse = Boolean(m?.adopted ? reverseModulation(study).modulation?.proposalKind === 'reverse' : m?.proposalKind === 'reverse');
+  const isReverse = Boolean(m?.adopted);
   const adoptDraft = proposal;
   const foldClass = 'group overflow-hidden rounded-xl border border-white/10 bg-white/[0.025]';
   return <section aria-label="Modulate editor" data-guide="modulation-overview" className="space-y-2 text-[11px]">
@@ -51,11 +51,11 @@ export default function RiffModulationControls({ study, onChange, children, timi
       </div>
       {m ? <div className="riff-mod-timing">
         <div className="min-w-0">
-          <label htmlFor={riffGridId} className="block text-[10px] text-white/65">Riff timing</label>
+          <label htmlFor={riffGridId} className="block text-[10px] text-white/65">Riff subdivision</label>
           <span role="status" className="font-mono text-[8px] text-sky-200">{m.riffGrid ? (!m.adopted || fitsCurrentPulse) ? '● Locked to pulse' : 'Previous fitted grid' : m.keepRiffTiming ? 'Notes stay where they are' : 'Fits to the new pulse'}</span>
         </div>
         <DropdownMenu><DropdownMenuTrigger asChild>
-          <button id={riffGridId} type="button" aria-label="Riff timing" className="riff-timing-choice flex items-center gap-1.5 rounded-lg border border-white/10 bg-[#181b24] px-2 text-[10px] text-white/80">
+          <button id={riffGridId} type="button" aria-label="Riff subdivision" className="riff-timing-choice flex items-center gap-1.5 rounded-lg border border-white/10 bg-[#181b24] px-2 text-[10px] text-white/80">
             {!m.keepRiffTiming?<NoteValueGlyph subdivision={m.riffGrid?.subdivision ?? 16}/>:null}
             <span>{m.keepRiffTiming?'Keep existing timing':modulationRiffSubdivisions.find(option=>option.value===(m.riffGrid?.subdivision ?? 16))?.label}</span><ChevronDown size={12} className="ml-auto shrink-0"/>
           </button>
@@ -69,7 +69,7 @@ export default function RiffModulationControls({ study, onChange, children, timi
       <div data-guide="modulation-listen" className="instrument-actions">
         <InstrumentActionButton label={m?.preview ? 'Stop preview' : 'Preview'} detail={m?.preview ? 'Return to current pulse' : 'Hear both pulses'}
           disabled={locked} active={Boolean(m?.preview)} aria-label={m?.preview ? 'Stop preview' : isReverse ? 'Preview reverse' : 'Preview new pulse'}
-          onClick={()=>onChange(m?.adopted ? {...reverseModulation(study,true),playing:true} : {...draft,playing:true,modulation:{...draft.modulation!,preview:!m?.preview}})}
+          onClick={()=>onChange(toggleModulationPreview(proposal))}
           indicator={m?.preview ? <span className="riff-mod-live-dot" aria-hidden="true" /> : null}
           icon={<>{m?.preview ? <Square size={12} fill="currentColor" strokeWidth={0} /> : null}
             <svg viewBox="0 0 32 32" fill="none" className={m?.preview ? 'riff-mod-preview-orbit is-playing' : 'riff-mod-preview-orbit'}>
@@ -78,8 +78,8 @@ export default function RiffModulationControls({ study, onChange, children, timi
               <circle cx="12" cy="8" r="2" fill="currentColor" /><circle cx="20" cy="24" r="2" fill="currentColor" />
             </svg></>} />
         <InstrumentActionButton label={<>Adopt{isReverse ? <span className="riff-mod-reverse-mark" aria-hidden="true">↶</span> : null}</>}
-          detail={`Use ${format(modulationBpm(adoptDraft))} BPM`} disabled={locked||!canAdoptModulation(adoptDraft)}
-          aria-label={isReverse ? 'Adopt reverse' : 'Adopt pulse'} onClick={()=>onChange(adoptModulation(adoptDraft))}
+          detail={`Use ${format(modulationActionBpm(adoptDraft))} BPM`} disabled={locked||(!m?.adopted && !canAdoptModulation(adoptDraft))}
+          aria-label={isReverse ? 'Adopt reverse' : 'Adopt pulse'} onClick={()=>onChange(switchModulationPulse(adoptDraft))}
           icon={isReverse ? <Undo2 size={20} strokeWidth={1.7} /> : <ArrowRightToLine size={20} strokeWidth={1.7} />} />
       </div>
     <div data-guide="modulation-return" className="instrument-actions">
@@ -92,6 +92,7 @@ export default function RiffModulationControls({ study, onChange, children, timi
 
     </div>
     </fieldset>
+    {study.riff.resetMode !== 'free' ? <p className="px-1 text-[9px] text-white/40">Bar restart paused in Modulate</p> : null}
     {transition ? <details className={foldClass}>
       <summary className="cursor-pointer px-2.5 py-2 text-[10px] text-white/65">Play transition <span className="float-right text-[9px] text-sky-200/60">{transition.stage === 4 ? 'Complete' : transition.stage !== null ? 'Playing' : 'Original → Fitted'}</span></summary>
       <div className="border-t border-white/5 p-2">
@@ -100,11 +101,10 @@ export default function RiffModulationControls({ study, onChange, children, timi
       </div>
     </details> : null}
     <fieldset disabled={transition?.stage != null} className="min-w-0 space-y-2 disabled:opacity-65">
-    {timingControls || children ? <details className={foldClass}>
-      <summary className="cursor-pointer px-2.5 py-2 text-[10px] text-white/65">Riff & bar <span className="float-right text-[9px] text-white/30">{study.riff.stepCount} steps · {study.riff.resetMode === 'free' ? 'Free running' : 'Restart'}</span></summary>
+    {children ? <details className={foldClass}>
+      <summary className="cursor-pointer px-2.5 py-2 text-[10px] text-white/65">Riff notes <span className="float-right text-[9px] text-white/30">{study.riff.stepCount} steps · Free running</span></summary>
       <div className="space-y-3 border-t border-white/5 p-2.5">
         {children ? <div><p className="mb-2 text-[9px] text-white/40">Riff notes</p>{children}</div> : null}
-        {timingControls ? <div className={children ? 'border-t border-white/10 pt-2' : undefined}>{timingControls}</div> : null}
       </div>
     </details> : null}
     {!m?.adopted&&!canAdoptModulation(draft)&&!locked?<p className="text-[10px] text-amber-200/65">Choose a span giving 45–320 BPM.</p>:null}

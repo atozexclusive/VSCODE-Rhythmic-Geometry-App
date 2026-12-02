@@ -2,6 +2,7 @@ import { randomizeRiffMode, modeRandomTitles } from '../lib/riffModeRandom';
 import { useMorphAutomation } from '../hooks/useMorphAutomation';
 import { setMorphGroupCount, stopRiffMorph } from '../lib/riffMorph';
 import RiffModulationControls from '../components/RiffModulationControls';
+import ModulationCanvasActions from '../components/ModulationCanvasActions';
 import { useModulationTransition } from '../hooks/useModulationTransition';
 import { canConnectModulationGrids, exitModulation, chooseModulationSubdivision, currentModulationGrid } from '../lib/riffModulation';
 import RiffMorphControls from '../components/RiffMorphControls';
@@ -15675,7 +15676,7 @@ function OrbitalPolymeter() {
   </button> : undefined;
   const handleRiffMorphChange = (next: RiffCycleStudy) => {
     if (next.morph || next.modulation) { setRiffVoicesOpen(false); setActiveRiffVoice('riff'); }
-    if (Boolean(next.morph) !== Boolean(riffCycleStudy.morph) || next.morph?.groups.join('-') !== riffCycleStudy.morph?.groups.join('-') || (next.modulation?.resetVersion ?? 0) > (riffCycleStudy.modulation?.resetVersion ?? 0)) setRiffCycleRestartToken(value => value + 1);
+    if (Boolean(next.modulation) !== Boolean(riffCycleStudy.modulation) || Boolean(next.morph) !== Boolean(riffCycleStudy.morph) || next.morph?.groups.join('-') !== riffCycleStudy.morph?.groups.join('-') || (next.modulation?.resetVersion ?? 0) > (riffCycleStudy.modulation?.resetVersion ?? 0)) setRiffCycleRestartToken(value => value + 1);
     setRiffCycleStudy(next);
     setSelectedRiffCycleStep(null);
   };
@@ -15703,10 +15704,14 @@ function OrbitalPolymeter() {
     riffCyclePlaybackStateRef, setRiffCycleStudy, () => { resumeRiffCycleAudio(); setRiffCycleRestartToken(value => value + 1); });
   playModulationLesson.current = () => modulationTransition.play(riffCycleStudy.modulation?.riffGrid?.subdivision ?? 16);
   const riffMorphEditor = <RiffMorphControls study={riffCycleStudy} onChange={handleRiffMorphChange} onOpenGuide={() => openStartGuide('morph')} timingControls={riffTransformationBarEditor} />;
-  const riffModulationEditor = <RiffModulationControls study={riffCycleStudy} transition={modulationTransition} onChange={handleRiffMorphChange} onOpenGuide={() => openStartGuide('modulation')} timingControls={riffTransformationBarEditor}>
+  const riffModulationEditor = <RiffModulationControls study={riffCycleStudy} transition={modulationTransition} onChange={handleRiffMorphChange} onOpenGuide={() => openStartGuide('modulation')}>
+    <div className="space-y-2">
+      <StepCountControl value={riffCycleStudy.riff.stepCount} color={riffCycleStudy.riff.color}
+        label="Riff steps" min={3} max={RIFF_MAX_STEP_COUNT} onChange={handleSetRiffPhraseStepCount} />
     <RiffRollEditor compact activeSteps={riffCycleStudy.riff.activeSteps} accents={riffCycleStudy.riff.accents}
       color={riffCycleStudy.riff.color} selectedStepIndex={selectedRiffCycleStep} labelPrefix="modulation"
       onPressStep={index => { handleSelectRiffCycleStep(index); handleToggleRiffCycleStep(index); }} />
+    </div>
   </RiffModulationControls>;
   const riffVoicesEditor = riffVoicesOpen && !riffVoicesLocked ? <RiffVoiceOptions
     voice={activeRiffVoice} instrument={selectedRiffVoiceInstrument} scope={riffEditableLabel}
@@ -19956,6 +19961,7 @@ function OrbitalPolymeter() {
               />
               {mobileCanvasTapHint}
               <QuickCanvasControls
+                aboveRightAccessory={riffCycleStudy.modulation ? <ModulationCanvasActions study={riffCycleStudy} onChange={handleRiffMorphChange} disabled={modulationTransition.stage != null} /> : undefined}
                 aboveLeftAccessory={riffCycleStudy.modulation || riffCycleStudy.morph ? <button type="button" className="flex h-9 items-center gap-2 rounded-full border border-white/[0.05] bg-[#17171e]/40 px-3 text-[10px] text-white/45 backdrop-blur-md transition-colors hover:bg-white/[0.06] hover:text-white/75 active:bg-white/10" onClick={() => { setRiffCanvasQuickPanel(null); handleRiffMorphChange(riffCycleStudy.modulation ? exitModulation(riffCycleStudy) : stopRiffMorph(riffCycleStudy)); }}><LogOut size={15} strokeWidth={1.5} aria-hidden="true" /> Exit {riffCycleStudy.modulation ? 'Modulate' : 'Morph'}</button> : undefined}
                 patternTitles={modeRandomTitles(Boolean(riffCycleStudy.modulation),Boolean(riffCycleStudy.morph))} prefix="riff-mobile" panel={riffCanvasQuickPanel} onPanelChange={setRiffCanvasQuickPanel}
                 soundLocked={soundEditingLocked} canvasLocked={canvasOptionsLocked} randomPlusLocked={randomPlusLocked} remixLocked={remixLocked}

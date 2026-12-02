@@ -1,9 +1,10 @@
+import { transformationResetSteps, transformedRiffEvents } from '../src/lib/riffTransformTiming.ts';
 import { triggerModulationPulse, triggerReferencePulse } from '../src/lib/riffCycleAudio.ts';
 import { buildRiffCycleMidiFile } from '../src/lib/riffCycleMidi.ts';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createRiffCycleStudy, getReferenceStepsPerSecond, cloneRiffCycleStudy } from '../src/lib/riffCycleStudy.ts';
-import { keepModulationRiffTiming, reverseModulation, currentModulationStepCount, chooseModulationSteps, fitModulationRiff, chooseModulationSpan, modulationBpm, adoptModulation, modulationEvents, canAdoptModulation, undoModulation, modulationRelationship, modulationShapeLayout, modulationClickEvents, modulationPlaybackStage, modulationRiffBloom } from '../src/lib/riffModulation.ts';
+import { modulationSubdivisionEvents, keepModulationRiffTiming, toggleModulationPreview, switchModulationPulse, modulationActionBpm, modulationGroupingCount, nextModulationProposal, reverseModulation, currentModulationStepCount, chooseModulationSteps, fitModulationRiff, chooseModulationSpan, modulationBpm, adoptModulation, modulationEvents, canAdoptModulation, undoModulation, modulationRelationship, modulationShapeLayout, modulationClickEvents, modulationPlaybackStage, modulationRiffBloom } from '../src/lib/riffModulation.ts';
 import { startRiffMorph, setRiffMorphLevel } from '../src/lib/riffMorph.ts';
 
 function fixture() {
@@ -295,4 +296,71 @@ test('sixteenth fitting defaults on and Keep timing remains available after chai
   assert.equal(kept.modulation!.riffGrid,undefined);
   assert.equal(kept.modulation!.keepRiffTiming,true);
   assert.equal(adoptModulation(chooseModulationSteps(kept,3)).modulation!.riffGrid,undefined);
+});
+
+test('next proposal keeps the selected count on the adopted grid across chained modulations', () => {
+  for (const count of [3, 5, 7]) {
+    const first = adoptModulation(chooseModulationSteps(fixture(), count));
+    const next = nextModulationProposal(first);
+    assert.equal(currentModulationStepCount(next), count);
+    assert.equal(next.reference.bpm, first.reference.bpm);
+    assert.ok(Math.abs(modulationBpm(next) - first.reference.bpm * 4 / count) < 1e-8);
+    const second = adoptModulation(next);
+    assert.equal(currentModulationStepCount(nextModulationProposal(second)), count);
+    assert.equal(next.modulation?.proposalKind, 'custom');
+  }
+});
+
+test('preview and switching pulses preserve the shared pair independently of riff fitting', () => {
+  const draft = chooseModulationSteps(fixture(),3);
+  const pair = modulationRelationship(draft);
+  const adopted = switchModulationPulse(draft);
+  const preview = toggleModulationPreview(adopted);
+  assert.equal(preview.modulation?.adopted,true);
+  assert.equal(modulationPlaybackStage(preview),'preview');
+  assert.deepEqual(modulationRelationship(preview),pair);
+  assert.equal(modulationClickEvents(preview,-1e-6,12).some(e=>e.role==='source'),true);
+  assert.equal(modulationClickEvents(preview,-1e-6,12).some(e=>e.role==='new'),true);
+  assert.equal(modulationActionBpm(preview),120);
+  const stopped = toggleModulationPreview(preview);
+  assert.equal(modulationPlaybackStage(stopped),'adopted');
+  assert.deepEqual(modulationRelationship(stopped),pair);
+  const fitted = fitModulationRiff(stopped,8);
+  assert.equal(modulationGroupingCount(fitted),3);
+  assert.deepEqual(modulationRelationship(fitted),pair);
+  const original = switchModulationPulse(fitted);
+  assert.equal(original.reference.bpm,120);
+  assert.deepEqual(modulationRelationship(original),pair);
+  const again = switchModulationPulse(original);
+  assert.equal(again.reference.bpm,160);
+  assert.deepEqual(modulationRelationship(again),pair);
+  assert.equal(again.modulation?.riffGrid?.subdivision,8);
+  const changed = chooseModulationSteps(again,5);
+  assert.notDeepEqual(modulationRelationship(changed),pair);
+});
+
+test('shared tactus notes and their audio remain unchanged by adoption and riff subdivision', () => {
+  const draft = {...chooseModulationSteps(fixture(),3),pulseLayerVisible:true,subdivisionSoundEnabled:true};
+  const before = modulationSubdivisionEvents(draft,-1e-6,12);
+  const adopted = adoptModulation(draft);
+  const fitted = fitModulationRiff(adopted,32);
+  assert.deepEqual(modulationSubdivisionEvents(adopted,-1e-6,12),before);
+  assert.deepEqual(modulationSubdivisionEvents(fitted,-1e-6,12),before);
+  assert.deepEqual(modulationRelationship(fitted),modulationRelationship(draft));
+});
+
+test('imported bar restarts are suspended only in Modulate and restored on exit', () => {
+  const original = {...fixture(),riff:{...fixture().riff,resetMode:'per-bar' as const,resetBars:1}};
+  const mod = chooseModulationSteps(original,3);
+  assert.equal(transformationResetSteps(mod),null);
+  assert.equal(mod.riff.resetMode,'per-bar');
+  // Seven-step riff keeps running past the original 16-step bar boundary.
+  assert.equal(transformedRiffEvents(mod,15,17).some(e=>e.time===16),true);
+  const exit = undoModulation(adoptModulation(mod));
+  assert.equal(exit.modulation,undefined);
+  assert.equal(exit.riff.resetMode,'per-bar');
+  assert.equal(transformationResetSteps(exit),16);
+  assert.equal(original.riff.resetMode,'per-bar');
+  const clicks = modulationClickEvents(toggleModulationPreview(mod),-1e-6,24);
+  assert.ok(clicks.every(e=>e.gain===1));
 });

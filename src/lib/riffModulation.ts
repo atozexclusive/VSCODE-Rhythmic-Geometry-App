@@ -119,7 +119,7 @@ export function chooseModulationSubdivision(study: RiffCycleStudy, subdivision: 
 export function fitModulationRiff(study: RiffCycleStudy, subdivision: number): RiffCycleStudy {
   const m = study.modulation;
   if (!m || !modulationRiffSubdivisions.some(option => option.value === subdivision)) return study;
-  return { ...study, modulation: { ...m, groupingSubdivision: subdivision as RiffCycleSubdivision, keepRiffTiming: false, riffGrid: {
+  return { ...study, modulation: { ...m, keepRiffTiming: false, riffGrid: {
     subdivision: subdivision as RiffCycleSubdivision, stepSteps: (m.adopted ? m.pulseSteps : modulationRelationship(study).sourceSteps) * 4 / subdivision, origin: m.adopted ? m.origin : (m.sourceOrigin ?? 0),
   } } };
 }
@@ -136,6 +136,37 @@ export function adoptModulation(study: RiffCycleStudy): RiffCycleStudy {
   return { ...study, reference: { ...study.reference, bpm, clockScale: (study.reference.clockScale ?? 1) * study.reference.bpm / bpm },
     modulation: { ...study.modulation!, riffGrid: fitSubdivision ? { subdivision: fitSubdivision, stepSteps: study.modulation!.pulseSteps * 4 / fitSubdivision, origin: study.modulation!.origin } : undefined, adopted: true, preview: false, previous: { numerator: study.reference.numerator, denominator: study.reference.denominator, bpm: study.reference.bpm, clockScale: study.reference.clockScale, showReferenceRing: study.showReferenceRing, referenceSoundEnabled: study.referenceSoundEnabled, backbeatSoundEnabled: study.backbeatSoundEnabled } },
     showReferenceRing: false, referenceSoundEnabled: false, backbeatSoundEnabled: false };
+}
+
+/** Preview never rebases the pair or moves its grid. */
+export function toggleModulationPreview(study: RiffCycleStudy): RiffCycleStudy {
+  const m = study.modulation;
+  return m ? {...study,playing:true,modulation:{...m,preview:!m.preview}} : study;
+}
+
+/** Switch the leading pulse within the existing relationship. */
+export function switchModulationPulse(study: RiffCycleStudy): RiffCycleStudy {
+  const m = study.modulation;
+  if (!m) return study;
+  if (!m.adopted) return adoptModulation(study);
+  const bpm = 60 * getReferenceStepsPerSecond(study.reference) / modulationRelationship(study).sourceSteps;
+  const subdivision = m.keepRiffTiming ? undefined : (m.riffGrid?.subdivision ?? 16);
+  return {...study,reference:{...study.reference,bpm,clockScale:(study.reference.clockScale ?? 1)*study.reference.bpm/bpm},
+    modulation:{...m,adopted:false,preview:false,riffGrid:subdivision ? {
+      subdivision,stepSteps:modulationRelationship(study).sourceSteps*4/subdivision,origin:m.sourceOrigin ?? 0,
+    }:undefined}};
+}
+
+export function modulationActionBpm(study: RiffCycleStudy): number {
+  return study.modulation?.adopted
+    ? 60 * getReferenceStepsPerSecond(study.reference) / modulationRelationship(study).sourceSteps
+    : modulationBpm(study);
+}
+
+export function modulationGroupingCount(study: RiffCycleStudy): number {
+  const m = study.modulation;
+  return m ? Number((m.pulseSteps * (m.groupingSubdivision ?? study.reference.subdivision) /
+    (modulationRelationship(study).sourceSteps * m.beatValue)).toFixed(8)) : 0;
 }
 
 /** Continuous pulse events in source-clock units; never restart at a riff boundary. */
@@ -200,7 +231,7 @@ export function modulationRelationship(study: RiffCycleStudy): ModulationRelatio
   return result;
 }
 
-/** The proposed inner shape takes the main radius; timing and vertex counts stay fixed. */
+/** Adoption promotes the new pulse; the shared tactus positions stay attached to each ring. */
 export function modulationShapeLayout(promotion: number) {
   const p = Math.max(0, Math.min(1, promotion));
   return { sourceRadius: .94 - .24 * p, newRadius: .70 + .24 * p, sourceOpacity: .65 - .48 * p };
@@ -208,7 +239,7 @@ export function modulationShapeLayout(promotion: number) {
 
 export type ModulationPulseRole = 'source' | 'new';
 export function modulationPlaybackStage(study: RiffCycleStudy): 'original' | 'preview' | 'adopted' {
-  return study.modulation?.adopted ? 'adopted' : study.modulation?.preview ? 'preview' : 'original';
+  return study.modulation?.preview ? 'preview' : study.modulation?.adopted ? 'adopted' : 'original';
 }
 
 /** Original + riff, both pulses in preview, then only the adopted pulse. */
@@ -263,8 +294,19 @@ export function reverseModulation(study: RiffCycleStudy, preview = false): RiffC
     direction:(m.direction ?? 0)+1,proposalKind:exactReverse ? 'reverse' : 'custom',
   }};
 }
+/** Continue with the selected count on the newly active grid, rather than proposing a reverse. */
+export function nextModulationProposal(study: RiffCycleStudy): RiffCycleStudy {
+  const m = study.modulation;
+  if (!m?.adopted) return study;
+  const sourceQuarter = modulationRelationship(study).sourceSteps;
+  const subdivision = m.groupingSubdivision ?? study.reference.subdivision;
+  const count = Math.max(1, Math.min(RIFF_MAX_STEP_COUNT,
+    Math.round(m.pulseSteps * subdivision / (sourceQuarter * m.beatValue))));
+  return chooseModulationSteps(study, count);
+}
+
 export function nextModulationBpm(study: RiffCycleStudy): number {
-  return study.modulation?.adopted ? modulationBpm(reverseModulation(study)) : modulationBpm(study);
+  return study.modulation?.adopted ? modulationBpm(nextModulationProposal(study)) : modulationBpm(study);
 }
 
 /** Return to the entry meter/grid, applying only the newly adopted tempo. */
@@ -349,8 +391,8 @@ export function modulationSubdivisionEvents(study: RiffCycleStudy, after: number
   const m=study.modulation;
   if (!m || !study.pulseLayerVisible || !study.subdivisionSoundEnabled) return [];
   const relation=modulationRelationship(study);
-  const origin=m.adopted ? m.origin : (m.sourceOrigin ?? 0);
-  const interval=(m.adopted || m.riffGrid) ? (m.adopted ? relation.newSteps : relation.sourceSteps)*4/(m.riffGrid?.subdivision ?? m.groupingSubdivision ?? study.reference.subdivision) : relation.gridUnit;
+  const origin=0;
+  const interval=relation.gridUnit;
   return transformationEvents(study,after,through,interval,[origin]).map(event=>event.time);
 }
 

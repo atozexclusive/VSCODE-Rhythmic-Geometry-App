@@ -19,20 +19,29 @@
 .morph-grouping-preset:active:not(:disabled) { transform: translateY(1px); }
 .morph-grouping-preset:focus-visible { outline: 2px solid currentColor; outline-offset: 2px; }
 .morph-grouping-preset:disabled { opacity: .35; cursor: not-allowed; }
+/* Match Modulate's primary and secondary action sizes. */
 [data-morph-controls] .instrument-actions[data-guide="morph-density"] > .instrument-action {
-  min-height: 40px; padding: 6px; gap: 6px;
+  min-height: 50px; padding: 8px; gap: 8px;
 }
 [data-morph-controls] [data-guide="morph-density"] .instrument-action-icon {
-  flex-basis: 25px; width: 25px; height: 25px;
+  flex-basis: 30px; width: 30px; height: 30px;
 }
 [data-morph-controls] [data-guide="morph-density"] .instrument-action-icon svg { width: 25px; height: 25px; }
-[data-morph-controls] [data-guide="morph-density"] .instrument-action-copy strong { font-size: 10px; }
+[data-morph-controls] [data-guide="morph-return"] { gap: 6px; }
 [data-morph-controls] .instrument-actions[data-guide="morph-return"] > .instrument-action[data-density="compact"] {
-  min-height: 32px; padding: 5px 6px; gap: 5px;
+  min-height: 30px; padding: 4px 7px; gap: 6px; border-radius: 9px;
 }
 [data-morph-controls] [data-guide="morph-return"] .instrument-action-icon {
-  flex-basis: 20px; width: 20px; height: 20px; border-radius: 6px;
+  flex-basis: 19px; width: 19px; height: 19px; border-radius: 5px;
 }
-[data-morph-controls] [data-guide="morph-return"] .instrument-action-copy strong { font-size: 9px; }
-[data-morph-controls] [data-guide="morph-return"] .instrument-action-copy small { font-size: 7px; }
+[data-morph-controls] [data-guide="morph-return"] .instrument-action-icon svg { width: 13px; height: 13px; }
+[data-morph-controls] [data-guide="morph-return"] .instrument-action-copy strong { font-size: 9px; line-height: 1.15; }
+[data-morph-controls] [data-guide="morph-return"] .instrument-action-copy small { font-size: 7px; line-height: 1.15; }
+@media (max-width: 767px) {
+  [data-morph-controls] .instrument-actions[data-guide="morph-density"] > .instrument-action { min-height: 36px; padding: 4px 6px; gap: 6px; }
+  [data-morph-controls] [data-guide="morph-density"] .instrument-action-icon { flex-basis: 25px; width: 25px; height: 25px; }
+  [data-morph-controls] [data-guide="morph-density"] .instrument-action-copy strong { font-size: 10px; }
+  [data-morph-controls] .instrument-actions[data-guide="morph-return"] > .instrument-action[data-density="compact"] { min-height: 27px; padding-block: 3px; }
+  [data-morph-controls] [data-guide="morph-return"] .instrument-action-copy small { display: none; }
+}
 @media (prefers-reduced-motion: reduce) { .morph-grouping-preset { transition: none; } }

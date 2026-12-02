@@ -8,8 +8,8 @@ import { canConnectModulationGrids, riffPeriod, modulationBpm, modulationRelatio
 const TAU = Math.PI * 2;
 const wrap = (n: number) => ((n % 1) + 1) % 1;
 const CYAN = '#38bdf8';
-const gridLocks = new WeakMap<CanvasRenderingContext2D, { key: string; at: number; adopted: boolean; direction: number }>();
 const transitions = new WeakMap<CanvasRenderingContext2D, { target: number; from: number; at: number; direction: number }>();
+const gridLocks = new WeakMap<CanvasRenderingContext2D, { key: string; at: number; adopted: boolean; direction: number }>();
 
 /** Both regular polygons use one time window and one shared subdivision grid. */
 export function drawRiffModulationGeometry(ctx: CanvasRenderingContext2D, study: RiffCycleStudy, progress: number,
@@ -74,37 +74,19 @@ export function drawRiffModulationGeometry(ctx: CanvasRenderingContext2D, study:
     ctx.save();
     ctx.globalAlpha = stage === 'adopted' ? .15 : .42;
     ctx.fillStyle = study.showPhraseGroupings && stage !== 'adopted' ? sourceColor : '#94a3b8';
-    if (m.adopted || !m.riffGrid) dot(phase,sourceRadius,1.8);
+    dot(phase,sourceRadius,1.8);
     ctx.globalAlpha = stage === 'original' ? .15 : .42;
     ctx.fillStyle = study.showPhraseGroupings && stage !== 'original' ? newColor : '#94a3b8';
-    if (!m.adopted) dot(phase,newRadius,1.8);
+    dot(phase,newRadius,1.8);
     ctx.restore();
     const hit = phase * relation.cycleSteps;
     const last = hit + Math.floor((progress-hit)/relation.cycleSteps)*relation.cycleSteps;
     const age = (progress-last)/getReferenceStepsPerSecond(study.reference)*1000;
     const remaining = study.pulseLayerVisible && animate && study.playing && last >= 0 ? impactRemaining(age,REFERENCE_BEAT_FLASH_DURATION) : 0;
-    if (remaining > 0 && !m.adopted && !m.riffGrid) {
+    if (remaining > 0) {
       for (const radius of [m.adopted ? newRadius : sourceRadius]) {
         drawSubdivisionImpact(phase,radius,remaining,m.adopted ? newColor : sourceColor);
       }
-    }
-  }
-  if (m.adopted || m.riffGrid) {
-    const activeRadius = m.adopted ? newRadius : sourceRadius;
-    const activeInterval = m.adopted ? relation.newSteps : relation.sourceSteps;
-    const activeOrigin = m.adopted ? m.origin : (m.sourceOrigin ?? 0);
-    const divisions = (m.riffGrid?.subdivision ?? m.groupingSubdivision ?? study.reference.subdivision)/4;
-    const count = (m.adopted ? relation.newBeats : relation.sourceBeats)*divisions;
-    const interval = activeInterval/divisions;
-    const color = m.adopted ? (m.newVoice === 'source' ? '#cbd5e1' : CYAN) : (m.sourceVoice === 'new' ? CYAN : '#cbd5e1');
-    for (let i=0;i<count;i+=Math.max(1,Math.ceil(count/192))) {
-      const phase=wrap(activeOrigin/relation.cycleSteps+i/count);
-      ctx.save(); ctx.globalAlpha=.42; ctx.fillStyle=color; dot(phase,activeRadius,1.8); ctx.restore();
-      const hit=activeOrigin+i*interval;
-      const last=hit+Math.floor((progress-hit)/relation.cycleSteps)*relation.cycleSteps;
-      const age=(progress-last)/getReferenceStepsPerSecond(study.reference)*1000;
-      const remaining=study.pulseLayerVisible && animate && study.playing && last>=0 ? impactRemaining(age,REFERENCE_BEAT_FLASH_DURATION) : 0;
-      drawSubdivisionImpact(phase,activeRadius,remaining,color);
     }
   }
   const drawPulse = (count: number, interval: number, origin: number, radius: number, color: string, opacity: number, main: boolean, moving: boolean) => {
@@ -147,7 +129,7 @@ export function drawRiffModulationGeometry(ctx: CanvasRenderingContext2D, study:
     }
     ctx.globalAlpha=1;
   };
-  drawPulse(relation.sourceBeats,relation.sourceSteps,m.sourceOrigin ?? 0,sourceRadius,m.sourceVoice === 'new' ? CYAN : '#cbd5e1',layout.sourceOpacity,!m.adopted,sourceLive);
+  drawPulse(relation.sourceBeats,relation.sourceSteps,m.sourceOrigin ?? 0,sourceRadius,m.sourceVoice === 'new' ? CYAN : '#cbd5e1',stage === 'preview' ? .65 : layout.sourceOpacity,!m.adopted,sourceLive);
   drawPulse(relation.newBeats,relation.newSteps,m.origin,newRadius,stage === 'original' ? '#94a3b8' : m.newVoice === 'source' ? '#cbd5e1' : CYAN,stage === 'original' ? .17 : .9,stage !== 'original',newLive);
   // Adoption promotes the new pulse grouping; preview alone shows both.
   if (study.showPhraseGroupings) {
@@ -156,7 +138,7 @@ export function drawRiffModulationGeometry(ctx: CanvasRenderingContext2D, study:
     const interval = useNew ? relation.newSteps : relation.sourceSteps;
     const origin = useNew ? m.origin : (m.sourceOrigin ?? 0);
     const radius = useNew ? newRadius : sourceRadius;
-    const divisions = (useNew === m.adopted && (m.adopted || m.riffGrid)) ? (m.riffGrid?.subdivision ?? m.groupingSubdivision ?? study.reference.subdivision)/4 : interval / relation.gridUnit;
+    const divisions = interval / relation.gridUnit;
     const groupingColor = useNew
       ? (m.newVoice === 'source' ? '#cbd5e1' : CYAN)
       : (m.sourceVoice === 'new' ? CYAN : '#cbd5e1');
@@ -271,7 +253,7 @@ export function drawRiffModulationGeometry(ctx: CanvasRenderingContext2D, study:
   }
   const labelY = cy + outerRadius + 25;
   ctx.font = '11px "SF Mono", monospace'; ctx.fillStyle = '#7dd3fc';
-  ctx.fillText(`${stage === 'original' ? 'ORIGINAL PULSE' : stage === 'preview' ? 'BOTH PULSES' : 'MAIN PULSE'} · ${stage !== 'adopted' ? `${Number(study.reference.bpm.toFixed(2))} → ${Number(modulationBpm(study).toFixed(2))}` : Number(modulationBpm(study).toFixed(2))} BPM`,cx,labelY);
+  ctx.fillText(`${stage === 'original' ? 'ORIGINAL PULSE' : stage === 'preview' ? 'BOTH PULSES' : 'MAIN PULSE'} · ${stage !== 'adopted' ? `${Number((60 * getReferenceStepsPerSecond(study.reference) / relation.sourceSteps).toFixed(2))} → ${Number(modulationBpm(study).toFixed(2))}` : Number(modulationBpm(study).toFixed(2))} BPM`,cx,labelY);
   ctx.font = '9px "SF Mono", monospace'; ctx.fillStyle='rgba(255,255,255,.48)';
   ctx.fillText(modulationBeatCaption(study),cx,labelY+17,Math.max(220,outerRadius*2.2));
   ctx.fillText(modulationSharedGridCaption(study),cx,labelY+31,Math.max(220,outerRadius*2.2));

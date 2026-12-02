@@ -669,7 +669,7 @@ export function createRiffCycleExportAudioStream(
 
     if (
       study.soundEnabled &&
-      !study.morph && !pickupActive &&
+      !study.morph && !study.modulation && !pickupActive &&
       (isForcedResetAtReferenceStep(study, riffReferenceStep) ||
         isFreeResolutionAtReferenceStep(study, riffReferenceStep))
     ) {
