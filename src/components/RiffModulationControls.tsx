@@ -27,7 +27,7 @@ export default function RiffModulationControls({ study, onChange, children, timi
   const stepLabel = modulationNoteName(currentGrid.subdivision,stepCount);
   const format = (n: number) => Number(n.toFixed(2)).toString();
 
-  const isReverse = Boolean(m?.adopted || m?.proposalKind === 'reverse');
+  const isReverse = Boolean(m?.adopted ? reverseModulation(study).modulation?.proposalKind === 'reverse' : m?.proposalKind === 'reverse');
   const adoptDraft = m?.adopted ? reverseModulation(study) : draft;
   const foldClass = 'group overflow-hidden rounded-xl border border-white/10 bg-white/[0.025]';
   return <section aria-label="Modulate editor" data-guide="modulation-overview" className="space-y-2 text-[11px]">
@@ -46,6 +46,16 @@ export default function RiffModulationControls({ study, onChange, children, timi
         <StudyShellButton size="square" className="!h-8 !w-8 !rounded-lg" aria-label="Increase modulation grouping" disabled={locked||stepCount>=RIFF_MAX_STEP_COUNT} onClick={()=>onChange(chooseModulationSteps(draft,Math.min(RIFF_MAX_STEP_COUNT,Math.ceil(stepCount+1e-8))))}>+</StudyShellButton>
 
       </div>
+      {m ? <div className="riff-mod-timing">
+        <div className="min-w-0">
+          <label htmlFor={riffGridId} className="block text-[10px] text-white/65">Riff follows</label>
+          <span role="status" className="font-mono text-[8px] text-sky-200">{m.riffGrid ? (!m.adopted || fitsCurrentPulse) ? '● Locked to pulse' : 'Previous fitted grid' : m.keepRiffTiming ? 'Timing preserved' : 'Fits on adoption'}</span>
+        </div>
+        <select id={riffGridId} value={m.keepRiffTiming ? 'keep' : (m.riffGrid?.subdivision ?? 16)} onChange={e=>onChange(e.target.value==='keep' ? keepModulationRiffTiming(study) : fitModulationRiff(study,Number(e.target.value)))} className="h-8 max-w-[62%] rounded-lg border border-white/10 bg-[#181b24] px-2 text-[10px] text-white/80" title="Keep the original spacing, or fit the same hits, rests and accents to the adopted pulse">
+          <option value="keep">Keep timing</option>
+          {modulationRiffSubdivisions.map(option=><option key={option.value} value={option.value}>{({4:'♩',8:'♪',12:'♪ ₃',16:'♬',20:'♬ ₅',32:'𝅘𝅥𝅰'} as Record<number,string>)[option.value]}  {option.label}</option>)}
+        </select>
+      </div> : null}
       <div data-guide="modulation-listen" className="instrument-actions">
         <InstrumentActionButton label={m?.preview ? 'Stop' : 'Preview'} detail={m?.preview ? 'Both pulses on' : isReverse ? 'Reverse pulse' : 'Hear both pulses'}
           disabled={locked} active={Boolean(m?.preview)} aria-label={m?.preview ? 'Stop preview' : isReverse ? 'Preview reverse' : 'Preview new pulse'}
@@ -57,7 +67,7 @@ export default function RiffModulationControls({ study, onChange, children, timi
               <circle cx="20" cy="16" r="8" stroke="currentColor" strokeWidth="1.2" opacity=".8" />
               <circle cx="12" cy="8" r="2" fill="currentColor" /><circle cx="20" cy="24" r="2" fill="currentColor" />
             </svg></>} />
-        <InstrumentActionButton emphasis label={<>Adopt{isReverse ? <span className="riff-mod-reverse-mark" aria-hidden="true">↶</span> : null}</>}
+        <InstrumentActionButton label={<>Adopt{isReverse ? <span className="riff-mod-reverse-mark" aria-hidden="true">↶</span> : null}</>}
           detail={`${format(modulationBpm(adoptDraft))} BPM`} disabled={locked||!canAdoptModulation(adoptDraft)}
           aria-label={isReverse ? 'Adopt reverse' : 'Adopt pulse'} onClick={()=>onChange(adoptModulation(adoptDraft))}
           icon={isReverse ? <Undo2 size={20} strokeWidth={1.7} /> : <ArrowRightToLine size={20} strokeWidth={1.7} />} />
@@ -69,16 +79,7 @@ export default function RiffModulationControls({ study, onChange, children, timi
         aria-label="Exit Modulate" title="Leave Modulate, restore the normal riff editor and keep the adopted tempo" onClick={()=>onChange(exitModulation(study))} />
     </div>
       <span className="sr-only" role="status">{stage === 'original' ? 'Original pulse' : stage === 'preview' ? 'Both pulses audible' : 'New pulse adopted'}</span>
-      {m?.adopted ? <div className="flex items-center justify-between gap-2 border-t border-white/10 pt-2">
-        <div className="min-w-0">
-          <label htmlFor={riffGridId} className="block text-[10px] text-white/65">Riff timing</label>
-          <span role="status" className="font-mono text-[8px] text-sky-200">{m.riffGrid ? fitsCurrentPulse ? '● Locked to pulse' : 'Previous fitted grid' : 'Original spacing'}</span>
-        </div>
-        <select id={riffGridId} value={m.riffGrid?.subdivision ?? 'keep'} onChange={e=>onChange(e.target.value==='keep' ? keepModulationRiffTiming(study) : fitModulationRiff(study,Number(e.target.value)))} className="h-8 max-w-[62%] rounded-lg border border-white/10 bg-[#181b24] px-2 text-[10px] text-white/80" title="Keep the original spacing, or fit the same hits, rests and accents to the adopted pulse">
-          <option value="keep">Keep timing</option>
-          {modulationRiffSubdivisions.map(option=><option key={option.value} value={option.value}>Fit · {option.short}</option>)}
-        </select>
-      </div> : null}
+
     </div>
     </fieldset>
     {transition ? <details className={foldClass}>

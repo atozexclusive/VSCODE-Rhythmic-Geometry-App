@@ -12,6 +12,7 @@ export interface RiffModulationState {
   pulseSteps: number;
   groupingSubdivision?: RiffCycleSubdivision;
   origin: number;
+  keepRiffTiming?: boolean;
   riffGrid?: { subdivision: RiffCycleSubdivision; stepSteps: number; origin: number };
   resetVersion?: number;
   direction?: number;
@@ -114,22 +115,23 @@ export function chooseModulationSubdivision(study: RiffCycleStudy, subdivision: 
 /** Place the existing hit/rest sequence on the adopted pulse without changing that pulse. */
 export function fitModulationRiff(study: RiffCycleStudy, subdivision: number): RiffCycleStudy {
   const m = study.modulation;
-  if (!m?.adopted || !modulationRiffSubdivisions.some(option => option.value === subdivision)) return study;
-  return { ...study, modulation: { ...m, riffGrid: {
-    subdivision: subdivision as RiffCycleSubdivision, stepSteps: m.pulseSteps * 4 / subdivision, origin: m.origin,
+  if (!m || !modulationRiffSubdivisions.some(option => option.value === subdivision)) return study;
+  return { ...study, modulation: { ...m, keepRiffTiming: false, riffGrid: {
+    subdivision: subdivision as RiffCycleSubdivision, stepSteps: (m.adopted ? m.pulseSteps : modulationRelationship(study).sourceSteps) * 4 / subdivision, origin: m.adopted ? m.origin : (m.sourceOrigin ?? 0),
   } } };
 }
 
 export function keepModulationRiffTiming(study: RiffCycleStudy): RiffCycleStudy {
   if (!study.modulation) return study;
-  return { ...study, modulation: { ...study.modulation, riffGrid: undefined } };
+  return { ...study, modulation: { ...study.modulation, keepRiffTiming: true, riffGrid: undefined } };
 }
 
 export function adoptModulation(study: RiffCycleStudy): RiffCycleStudy {
   if (!canAdoptModulation(study)) return study;
   const bpm = modulationBpm(study);
+  const fitSubdivision = study.modulation!.keepRiffTiming ? undefined : (study.modulation!.riffGrid?.subdivision ?? 16);
   return { ...study, reference: { ...study.reference, bpm, clockScale: (study.reference.clockScale ?? 1) * study.reference.bpm / bpm },
-    modulation: { ...study.modulation!, adopted: true, preview: false, previous: { numerator: study.reference.numerator, denominator: study.reference.denominator, bpm: study.reference.bpm, clockScale: study.reference.clockScale, showReferenceRing: study.showReferenceRing, referenceSoundEnabled: study.referenceSoundEnabled, backbeatSoundEnabled: study.backbeatSoundEnabled } },
+    modulation: { ...study.modulation!, riffGrid: fitSubdivision ? { subdivision: fitSubdivision, stepSteps: study.modulation!.pulseSteps * 4 / fitSubdivision, origin: study.modulation!.origin } : undefined, adopted: true, preview: false, previous: { numerator: study.reference.numerator, denominator: study.reference.denominator, bpm: study.reference.bpm, clockScale: study.reference.clockScale, showReferenceRing: study.showReferenceRing, referenceSoundEnabled: study.referenceSoundEnabled, backbeatSoundEnabled: study.backbeatSoundEnabled } },
     showReferenceRing: false, referenceSoundEnabled: false, backbeatSoundEnabled: false };
 }
 
@@ -184,8 +186,13 @@ export function modulationRelationship(study: RiffCycleStudy): ModulationRelatio
   const gcd = (a: number, b: number): number => b === 0 ? a : gcd(b, a % b);
   const originDenominator = newOriginDenominator / gcd(newOriginDenominator,sourceOriginDenominator) * sourceOriginDenominator;
   const gridDenominator = intervalDenominator / gcd(intervalDenominator, originDenominator) * originDenominator;
-  const gridCount = Math.max(1, Math.round(cycleSteps * gridDenominator));
-  const result = { sourceSteps, newSteps, cycleSteps, sourceBeats, newBeats, gridCount, gridUnit: 1 / gridDenominator };
+  // A chained pair is measured against its current pulse, not the entry clock.
+  // Preserve any relative phase offset without retaining historical clock factors.
+  const pairGridUnit = cycleSteps / (sourceBeats * newBeats);
+  const [, phaseDivisions] = fraction(((m?.origin ?? 0) - (m?.sourceOrigin ?? 0)) / pairGridUnit);
+  const chained = (m?.direction ?? 0) > 0;
+  const gridCount = chained ? sourceBeats * newBeats * phaseDivisions : Math.max(1, Math.round(cycleSteps * gridDenominator));
+  const result = { sourceSteps, newSteps, cycleSteps, sourceBeats, newBeats, gridCount, gridUnit: chained ? cycleSteps / gridCount : 1 / gridDenominator };
   relationshipCache.set(study, result);
   return result;
 }
@@ -234,6 +241,11 @@ export function reverseModulation(study: RiffCycleStudy, preview = false): RiffC
   const m=study.modulation;
   if(!m?.adopted) return study;
   const pair=modulationRelationship(study);
+  const grid = currentModulationGrid(study);
+  const reverseCount = pair.sourceSteps / grid.stepSteps;
+  const exactReverse = Math.abs(reverseCount - Math.round(reverseCount)) < 1e-8;
+  const nextPulseSteps = exactReverse ? pair.sourceSteps
+    : Math.max(1, Math.min(RIFF_MAX_STEP_COUNT, Math.round(reverseCount))) * grid.stepSteps;
   const period=riffPeriod(study), origin=m.sourceOrigin ?? 0;
   const indexAt=(position:number)=>Array.from({length:study.riff.stepCount},(_,i)=>i)
     .find(i=>Math.abs((m.riffGrid ? m.riffGrid.origin+i*m.riffGrid.stepSteps : riffStepPosition(study,i)*period)-((position%period)+period)%period)<1e-8);
@@ -241,11 +253,11 @@ export function reverseModulation(study: RiffCycleStudy, preview = false): RiffC
     showReferenceRing:m.previous?.showReferenceRing ?? true,referenceSoundEnabled:m.previous?.referenceSoundEnabled ?? true,backbeatSoundEnabled:m.previous?.backbeatSoundEnabled ?? false};
   return {...study,modulation:{...m,entry,adopted:false,preview,origin,sourceOrigin:m.origin,beatValue:4,groupingSubdivision:currentModulationGrid(study).subdivision,
     start:indexAt(origin) ?? m.start,end:indexAt(origin+pair.sourceSteps) ?? m.end,
-    pulseSteps:pair.sourceSteps,
+    pulseSteps:nextPulseSteps,
     sourceMeter:{numerator:study.reference.numerator,denominator:study.reference.denominator,quarterSteps:pair.newSteps},
     sourceVoice:m.newVoice ?? 'new',newVoice:m.sourceVoice ?? 'source',
     sourceSoundEnabled:m.newSoundEnabled,newSoundEnabled:m.sourceSoundEnabled,
-    direction:(m.direction ?? 0)+1,proposalKind:'reverse',
+    direction:(m.direction ?? 0)+1,proposalKind:exactReverse ? 'reverse' : 'custom',
   }};
 }
 export function nextModulationBpm(study: RiffCycleStudy): number {

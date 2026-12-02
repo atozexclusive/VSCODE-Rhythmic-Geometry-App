@@ -28,7 +28,17 @@ export default function CanvasEditorDialog({ title, color, colorControl, headerA
     });
     return () => {
       cancelAnimationFrame(frame);
-      window.scrollTo({ left: previousX, top: previousY, behavior: 'instant' });
+      // Restore after the dialog and its focus/layout updates have been removed.
+      // Mobile browser scroll anchoring can override a synchronous cleanup scroll.
+      requestAnimationFrame(() => {
+        if (document.querySelector('[data-mobile-mode-editor="true"]')) return;
+        window.scrollTo({ left: previousX, top: previousY, behavior: 'instant' });
+        requestAnimationFrame(() => {
+          if (!document.querySelector('[data-mobile-mode-editor="true"]')) {
+            window.scrollTo({ left: previousX, top: previousY, behavior: 'instant' });
+          }
+        });
+      });
     };
   }, [embedded, mobileCompact, guideMode]);
   return <CloseCanvasEditorContext.Provider value={onClose}>

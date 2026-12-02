@@ -3,7 +3,7 @@ import { buildRiffCycleMidiFile } from '../src/lib/riffCycleMidi.ts';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createRiffCycleStudy, getReferenceStepsPerSecond, cloneRiffCycleStudy } from '../src/lib/riffCycleStudy.ts';
-import { chooseModulationSpan, modulationBpm, adoptModulation, modulationEvents, canAdoptModulation, undoModulation, modulationRelationship, modulationShapeLayout, modulationClickEvents, modulationPlaybackStage, modulationRiffBloom } from '../src/lib/riffModulation.ts';
+import { keepModulationRiffTiming, reverseModulation, currentModulationStepCount, chooseModulationSteps, fitModulationRiff, chooseModulationSpan, modulationBpm, adoptModulation, modulationEvents, canAdoptModulation, undoModulation, modulationRelationship, modulationShapeLayout, modulationClickEvents, modulationPlaybackStage, modulationRiffBloom } from '../src/lib/riffModulation.ts';
 import { startRiffMorph, setRiffMorphLevel } from '../src/lib/riffMorph.ts';
 
 function fixture() {
@@ -69,7 +69,7 @@ test('saved modulation reconstructs with the same clock and selected duration', 
 });
 
 test('MIDI uses the adopted tempo with a steady quarter pulse and preserved riff durations', () => {
-  const source=fixture(); const adopted=adoptModulation(chooseModulationSpan(source,0,3));
+  const source=fixture(); const adopted=adoptModulation(keepModulationRiffTiming(chooseModulationSpan(source,0,3)));
   const bytes=buildRiffCycleMidiFile(adopted);
   const view=new DataView(bytes.buffer,bytes.byteOffset,bytes.byteLength);
   const tracks:Array<{name:string; notes:number[]; hits:Array<{tick:number;note:number}>; tempo?:number}>=[];
@@ -258,4 +258,41 @@ test('opening Modulate preserves reference metronome volume and its mute setting
   const muted=chooseModulationSpan({...initial,referenceSoundEnabled:false},0,3);
   assert.equal(muted.modulation?.sourceSoundEnabled,false);
   assert.deepEqual(modulationClickEvents(muted,-1e-6,4),[]);
+});
+
+
+test('chained adoption carries sixteenth fitting onto the new pulse and preserves seven steps', () => {
+  const first = fitModulationRiff(adoptModulation(chooseModulationSpan(fixture(),0,3)),16);
+  const proposal = chooseModulationSteps(first,5);
+  const pair = modulationRelationship(proposal);
+  assert.equal(pair.gridCount,20);
+  assert.equal(pair.sourceBeats,5);
+  assert.equal(pair.newBeats,4);
+  const next = adoptModulation(proposal);
+  assert.equal(next.riff.stepCount,7);
+  assert.equal(next.modulation!.riffGrid!.subdivision,16);
+  assert.equal(next.modulation!.riffGrid!.stepSteps,next.modulation!.pulseSteps/4);
+  assert.notEqual(next.modulation!.riffGrid!.stepSteps,first.modulation!.riffGrid!.stepSteps);
+});
+
+
+test('keep timing reverse preview uses whole current subdivisions instead of fractional old beats', () => {
+  const adopted = adoptModulation(keepModulationRiffTiming(chooseModulationSpan(fixture(),0,3)));
+  const next = reverseModulation(adopted,true);
+  assert.equal(currentModulationStepCount(next),5);
+  assert.equal(next.modulation!.proposalKind,'custom');
+  assert.equal(next.modulation!.riffGrid,undefined);
+  assert.equal(next.reference.bpm,adopted.reference.bpm);
+  assert.deepEqual(next.riff,adopted.riff);
+});
+
+
+test('sixteenth fitting defaults on and Keep timing remains available after chained adoption', () => {
+  const first=adoptModulation(chooseModulationSpan(fixture(),0,3));
+  assert.equal(first.modulation!.riffGrid!.subdivision,16);
+  const next=adoptModulation(chooseModulationSteps(first,5));
+  const kept=keepModulationRiffTiming(next);
+  assert.equal(kept.modulation!.riffGrid,undefined);
+  assert.equal(kept.modulation!.keepRiffTiming,true);
+  assert.equal(adoptModulation(chooseModulationSteps(kept,3)).modulation!.riffGrid,undefined);
 });

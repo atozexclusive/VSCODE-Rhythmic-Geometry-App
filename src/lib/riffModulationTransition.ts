@@ -18,7 +18,8 @@ export function createModulationTransition(study: RiffCycleStudy, subdivision = 
   };
   if (!canAdoptModulation(original)) return null;
   const both: RiffCycleStudy = { ...original, modulation: { ...original.modulation!, preview: true } };
-  const adopted = adoptModulation(both);
+  const adoptedPulse = adoptModulation(both);
+  const adopted = { ...adoptedPulse, modulation: { ...adoptedPulse.modulation!, riffGrid: both.modulation?.riffGrid } };
   const fitted = fitModulationRiff(adopted, subdivision);
   if (!fitted.modulation?.riffGrid) return null;
   const stageSteps = modulationRelationship(original).cycleSteps * 2;
