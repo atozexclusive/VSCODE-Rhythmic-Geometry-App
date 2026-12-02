@@ -439,3 +439,23 @@ test('reselecting the adopted subdivision does not create another proposal', () 
   assert.equal(regrouped.modulation?.adopted,false);
   assert.equal(canAdoptModulation(regrouped),true);
 });
+
+test('Same modulation prepares a new comparison without changing the current sound clock', () => {
+  let study = {...fixture(),playing:false};
+  study = adoptModulation(chooseModulationSteps(study,3));
+  for (let pass=0;pass<3;pass++) {
+    const reference = {...study.reference};
+    const riffGrid = {...study.modulation!.riffGrid!};
+    const pulse = study.modulation!.pulseSteps;
+    const next = nextModulationProposal(study);
+    assert.deepEqual(next.reference,reference);
+    assert.deepEqual(next.modulation?.riffGrid,riffGrid);
+    assert.equal(next.playing,false);
+    assert.equal(next.modulation?.preview,false);
+    assert.equal(next.modulation?.adopted,false);
+    assert.equal(modulationGroupingCount(next),3);
+    assert.equal(modulationRelationship(next).sourceSteps,pulse);
+    assert.ok(Math.abs(modulationBpm(next)-reference.bpm*4/3)<1e-8);
+    study = adoptModulation(next);
+  }
+});

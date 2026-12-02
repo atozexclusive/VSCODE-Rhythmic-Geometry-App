@@ -1,6 +1,6 @@
-import { ArrowRightToLine, CircleDot, Square, Check, SlidersHorizontal } from 'lucide-react';
+import { ArrowRightToLine, CircleDot, Square, Check, SlidersHorizontal, Repeat2 } from 'lucide-react';
 import { RIFF_MAX_STEP_COUNT, type RiffCycleStudy } from '../lib/riffCycleStudy';
-import { switchModulationPulse, toggleModulationPreview, canAdoptModulation, modulationActionBpm, modulationGroupingCount, modulationRiffSubdivisions, chooseModulationRiffSubdivision, chooseModulationSteps } from '../lib/riffModulation';
+import { switchModulationPulse, toggleModulationPreview, canAdoptModulation, modulationActionBpm, modulationGroupingCount, nextModulationProposal, modulationRiffSubdivisions, chooseModulationRiffSubdivision, chooseModulationSteps } from '../lib/riffModulation';
 
 import { Popover, PopoverTrigger, PopoverContent } from './ui/popover';
 import StepCountControl from './StepCountControl';
@@ -32,7 +32,7 @@ export default function ModulationCanvasActions({ study, onChange, disabled = fa
               {modulationRiffSubdivisions.map(option=><option key={option.value} value={option.value} className="bg-[#17171e]">{option.label}</option>)}
             </select>
           </label>
-          {needsChoice ? <p className="text-[9px] text-white/45">Choose notes or subdivision to continue.</p> : null}
+          {needsChoice ? <button type="button" onClick={()=>onChange(nextModulationProposal(study))} className="flex min-h-8 w-full items-center justify-center gap-2 rounded-lg border border-sky-300/20 bg-sky-300/[0.05] px-2 text-[11px] text-sky-200 hover:bg-sky-300/10"><Repeat2 size={14}/>Same modulation</button> : null}
         </fieldset>
       </PopoverContent>
     </Popover>

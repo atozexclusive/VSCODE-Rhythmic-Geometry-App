@@ -1,12 +1,12 @@
 import NoteValueGlyph from './NoteValueGlyph';
 import {DropdownMenu,DropdownMenuTrigger,DropdownMenuContent,DropdownMenuItem} from './ui/dropdown-menu';
 import { useEffect, useId, type ReactNode } from 'react';
-import { ArrowRightToLine, Check, Square, RotateCcw, LogOut, CircleHelp, ChevronDown } from 'lucide-react';
+import { ArrowRightToLine, Check, Repeat2, Square, RotateCcw, LogOut, CircleHelp, ChevronDown } from 'lucide-react';
 import './RiffModulationControls.css';
 import InstrumentActionButton from './InstrumentActionButton';
 import RiffModulationTransitionControls, { type ModulationTransitionControls } from './RiffModulationTransitionControls';
 import { RIFF_MAX_STEP_COUNT, type RiffCycleStudy } from '../lib/riffCycleStudy';
-import { switchModulationPulse, toggleModulationPreview, modulationActionBpm, modulationGroupingCount, canAdoptModulation, chooseModulationSpan, modulationPlaybackStage, exitModulation, chooseModulationRiffSubdivision, keepModulationRiffTiming, modulationRiffSubdivisions, resetModulation, chooseModulationSteps, modulationNoteName, modulationNoteEquation, normalizeModulationBeat } from '../lib/riffModulation';
+import { switchModulationPulse, toggleModulationPreview, modulationActionBpm, modulationGroupingCount, nextModulationProposal, canAdoptModulation, chooseModulationSpan, modulationPlaybackStage, exitModulation, chooseModulationRiffSubdivision, keepModulationRiffTiming, modulationRiffSubdivisions, resetModulation, chooseModulationSteps, modulationNoteName, modulationNoteEquation, normalizeModulationBeat } from '../lib/riffModulation';
 import { StudyShellButton } from './StudyInstrumentShell';
 
 export default function RiffModulationControls({ study, onChange, children, onOpenGuide, transition }: { study: RiffCycleStudy; onChange: (study: RiffCycleStudy) => void; children?: ReactNode; onOpenGuide?: () => void; transition?: ModulationTransitionControls }) {
@@ -37,7 +37,10 @@ export default function RiffModulationControls({ study, onChange, children, onOp
     <fieldset disabled={transition?.stage != null} className="min-w-0 space-y-2 disabled:opacity-65">
     <div className="space-y-2 rounded-xl border border-sky-400/20 bg-gradient-to-br from-sky-400/[0.07] to-[#111116]/70 p-2.5">
       <div className="grid grid-cols-[minmax(0,1fr)_auto_auto] items-baseline gap-x-3 gap-y-1.5">
-        <p className="col-span-2 text-[9px] font-medium leading-normal tracking-[0.02em] text-white/55">{needsChoice ? 'Change grouping or subdivision to modulate again' : 'Choose your new pulse'}</p>
+        <div className="col-span-2 flex flex-wrap items-center justify-between gap-1.5">
+          <p className="text-[9px] font-medium leading-normal tracking-[0.02em] text-white/55">{needsChoice ? 'Change grouping or subdivision, or repeat' : 'Choose your new pulse'}</p>
+          {needsChoice ? <button type="button" disabled={locked} onClick={()=>onChange(nextModulationProposal(study))} title="Use the current pulse as the reference and repeat this modulation" className="inline-flex min-h-7 items-center gap-1.5 rounded-lg border border-sky-300/20 bg-sky-300/[0.05] px-2 text-[9px] text-sky-200 hover:bg-sky-300/10 disabled:opacity-35"><Repeat2 size={12}/>Same modulation</button> : null}
+        </div>
         {onOpenGuide ? <button type="button" onClick={onOpenGuide} aria-label="Open Modulation guide" title="Modulation guide" className="col-start-3 row-span-2 row-start-1 inline-flex h-7 w-7 self-center items-center justify-center rounded-lg border border-sky-300/20 text-sky-200/75"><CircleHelp size={15}/></button> : null}
         <span className="min-w-0 text-[11px] leading-normal text-sky-200" title="These notes on the current grid become one new beat">{modulationNoteEquation(proposal)}</span>
         <output aria-live="polite" className="whitespace-nowrap font-mono text-[13px] leading-snug text-sky-200">{format(study.reference.bpm)} → {format(bpm)}<span className="ml-1 text-[8px] text-white/35">BPM</span></output>
