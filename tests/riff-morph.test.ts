@@ -95,3 +95,23 @@ test('automatic range travels out and back and holds each variation for its loop
  assert.deepEqual(Array.from({length:9},(_,i)=>morphAutomationLevel(i,0,2,1)),[0,1,2,1,0,1,2,1,0]);
  assert.deepEqual(Array.from({length:9},(_,i)=>morphAutomationLevel(i,0,2,2)),[0,0,1,1,2,2,1,1,0]);
 });
+
+test('block arrangement repeats A once, B twice, A once and loops',async()=>{
+ const {morphBlockEntryAt,applyMorphBlock,morphGroupCounts}=await import('../src/lib/riffMorph.ts');
+ const order=[{blockId:'A',repeats:1},{blockId:'B',repeats:2},{blockId:'A',repeats:1}];
+ assert.deepEqual(Array.from({length:8},(_,i)=>morphBlockEntryAt(order,i)),[0,1,1,2,0,1,1,2]);
+ const base=startRiffMorph(fixture());
+ const groups=base.morph!.groups.map((n,i)=>n+i+1);
+ const next=applyMorphBlock(base,groups);
+ assert.deepEqual(morphGroupCounts(next),groups);
+ assert.deepEqual(next.morph!.anchors,base.morph!.anchors);
+ assert.deepEqual(next.morph!.positions.filter((_,i)=>next.riff.accents[i]),base.morph!.anchors);
+ assert.equal(applyMorphBlock(base,[1]),base);
+});
+
+
+test('four repeats include the initial cycle, switching to B at boundary four',async()=>{
+ const {morphBlockEntryAt}=await import('../src/lib/riffMorph.ts');
+ const order=[{blockId:'A',repeats:4},{blockId:'B',repeats:2}];
+ assert.deepEqual(Array.from({length:7},(_,cycle)=>order[morphBlockEntryAt(order,cycle)].blockId),['A','A','A','A','B','B','A']);
+});

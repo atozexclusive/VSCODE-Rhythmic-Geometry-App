@@ -538,6 +538,8 @@ export default function RiffCycleCanvas({
   onToggleLandingAccent,
   className,
 }: RiffCycleCanvasProps) {
+  const morphPress=useRef<{index:number;x:number;y:number;timer:number;held:boolean}|null>(null);
+  useEffect(()=>()=>{if(morphPress.current)window.clearTimeout(morphPress.current.timer);},[]);
   const [editingMorphGroup,setEditingMorphGroup]=useState<number|null>(null);
   const [shapeEditorOpen, setShapeEditorOpen] = useState(false);
   const requestShapeEditor = useCallback(() => {
@@ -1803,12 +1805,14 @@ export default function RiffCycleCanvas({
       if (currentStudy.morph && !point.accented) {
         ctx.save();
         const emphasis = isSelected || isHovered;
-        ctx.fillStyle = point.active ? (attackRemaining > 0 ? activeRiffColor : 'rgba(210,220,235,0.65)') : 'rgba(210,220,235,0.2)';
+        const intensity=getVoiceImpactIntensity(attackRemaining);
+        ctx.fillStyle=point.active ? 'rgba(210,220,235,0.65)' : 'rgba(210,220,235,0.2)';
         ctx.shadowColor = activeRiffColor;
-        ctx.shadowBlur = point.active ? attackRemaining * 12 * glowMultiplier : 0;
+        ctx.shadowBlur = point.active ? intensity * 18 * glowMultiplier : 0;
         ctx.beginPath();
         ctx.arc(point.x, point.y, (emphasis ? 4.5 : 3.2) * nodeScale + attackRemaining, 0, TAU);
         ctx.fill();
+        if(point.active && intensity>0){ctx.globalAlpha=intensity;ctx.fillStyle=activeRiffColor;ctx.beginPath();ctx.arc(point.x,point.y,(emphasis?4.5:3.2)*nodeScale+intensity,0,TAU);ctx.fill();ctx.globalAlpha=1;}
         if (emphasis) {
           ctx.strokeStyle = activeRiffColor;
           ctx.lineWidth = 1;
@@ -3620,9 +3624,18 @@ export default function RiffCycleCanvas({
       }
 
       if (currentStudy.morph && hit?.stepIndex != null) {
-        onToggleAccent(hit.stepIndex);
-        onSelectStep(hit.stepIndex);
-        clearPointerPaint(event);
+        const index=hit.stepIndex;
+        if(morphPress.current)window.clearTimeout(morphPress.current.timer);
+        const press={index,x:event.clientX,y:event.clientY,timer:0,held:false};
+        if(currentStudy.riff.accents[index] && onSetMorphGroup){
+          press.timer=window.setTimeout(()=>{
+            if(morphPress.current!==press)return;
+            press.held=true;
+            const group=currentStudy.riff.accents.slice(0,index+1).filter(Boolean).length-1;
+            setEditingMorphGroup(group);
+          },380);
+        }
+        morphPress.current=press;canvas.setPointerCapture(event.pointerId);
         return;
       }
       if (voiceEditModeRef.current && onToggleVoiceSubdivision) {
@@ -3788,6 +3801,8 @@ export default function RiffCycleCanvas({
 
   const handlePointerMove = useCallback(
     (event: ReactPointerEvent<HTMLCanvasElement>) => {
+      if(morphPress.current && Math.hypot(event.clientX-morphPress.current.x,event.clientY-morphPress.current.y)>10){window.clearTimeout(morphPress.current.timer);morphPress.current=null;}
+
       const bodyPress = shapePress.current;
       if (bodyPress && bodyPress.pointerId === event.pointerId &&
           Math.hypot(event.clientX - bodyPress.x, event.clientY - bodyPress.y) > 10) {
@@ -3886,6 +3901,12 @@ export default function RiffCycleCanvas({
 
   const handlePointerUp = useCallback(
     (event: ReactPointerEvent<HTMLCanvasElement>) => {
+      const morphTap=morphPress.current;
+      if(morphTap){
+        window.clearTimeout(morphTap.timer);morphPress.current=null;
+        if(!morphTap.held && event.type!=='pointercancel' && Math.hypot(event.clientX-morphTap.x,event.clientY-morphTap.y)<=10)onToggleAccent(morphTap.index);
+        return;
+      }
       const bodyPress = shapePress.current;
       shapePress.current = null;
       if (bodyPress && bodyPress.pointerId === event.pointerId && event.type !== 'pointercancel' &&

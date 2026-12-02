@@ -28,6 +28,7 @@ type Props = {
   onTempo: (value: number) => void;
   onPlay: () => void;
   onRestart: () => void;
+  patternTitles?: Partial<Record<'random'|'random-plus'|'remix',string>>;
   onRandom: () => void;
   onRandomPlus: () => void;
   onRemix: () => void;
@@ -49,7 +50,7 @@ export default function DesktopTransport(p: Props) {
         ['random', 'Random', p.onRandom, false],
         ['random-plus', 'Random+', p.onRandomPlus, p.randomPlusLocked],
         ['remix', 'Remix', p.onRemix, p.remixLocked],
-      ] as const).map(([id,label,onClick,locked]) => <button key={id} type="button" aria-label={locked ? `${label} (Pro)` : label} title={label} onClick={onClick}
+      ] as const).map(([id,label,onClick,locked]) => <button key={id} type="button" aria-label={locked ? `${label} (Pro)` : label} title={p.patternTitles?.[id] ?? label} onClick={onClick}
         className="relative flex h-9 w-9 items-center justify-center rounded-full text-white/45 transition-colors hover:bg-white/[0.06] hover:text-white/75 active:bg-white/10">
         <PatternActionIcon action={id} size={14} />{locked ? <Lock size={7} className="absolute right-1.5 bottom-1.5 text-white/30" /> : null}</button>)}
     </div>

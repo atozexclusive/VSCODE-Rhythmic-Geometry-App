@@ -1,7 +1,8 @@
+import { MORPH_LESSONS } from './morphLessons';
 import { MODULATION_LESSONS } from './modulationLessons';
 import { transformationResetSteps, transformationProgress } from './riffTransformTiming';
 import type { RiffModulationState } from './riffModulation';
-import { riffStepPosition, stopRiffMorph, type RiffMorphState } from './riffMorph';
+import { startRiffMorph, riffStepPosition, stopRiffMorph, type RiffMorphState } from './riffMorph';
 import type { RootNote, ScaleName } from './audioEngine';
 import { RIFF_SCENE_CATALOG } from './sceneCatalog';
 import catalogScene0 from '../../public/scenes/art-of-dying.json' with { type: 'json' };
@@ -229,7 +230,7 @@ export interface RiffCyclePreset {
   name: string;
   description: string;
   pro?: boolean;
-  collection?: 'polyrhythm-breakdowns' | 'modulation-lessons';
+  collection?: 'polyrhythm-breakdowns' | 'modulation-lessons' | 'morph-lessons';
   sceneCategory?: 'songs' | 'exercises' | 'experiments';
   source?: { title: string; url: string };
   catalogTier?: 'free' | 'pro';
@@ -1189,7 +1190,7 @@ export function createRiffCycleStudy(
     description:
       overrides.description ??
       'A reference bar, a displaced phrase, and a controlled realignment.',
-    reference,
+    reference: overrides.morph && !overrides.modulation ? {...reference,bpm:Math.max(30,Math.min(300,overrides.reference?.bpm ?? reference.bpm))} : reference,
     riff,
     morph: overrides.morph,
     modulation: overrides.modulation,
@@ -2066,7 +2067,7 @@ export function toggleRiffAccent(study: RiffCycleStudy, stepIndex: number): Riff
     if (anchors.length < 2) return study;
     const count = study.riff.stepCount;
     const riff = {...study.riff,accents,activeSteps:study.riff.activeSteps.map((active,index)=>index===stepIndex && accents[index] ? true : active)};
-    return {...study,riff,morph:{...study.morph,level:0,
+    return {...study,riff,morph:{...study.morph,level:0,groupOffsets:undefined,auto:undefined,
       original:{...riff,activeSteps:[...riff.activeSteps],accents:[...accents]},
       anchors,groups:anchors.map((anchor,index)=>(anchors[(index+1)%anchors.length]-anchor+count)%count || count),
       positions:Array.from({length:count},(_,index)=>index),
@@ -3584,7 +3585,23 @@ export const RIFF_MODULATION_PRESETS: RiffCyclePreset[] = MODULATION_LESSONS.map
   };
 });
 
+export const RIFF_MORPH_PRESETS: RiffCyclePreset[] = MORPH_LESSONS.map(lesson=>{
+ const groups=lesson.groups[0];
+ const count=groups.reduce((a:number,b:number)=>a+b,0);
+ let offset=0;const anchors=groups.map(n=>{const start=offset;offset+=n;return start;});
+ const base=startRiffMorph(createRiffCycleStudy({name:lesson.name,description:lesson.description,
+   reference:createReferenceMeter({bpm:lesson.bpm,numerator:4,denominator:4,subdivision:16}),
+   riff:createRiffPhrase(count,{resetMode:'free',activeSteps:Array(count).fill(true),accents:Array.from({length:count},(_,i)=>anchors.includes(i))}),
+   playing:false,riffSequenceEnabled:false,landingEditEnabled:false,showPhraseFill:true,showPhraseGroupings:true,
+ }));
+ const blocks=lesson.groups.map((groups,index)=>({id:'ABCDEF'[index],groups:[...groups]}));
+ return {id:`morph-${lesson.id}`,name:lesson.name,description:lesson.description,collection:'morph-lessons',
+   study:{...base,morph:{...base.morph!,auto:{enabled:true,min:0,max:2,loops:1,blocks,
+     order:lesson.order.map((block,index)=>({blockId:blocks[block].id,repeats:lesson.repeats[index]}))}}}};
+});
+
 export const RIFF_CYCLE_PRESETS: RiffCyclePreset[] = [
+  ...RIFF_MORPH_PRESETS,
   ...RIFF_MODULATION_PRESETS,
   withPhraseMask(
     'default-riff',

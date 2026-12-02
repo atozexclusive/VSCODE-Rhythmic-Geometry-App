@@ -12,7 +12,7 @@ export interface RiffMorphState {
   level: number;
   subdivisionsEnabled?: boolean;
   groupOffsets?: number[];
-  auto?: { enabled: boolean; min: number; max: number; loops: number };
+  auto?: { enabled: boolean; min: number; max: number; loops: number; sequence?: number[]; blocks?: MorphBlock[]; order?: MorphBlockEntry[]; activeEntry?: number };
 }
 
 export function startRiffMorph(study: RiffCycleStudy): RiffCycleStudy {
@@ -23,7 +23,7 @@ export function startRiffMorph(study: RiffCycleStudy): RiffCycleStudy {
   const groups = anchors.map((a, i) => ((anchors[(i + 1) % anchors.length] - a + n) % n) || n);
   const { showReferenceRing, referenceSoundEnabled, backbeatSoundEnabled, subdivisionSoundEnabled, pulseLayerVisible, pulseLayerEnabled, viewMode, showPhraseBounds, showAlignmentMarkers, showPhraseGroupings } = study;
   const activeRiff = { ...study.riff, activeSteps: Array(n).fill(true), accents: [...study.riff.accents] };
-  return { ...study, riff: activeRiff, morph: {
+  return { ...study, reference:{...study.reference,bpm:Math.max(30,Math.min(300,study.reference.bpm))}, riff: activeRiff, morph: {
     original: { ...activeRiff, activeSteps: [...activeRiff.activeSteps], accents: [...activeRiff.accents] },
     entryRiff: study.riff.activeSteps.some(on => !on) ? { ...study.riff, activeSteps: [...study.riff.activeSteps], accents: [...study.riff.accents] } : undefined,
     settings: { showReferenceRing, referenceSoundEnabled, backbeatSoundEnabled, subdivisionSoundEnabled, pulseLayerVisible, pulseLayerEnabled, viewMode, showPhraseBounds, showAlignmentMarkers, showPhraseGroupings },
@@ -134,4 +134,19 @@ export function morphAutomationLevel(completedLoops:number,min:number,max:number
  const step=Math.floor(Math.max(0,completedLoops)/Math.max(1,loops));
  const phase=width ? step%(width*2):0;
  return low+(phase<=width?phase:width*2-phase);
+}
+
+export interface MorphBlock { id:string; groups:number[] }
+export interface MorphBlockEntry { blockId:string; repeats:number }
+export function morphBlockEntryAt(order:readonly MorphBlockEntry[],completedLoops:number):number {
+ const total=order.reduce((n,e)=>n+Math.max(1,e.repeats),0);
+ if(!total)return -1;
+ let offset=((completedLoops%total)+total)%total;
+ for(let i=0;i<order.length;i++){offset-=Math.max(1,order[i].repeats);if(offset<0)return i;}
+ return 0;
+}
+export function applyMorphBlock(study:RiffCycleStudy,groups:readonly number[]):RiffCycleStudy {
+ const m=study.morph;
+ if(!m || groups.length!==m.groups.length || groups.some(n=>!Number.isInteger(n)||n<1) || groups.reduce((a,b)=>a+b,0)>96 || groups.reduce((a,b)=>a+b,0)<3)return study;
+ return setRiffMorphLevel({...study,morph:{...m,groupOffsets:groups.map((n,i)=>n-m.groups[i]),level:0}},0);
 }

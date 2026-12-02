@@ -505,10 +505,11 @@ export default function RiffCycleSidebar({
   const firstSavedScene = savedScenes.find(scene => !scene.deletedAt);
   const sceneCategories: SceneCategory[] = [
     { id: 'saved', title: 'Saved Scenes', description: 'Your ideas, ready to revisit.', color: '#72F1B8', preview: firstSavedScene ? <RiffSceneThumbnail preset={{ ...firstSavedScene, id: `${firstSavedScene.id}-category-saved`, study: { ...firstSavedScene.study, riff: { ...firstSavedScene.study.riff, color: '#72F1B8' } } }} className="h-full w-full" /> : undefined },
-    { id: 'modulation', title: 'Modulation', description: 'Hear one pulse become another.', color: '#7FD7FF', preview: categoryPreview('modulation') },
     { id: 'songs', title: 'Songs', description: 'Explore rhythms from real music.', color: '#FF88C2', preview: categoryPreview('songs') },
     { id: 'exercises', title: 'Exercises', description: 'Build your rhythm skills.', color: '#7FD7FF', preview: categoryPreview('exercises') },
     { id: 'experiments', title: 'Experiments', description: 'Explore unusual rhythms and shapes.', color: '#B6A0FF', preview: categoryPreview('experiments') },
+    { id: 'morph', title: 'Morph', description: 'Explore evolving grouping blocks.', color: '#FFD166', preview: categoryPreview('morph') },
+    { id: 'modulation', title: 'Modulation', description: 'Hear one pulse become another.', color: '#7FD7FF', preview: categoryPreview('modulation') },
   ];
 
   useEffect(() => {
@@ -715,6 +716,7 @@ export default function RiffCycleSidebar({
                         style={{ color: 'rgba(255,255,255,0.48)' }}
                       >
                         {preset.description}
+                        {preset.collection === 'morph-lessons' ? <span className="mt-1 block text-amber-200/60">Press Play · blocks change on riff loops</span> : null}
                         {preset.collection === 'modulation-lessons' ? <span className="mt-1 block text-sky-200/60">Original → Both pulses → New pulse → Fitted riff</span> : null}
                       </div>
                     </div>
@@ -786,6 +788,7 @@ export default function RiffCycleSidebar({
                           </div>
                           <div className={`${isMobile ? "mt-1 text-[9px] leading-snug" : "mt-2 text-[11px] leading-relaxed"} text-white/46`}>
                             {preset.description}
+                        {preset.collection === 'morph-lessons' ? <span className="mt-1 block text-amber-200/60">Press Play · blocks change on riff loops</span> : null}
                         {preset.collection === 'modulation-lessons' ? <span className="mt-1 block text-sky-200/60">Original → Both pulses → New pulse → Fitted riff</span> : null}
                           </div>
                         </div>

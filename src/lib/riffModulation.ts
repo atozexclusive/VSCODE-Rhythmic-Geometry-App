@@ -19,7 +19,7 @@ export interface RiffModulationState {
   resetVersion?: number;
   direction?: number;
   proposalKind?: 'reverse' | 'custom';
-  entry?: { initialSpan?: { start: number; end: number; beatValue: 2 | 4 | 8 }; reference: RiffCycleStudy['reference']; showReferenceRing: boolean; referenceSoundEnabled: boolean; backbeatSoundEnabled: boolean };
+  entry?: { riff?: RiffCycleStudy['riff']; initialSpan?: { start: number; end: number; beatValue: 2 | 4 | 8 }; reference: RiffCycleStudy['reference']; showReferenceRing: boolean; referenceSoundEnabled: boolean; backbeatSoundEnabled: boolean };
   sourceOrigin?: number;
   sourceVoice?: ModulationPulseRole;
   newVoice?: ModulationPulseRole;
@@ -288,7 +288,7 @@ export function resetModulation(study: RiffCycleStudy): RiffCycleStudy {
   const m = study.modulation;
   if (!m?.entry) return study;
   const entry = m.entry;
-  const original = { ...study, reference: { ...entry.reference }, modulation: undefined,
+  const original = { ...study, riff: entry.riff ?? study.riff, reference: { ...entry.reference }, modulation: undefined,
     showReferenceRing: entry.showReferenceRing, referenceSoundEnabled: entry.referenceSoundEnabled,
     backbeatSoundEnabled: entry.backbeatSoundEnabled };
   const initial = entry.initialSpan;

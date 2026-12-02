@@ -13,6 +13,7 @@ interface Props {
   randomPlusLocked: boolean;
   remixLocked: boolean;
   onLocked: (feature: ProFeature) => void;
+  patternTitles?: Partial<Record<'random'|'random-plus'|'remix',string>>;
   onRandom: () => void;
   onRandomPlus: () => void;
   onRemix: () => void;
@@ -22,7 +23,7 @@ interface Props {
   children: ReactNode;
 }
 
-export default function QuickCanvasControls({ prefix, panel, onPanelChange, soundLocked, canvasLocked, randomPlusLocked, remixLocked, onLocked, onRandom, onRandomPlus, onRemix, headerAccessory, headerAccessoryInline = false, aboveLeftAccessory, children }: Props) {
+export default function QuickCanvasControls({ prefix, panel, onPanelChange, soundLocked, canvasLocked, randomPlusLocked, remixLocked, onLocked, onRandom, onRandomPlus, onRemix, headerAccessory, patternTitles, headerAccessoryInline = false, aboveLeftAccessory, children }: Props) {
   return <>
     {aboveLeftAccessory ? (
       <div className="absolute bottom-14 left-3 z-30">
@@ -34,7 +35,7 @@ export default function QuickCanvasControls({ prefix, panel, onPanelChange, soun
         { id: 'random', label: 'Random', icon: <PatternActionIcon action="random" />, locked: false, action: onRandom },
         { id: 'random-plus', label: 'Random+', icon: <PatternActionIcon action="random-plus" />, locked: randomPlusLocked, action: onRandomPlus },
         { id: 'remix', label: 'Remix', icon: <PatternActionIcon action="remix" />, locked: remixLocked, action: onRemix },
-      ].map(({ id, label, icon, locked, action }) => <button key={id} type="button" data-guide={`${prefix}-${id}`} aria-label={locked ? `${label} (Pro)` : label} title={label}
+      ].map(({ id, label, icon, locked, action }) => <button key={id} type="button" data-guide={`${prefix}-${id}`} aria-label={locked ? `${label} (Pro)` : label} title={patternTitles?.[id as 'random'|'random-plus'|'remix'] ?? label}
         className="relative flex h-9 w-9 items-center justify-center rounded-full text-white/45 transition-colors hover:bg-white/[0.06] hover:text-white/75 active:bg-white/10"
         onClick={() => { onPanelChange(null); action(); }}>{icon}{locked ? <Lock size={7} aria-hidden="true" className="absolute right-1.5 bottom-1.5 text-white/30" /> : null}</button>)}
     </div>

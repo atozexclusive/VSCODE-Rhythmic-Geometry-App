@@ -1,3 +1,4 @@
+import MorphBlockSequencer from './MorphBlockSequencer';
 import { chooseModulationSpan } from '../lib/riffModulation';
 import type { ReactNode } from 'react';
 import { ChevronDown, RotateCcw, SlidersHorizontal, Power, LogOut, CircleHelp } from 'lucide-react';
@@ -55,7 +56,9 @@ export default function RiffMorphControls({ study, onChange, timingControls, onO
         </DropdownMenu>
         </div>
       </div>
-      <output data-guide="morph-grouping" aria-label="Current morph grouping" aria-live="polite" title={grouping} className="block truncate rounded-lg border px-2 py-2 text-center text-[14px] font-mono font-semibold" style={{ color, background: `${color}12`, borderColor: `${color}30` }}>{grouping}</output>
+      <DropdownMenu><DropdownMenuTrigger asChild><button type="button" data-guide="morph-grouping" aria-label="Edit morph grouping" className="block w-full rounded-lg border px-2 py-2 text-center text-[14px] font-mono font-semibold" style={{color,background:`${color}12`,borderColor:`${color}30`}}>{grouping}<ChevronDown size={12} className="ml-2 inline opacity-50" /></button></DropdownMenuTrigger>
+        <DropdownMenuContent align="center" className="z-[190] flex gap-2 rounded-xl border-white/15 bg-[#181b24] p-3 text-white">{morphGroupCounts(study).map((count,index)=><label key={index} className="text-center text-[9px] text-white/50">Group {index+1}<input type="number" min="1" max="94" aria-label={`Morph group ${index+1} subdivisions`} value={count} onChange={event=>onChange(setMorphGroupCount(study,index,Number(event.target.value)))} className="mt-1 block w-14 rounded-lg border border-white/15 bg-white/5 p-2 text-center text-sm text-white" /></label>)}</DropdownMenuContent>
+      </DropdownMenu>
       <div data-guide="morph-density" className="instrument-actions">
         <InstrumentActionButton label="Contract" detail="−1 in each group" accent={color} icon={<MorphDensityGlyph expanded={false} />}
           aria-label="Contract morph" disabled={Math.min(...morphGroupCounts(study)) <= 1 || study.riff.stepCount - morph.groups.length < 3}
@@ -78,15 +81,8 @@ export default function RiffMorphControls({ study, onChange, timingControls, onO
       {locked ? <p className="text-[10px] text-white/40">Use a single riff with Ending and Overlay off.</p> : null}
     </div>}
 
-    {morph ? <details className={foldClass}>
-      <summary className="cursor-pointer px-3 py-2 text-[10px] text-white/65">Sculpt &amp; automate</summary>
-      <div className="space-y-2 border-t border-white/5 p-2">
-        <div className="grid grid-cols-3 gap-1">{morphGroupCounts(study).map((count,index)=><label key={index} className="rounded-lg border border-white/10 p-1 text-[9px] text-white/60">Group {index+1}<input type="number" min="1" max="94" aria-label={`Morph group ${index+1} subdivisions`} value={count} onChange={event=>onChange(setMorphGroupCount(study,index,Number(event.target.value)))} className="mt-1 w-full rounded bg-white/5 p-1 text-center text-white" /></label>)}</div>
-        <button type="button" aria-pressed={Boolean(morph.auto?.enabled)} className="w-full rounded-lg border border-white/15 px-2 py-2 text-[10px] text-white/75" onClick={()=>onChange({...study,morph:{...morph,auto:{min:0,max:2,loops:1,...morph.auto,enabled:!morph.auto?.enabled}}})}>Back &amp; forth · {morph.auto?.enabled?'On':'Off'}</button>
-        <div className="grid grid-cols-3 gap-1">{(['min','max','loops'] as const).map(key=><label key={key} className="text-[9px] text-white/50">{key==='loops'?'Loops each':key==='min'?'From level':'To level'}<input type="number" aria-label={`Auto Morph ${key}`} min={key==='loops'?1:0} max={key==='loops'?16:8} value={morph.auto?.[key] ?? (key==='max'?2:key==='loops'?1:0)} onChange={event=>{const value=Number(event.target.value);if(!Number.isInteger(value))return;onChange({...study,morph:{...morph,auto:{enabled:false,min:0,max:2,loops:1,...morph.auto,[key]:Math.max(key==='loops'?1:0,Math.min(key==='loops'?16:8,value))}}});}} className="mt-1 w-full rounded border border-white/10 bg-white/5 p-1 text-center text-white" /></label>)}</div>
-        <p className="text-[9px] text-white/40">Levels add subdivisions to every group. Changes land on loop boundaries; accents stay fixed.</p>
-      </div>
-    </details> : null}
+    {morph ? <MorphBlockSequencer study={study} onChange={onChange} /> : null}
+
     {timingControls ? <details className={foldClass}>
       <summary className="cursor-pointer px-3 py-2.5 text-[10px] text-white/65">Bar & restart</summary>
       <div className="space-y-2 border-t border-white/5 p-2">{timingControls}<p className="text-[9px] text-white/35">Bar restarts reset the riff and pulse clocks together. Free lets them continue.</p></div>

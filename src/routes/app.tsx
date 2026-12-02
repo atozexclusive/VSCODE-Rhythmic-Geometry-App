@@ -1,3 +1,4 @@
+import { randomizeRiffMode, modeRandomTitles } from '../lib/riffModeRandom';
 import { useMorphAutomation } from '../hooks/useMorphAutomation';
 import { setMorphGroupCount, stopRiffMorph } from '../lib/riffMorph';
 import RiffModulationControls from '../components/RiffModulationControls';
@@ -9763,8 +9764,8 @@ function OrbitalPolymeter() {
             updates.bpm == null
               ? current.reference.bpm
               : Math.max(
-                  RIFF_REFERENCE_TEMPO_MIN_BPM,
-                  Math.min(RIFF_REFERENCE_TEMPO_MAX_BPM, Math.round(updates.bpm)),
+                  current.morph && !current.modulation ? 30 : RIFF_REFERENCE_TEMPO_MIN_BPM,
+                  Math.min(current.morph && !current.modulation ? 300 : RIFF_REFERENCE_TEMPO_MAX_BPM, Math.round(updates.bpm)),
                 ),
           barCountForDisplay:
             updates.barCountForDisplay == null
@@ -10917,6 +10918,12 @@ function OrbitalPolymeter() {
   }, [effectivePlan, requireEditableRiffCycleStudy]);
 
   const handleRandomRiffCycleStudy = useCallback(() => {
+    if (riffCycleStudy.morph || riffCycleStudy.modulation) {
+      setRiffCycleStudy(current=>randomizeRiffMode(current,'random'));
+      setActiveRiffCyclePresetId(null);setActiveRiffCycleSavedSceneId(null);
+      setSelectedRiffCycleStep(null);
+      return;
+    }
     let nextStudy = createRandomRiffCycleStudy();
     if (!canUseProFeature(effectivePlan, 'riff-extended-patterns')) {
       for (let attempt = 0; attempt < 12 && !canUseFreeRiffStepCount(nextStudy.riff.stepCount); attempt += 1) {
@@ -10943,11 +10950,17 @@ function OrbitalPolymeter() {
     setSelectedRiffLandingSlot(null);
     setRiffMobileLanePage(0);
     setRiffCycleRestartToken((value) => value + 1);
-  }, [effectivePlan]);
+  }, [effectivePlan, riffCycleStudy.morph, riffCycleStudy.modulation]);
 
   const handleRemixRiffCycleStudy = useCallback(() => {
     if (!canUseProFeature(effectivePlan, 'remix')) {
       showProPrompt('remix');
+      return;
+    }
+    if (riffCycleStudy.morph || riffCycleStudy.modulation) {
+      setRiffCycleStudy(current=>randomizeRiffMode(current,'remix'));
+      setActiveRiffCyclePresetId(null);setActiveRiffCycleSavedSceneId(null);
+      setSelectedRiffCycleStep(null);
       return;
     }
     setRiffCycleStudy((current) => {
@@ -10971,11 +10984,17 @@ function OrbitalPolymeter() {
       return remixed;
     });
     setRiffCycleRestartToken((value) => value + 1);
-  }, [effectivePlan]);
+  }, [effectivePlan, riffCycleStudy.morph, riffCycleStudy.modulation]);
 
   const handleRandomPlusRiffCycleStudy = useCallback(() => {
     if (!canUseProFeature(effectivePlan, 'random-plus')) {
       showProPrompt('random-plus');
+      return;
+    }
+    if (riffCycleStudy.morph || riffCycleStudy.modulation) {
+      setRiffCycleStudy(current=>randomizeRiffMode(current,'random-plus'));
+      setActiveRiffCyclePresetId(null);setActiveRiffCycleSavedSceneId(null);
+      setSelectedRiffCycleStep(null);
       return;
     }
     setRiffCycleStudy((current) => ({
@@ -10995,7 +11014,7 @@ function OrbitalPolymeter() {
     setSelectedRiffLandingSlot(null);
     setRiffMobileLanePage(0);
     setRiffCycleRestartToken((value) => value + 1);
-  }, [effectivePlan]);
+  }, [effectivePlan, riffCycleStudy.morph, riffCycleStudy.modulation]);
 
   const handleToggleFlowPlayback = useCallback(() => {
     resumeFlowAudio();
@@ -19938,7 +19957,7 @@ function OrbitalPolymeter() {
               {mobileCanvasTapHint}
               <QuickCanvasControls
                 aboveLeftAccessory={riffCycleStudy.modulation || riffCycleStudy.morph ? <button type="button" className="flex min-h-7 items-center gap-1.5 rounded-lg border border-white/12 bg-[#17171e]/80 px-2.5 py-1 text-[10px] text-white/70 backdrop-blur-md hover:bg-white/10" onClick={() => { setRiffCanvasQuickPanel(null); handleRiffMorphChange(riffCycleStudy.modulation ? exitModulation(riffCycleStudy) : stopRiffMorph(riffCycleStudy)); }}><span aria-hidden="true">↪</span> Exit {riffCycleStudy.modulation ? 'Modulate' : 'Morph'}</button> : undefined}
-                prefix="riff-mobile" panel={riffCanvasQuickPanel} onPanelChange={setRiffCanvasQuickPanel}
+                patternTitles={modeRandomTitles(Boolean(riffCycleStudy.modulation),Boolean(riffCycleStudy.morph))} prefix="riff-mobile" panel={riffCanvasQuickPanel} onPanelChange={setRiffCanvasQuickPanel}
                 soundLocked={soundEditingLocked} canvasLocked={canvasOptionsLocked} randomPlusLocked={randomPlusLocked} remixLocked={remixLocked}
                 onLocked={openProPrompt}
                 onRandom={() => { handleRandomRiffCycleStudy(); recordTutorialEvent('riff-random'); }}
@@ -20578,8 +20597,8 @@ function OrbitalPolymeter() {
                     </div>
                     <input
                       type="range"
-                      min={RIFF_REFERENCE_TEMPO_MIN_BPM}
-                      max={RIFF_REFERENCE_TEMPO_MAX_BPM}
+                      min={riffCycleStudy.morph && !riffCycleStudy.modulation ? 30 : RIFF_REFERENCE_TEMPO_MIN_BPM}
+                      max={riffCycleStudy.morph && !riffCycleStudy.modulation ? 300 : RIFF_REFERENCE_TEMPO_MAX_BPM}
                       step="1"
                       value={riffCycleStudy.reference.bpm}
                       onChange={(event) =>
@@ -20608,8 +20627,8 @@ function OrbitalPolymeter() {
                     <div className="w-12 shrink-0 text-right">
                       <EditableTempoValue
                         value={riffCycleStudy.reference.bpm}
-                        min={RIFF_REFERENCE_TEMPO_MIN_BPM}
-                        max={RIFF_REFERENCE_TEMPO_MAX_BPM}
+                        min={riffCycleStudy.morph && !riffCycleStudy.modulation ? 30 : RIFF_REFERENCE_TEMPO_MIN_BPM}
+                        max={riffCycleStudy.morph && !riffCycleStudy.modulation ? 300 : RIFF_REFERENCE_TEMPO_MAX_BPM}
                         onCommit={(bpm) => handleUpdateRiffReference({ bpm })}
                         className="text-[13px]"
                         ariaLabel="Type exact riff tempo"
@@ -22519,8 +22538,8 @@ function OrbitalPolymeter() {
                 </div>
                 <input
                   type="range"
-                  min={RIFF_REFERENCE_TEMPO_MIN_BPM}
-                  max={RIFF_REFERENCE_TEMPO_MAX_BPM}
+                  min={riffCycleStudy.morph && !riffCycleStudy.modulation ? 30 : RIFF_REFERENCE_TEMPO_MIN_BPM}
+                  max={riffCycleStudy.morph && !riffCycleStudy.modulation ? 300 : RIFF_REFERENCE_TEMPO_MAX_BPM}
                   step="1"
                   value={riffCycleStudy.reference.bpm}
                   onChange={(event) =>
@@ -22535,8 +22554,8 @@ function OrbitalPolymeter() {
                 <div className="w-12 shrink-0 text-right">
                   <EditableTempoValue
                     value={riffCycleStudy.reference.bpm}
-                    min={RIFF_REFERENCE_TEMPO_MIN_BPM}
-                    max={RIFF_REFERENCE_TEMPO_MAX_BPM}
+                    min={riffCycleStudy.morph && !riffCycleStudy.modulation ? 30 : RIFF_REFERENCE_TEMPO_MIN_BPM}
+                    max={riffCycleStudy.morph && !riffCycleStudy.modulation ? 300 : RIFF_REFERENCE_TEMPO_MAX_BPM}
                     onCommit={(bpm) => handleUpdateRiffReference({ bpm })}
                     className="text-[14px]"
                     ariaLabel="Type exact riff tempo"
@@ -23505,7 +23524,7 @@ function OrbitalPolymeter() {
                       </div>
                     </StudyShellPanel>
                   ) : null}</div>
-<DesktopTransport mode="riff" tempo={riffCycleStudy.reference.bpm} min={RIFF_REFERENCE_TEMPO_MIN_BPM} max={RIFF_REFERENCE_TEMPO_MAX_BPM} tempoLabel={riffTempoUnitLabel} onTempo={bpm => handleUpdateRiffReference({ bpm })} playing={riffCycleStudy.playing} muted={!riffCycleStudy.soundEnabled}
+<DesktopTransport patternTitles={modeRandomTitles(Boolean(riffCycleStudy.modulation),Boolean(riffCycleStudy.morph))} mode="riff" tempo={riffCycleStudy.reference.bpm} min={riffCycleStudy.morph && !riffCycleStudy.modulation ? 30 : RIFF_REFERENCE_TEMPO_MIN_BPM} max={riffCycleStudy.morph && !riffCycleStudy.modulation ? 300 : RIFF_REFERENCE_TEMPO_MAX_BPM} tempoLabel={riffTempoUnitLabel} onTempo={bpm => handleUpdateRiffReference({ bpm })} playing={riffCycleStudy.playing} muted={!riffCycleStudy.soundEnabled}
  onPlay={handleToggleRiffCyclePlayback} onRestart={handleResetRiffCycleStudy} onRandom={handleRandomRiffCycleStudy} onRandomPlus={handleRandomPlusRiffCycleStudy} onRemix={handleRemixRiffCycleStudy} randomPlusLocked={randomPlusLocked} remixLocked={remixLocked}
  onAudio={() => setRiffAudioPanelOpen(open => !open)} onFullscreen={handleTogglePresentation} onGuide={handleToggleHelpGuide} onMenu={() => setSidebarOpen(true)} />
           </div>
