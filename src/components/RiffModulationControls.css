@@ -73,3 +73,6 @@
   [aria-label="Modulate editor"] > fieldset > div:first-child > * + * { margin-top:4px; }
   [data-mobile-mode-editor] [aria-label="Modulate editor"] > details > summary { min-height:24px;padding-block:4px; }
 }
+.riff-timing-choice { height:28px;max-width:62%;min-width:0; }
+.riff-timing-choice > span { overflow:hidden;text-overflow:ellipsis;white-space:nowrap; }
+@media(max-width:767px){.riff-timing-choice { height:26px; }}

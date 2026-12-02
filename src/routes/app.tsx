@@ -41,7 +41,7 @@ import { getGuideViewport, getGuideDockLayout, getGuideHighlightHorizontalBounds
 import { Link, createFileRoute } from '@tanstack/react-router';
 import { useState, useCallback, useRef, useEffect, useMemo, type CSSProperties, type KeyboardEvent as ReactKeyboardEvent, type PointerEvent as ReactPointerEvent, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
-import { Copy, Pencil, Sparkles, Waves, AudioLines, ScanEye, PaintBucket, Hash, ChevronDown, ChevronLeft, ChevronRight, ChevronUp, CircleDot, CircleHelp, Contrast, Dice5, Eraser, FlipHorizontal2, Grid3X3, Layers3, Link2, Unlink2, Lock, Maximize2, Menu, Minimize2, Minus, MoreHorizontal, Music2, Palette, Pause, Play, Plus, RotateCcw, Shuffle, SlidersVertical, Trash2, Volume2, VolumeX, Zap } from 'lucide-react';
+import { Copy, Pencil, Sparkles, Waves, AudioLines, ScanEye, PaintBucket, Hash, ChevronDown, ChevronLeft, ChevronRight, ChevronUp, CircleDot, CircleHelp, Contrast, Dice5, Eraser, FlipHorizontal2, Grid3X3, Layers3, Link2, Unlink2, Lock, LogOut, Maximize2, Menu, Minimize2, Minus, MoreHorizontal, Music2, Palette, Pause, Play, Plus, RotateCcw, Shuffle, SlidersVertical, Trash2, Volume2, VolumeX, Zap } from 'lucide-react';
 import { toast } from 'sonner';
 import OrbitalCanvas from '../components/OrbitalCanvas';
 import OrbitSidebar from '../components/OrbitSidebar';
@@ -19956,7 +19956,7 @@ function OrbitalPolymeter() {
               />
               {mobileCanvasTapHint}
               <QuickCanvasControls
-                aboveLeftAccessory={riffCycleStudy.modulation || riffCycleStudy.morph ? <button type="button" className="flex min-h-7 items-center gap-1.5 rounded-lg border border-white/12 bg-[#17171e]/80 px-2.5 py-1 text-[10px] text-white/70 backdrop-blur-md hover:bg-white/10" onClick={() => { setRiffCanvasQuickPanel(null); handleRiffMorphChange(riffCycleStudy.modulation ? exitModulation(riffCycleStudy) : stopRiffMorph(riffCycleStudy)); }}><span aria-hidden="true">↪</span> Exit {riffCycleStudy.modulation ? 'Modulate' : 'Morph'}</button> : undefined}
+                aboveLeftAccessory={riffCycleStudy.modulation || riffCycleStudy.morph ? <button type="button" className="flex h-9 items-center gap-2 rounded-full border border-white/[0.05] bg-[#17171e]/40 px-3 text-[10px] text-white/45 backdrop-blur-md transition-colors hover:bg-white/[0.06] hover:text-white/75 active:bg-white/10" onClick={() => { setRiffCanvasQuickPanel(null); handleRiffMorphChange(riffCycleStudy.modulation ? exitModulation(riffCycleStudy) : stopRiffMorph(riffCycleStudy)); }}><LogOut size={15} strokeWidth={1.5} aria-hidden="true" /> Exit {riffCycleStudy.modulation ? 'Modulate' : 'Morph'}</button> : undefined}
                 patternTitles={modeRandomTitles(Boolean(riffCycleStudy.modulation),Boolean(riffCycleStudy.morph))} prefix="riff-mobile" panel={riffCanvasQuickPanel} onPanelChange={setRiffCanvasQuickPanel}
                 soundLocked={soundEditingLocked} canvasLocked={canvasOptionsLocked} randomPlusLocked={randomPlusLocked} remixLocked={remixLocked}
                 onLocked={openProPrompt}
