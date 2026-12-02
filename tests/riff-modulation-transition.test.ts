@@ -16,10 +16,10 @@ test('transition performs four audible stages without changing the riff pattern'
   const start = proposal();
   const saved = JSON.stringify(start);
   const plan = createModulationTransition(start,8)!;
-  assert.deepEqual(plan.stages.map(modulationPlaybackStage), ['original','preview','adopted','adopted']);
+  assert.deepEqual(plan.stages.map(modulationPlaybackStage), ['original','preview','implied','established']);
   assert.equal(plan.stageSteps, modulationRelationship(start).cycleSteps*4);
   assert.deepEqual(plan.stages.map((s,i) => [...new Set(modulationClickEvents(s,plan.stageBoundaries[i]-1e-6,plan.stageBoundaries[i]+12).map(e => e.role))]),
-    [['source'],['source','new'],['new'],['new']]);
+    [['source'],['source','new'],['new'],['source']]);
   for (const stage of plan.stages) {
     assert.equal(stage.riff.stepCount,7);
     assert.deepEqual(stage.riff.activeSteps,start.riff.activeSteps);
@@ -44,7 +44,8 @@ test('replaying an adopted relationship begins with its original tempo and keeps
   const adopted = adoptModulation(selected);
   const plan = createModulationTransition(adopted)!;
   assert.equal(plan.stages[0].reference.bpm,120);
-  assert.equal(plan.stages[2].reference.bpm,160);
+  assert.equal(plan.stages[2].reference.bpm,120);
+  assert.equal(plan.stages[3].reference.bpm,160);
   assert.equal(plan.stages[3].modulation?.riffGrid?.subdivision,16);
   assert.equal(adopted.reference.bpm,160);
 });
@@ -103,7 +104,7 @@ test('every stage opens with its active pulse on beat one',()=>{
  for(let i=0;i<4;i++){
   const boundary=plan.stageBoundaries[i];
   const events=modulationClickEvents(plan.stages[i],boundary-1e-6,boundary);
-  assert.ok(events.some(e=>e.role===(i>=2?'new':'source')));
+  assert.ok(events.some(e=>e.role===(i===2?'new':'source')));
   if(i===1)assert.ok(events.some(e=>e.role==='new'));
  }
 });

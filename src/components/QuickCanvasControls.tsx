@@ -21,14 +21,16 @@ interface Props {
   headerAccessoryInline?: boolean;
   aboveLeftAccessory?: ReactNode;
   aboveRightAccessory?: ReactNode;
+  centerAccessory?: ReactNode;
   children: ReactNode;
 }
 
-export default function QuickCanvasControls({ prefix, panel, onPanelChange, soundLocked, canvasLocked, randomPlusLocked, remixLocked, onLocked, onRandom, onRandomPlus, onRemix, headerAccessory, patternTitles, headerAccessoryInline = false, aboveLeftAccessory, aboveRightAccessory, children }: Props) {
+export default function QuickCanvasControls({ prefix, panel, onPanelChange, soundLocked, canvasLocked, randomPlusLocked, remixLocked, onLocked, onRandom, onRandomPlus, onRemix, headerAccessory, patternTitles, headerAccessoryInline = false, aboveLeftAccessory, aboveRightAccessory, centerAccessory, children }: Props) {
   return <>
+    {centerAccessory ? <div className="absolute bottom-14 left-1/2 z-30 -translate-x-1/2 min-[560px]:bottom-2">{centerAccessory}</div> : null}
     {aboveRightAccessory ? <div className="absolute bottom-14 right-3 z-30">{aboveRightAccessory}</div> : null}
     {aboveLeftAccessory ? (
-      <div className="absolute bottom-14 left-3 z-30">
+      <div className={centerAccessory ? "absolute bottom-[104px] left-3 z-30 min-[560px]:bottom-14" : "absolute bottom-14 left-3 z-30"}>
         {aboveLeftAccessory}
       </div>
     ) : null}

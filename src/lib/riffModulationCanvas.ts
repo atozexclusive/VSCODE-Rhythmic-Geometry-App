@@ -58,8 +58,8 @@ export function drawRiffModulationGeometry(ctx: CanvasRenderingContext2D, study:
     ctx.restore();
   };
   const stage = modulationPlaybackStage(study);
-  const sourceLive = stage !== 'adopted' && study.playing;
-  const newLive = stage !== 'original' && study.playing;
+  const sourceLive = (stage === 'original' || stage === 'preview' || stage === 'established') && study.playing;
+  const newLive = (stage === 'preview' || stage === 'implied' || stage === 'adopted') && study.playing;
   ctx.save(); ctx.lineJoin = 'round'; ctx.lineCap = 'round'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
   const gridStride = Math.max(1, Math.ceil(relation.gridCount / 96));
   for (let i = 0; i < relation.gridCount; i += gridStride) {
@@ -84,8 +84,8 @@ export function drawRiffModulationGeometry(ctx: CanvasRenderingContext2D, study:
     const age = (progress-last)/getReferenceStepsPerSecond(study.reference)*1000;
     const remaining = study.pulseLayerVisible && animate && study.playing && last >= 0 ? impactRemaining(age,REFERENCE_BEAT_FLASH_DURATION) : 0;
     if (remaining > 0) {
-      for (const radius of [m.adopted ? newRadius : sourceRadius]) {
-        drawSubdivisionImpact(phase,radius,remaining,m.adopted ? newColor : sourceColor);
+      for (const radius of [(m.adopted || m.implied) ? newRadius : sourceRadius]) {
+        drawSubdivisionImpact(phase,radius,remaining,(m.adopted || m.implied) ? newColor : sourceColor);
       }
     }
   }
@@ -129,11 +129,11 @@ export function drawRiffModulationGeometry(ctx: CanvasRenderingContext2D, study:
     }
     ctx.globalAlpha=1;
   };
-  drawPulse(relation.sourceBeats,relation.sourceSteps,m.sourceOrigin ?? 0,sourceRadius,m.sourceVoice === 'new' ? CYAN : '#cbd5e1',stage === 'preview' ? .65 : layout.sourceOpacity,!m.adopted,sourceLive);
-  drawPulse(relation.newBeats,relation.newSteps,m.origin,newRadius,stage === 'original' ? '#94a3b8' : m.newVoice === 'source' ? '#cbd5e1' : CYAN,stage === 'original' ? .17 : .9,stage !== 'original',newLive);
+  drawPulse(relation.sourceBeats,relation.sourceSteps,m.sourceOrigin ?? 0,sourceRadius,m.sourceVoice === 'new' ? CYAN : '#cbd5e1',stage === 'implied' ? .17 : stage === 'preview' ? .65 : layout.sourceOpacity,!m.adopted,sourceLive);
+  drawPulse(relation.newBeats,relation.newSteps,m.origin,newRadius,(stage === 'original' || stage === 'established') ? '#94a3b8' : m.newVoice === 'source' ? '#cbd5e1' : CYAN,(stage === 'original' || stage === 'established') ? .17 : .9,stage !== 'original' && stage !== 'established',newLive);
   // Adoption promotes the new pulse grouping; preview alone shows both.
   if (study.showPhraseGroupings) {
-    for (const useNew of stage === 'preview' ? [false,true] : [m.adopted]) {
+    for (const useNew of stage === 'preview' ? [false,true] : [m.adopted || Boolean(m.implied)]) {
     const count = useNew ? relation.newBeats : relation.sourceBeats;
     const interval = useNew ? relation.newSteps : relation.sourceSteps;
     const origin = useNew ? m.origin : (m.sourceOrigin ?? 0);

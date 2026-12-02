@@ -4,7 +4,7 @@ import { buildRiffCycleMidiFile } from '../src/lib/riffCycleMidi.ts';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createRiffCycleStudy, getReferenceStepsPerSecond, cloneRiffCycleStudy } from '../src/lib/riffCycleStudy.ts';
-import { chooseModulationRiffSubdivision, modulationNoteEquation, modulationSubdivisionEvents, keepModulationRiffTiming, toggleModulationPreview, switchModulationPulse, modulationActionBpm, modulationGroupingCount, nextModulationProposal, reverseModulation, currentModulationStepCount, chooseModulationSteps, fitModulationRiff, chooseModulationSpan, modulationBpm, adoptModulation, modulationEvents, canAdoptModulation, undoModulation, modulationRelationship, modulationShapeLayout, modulationClickEvents, modulationPlaybackStage, modulationRiffBloom } from '../src/lib/riffModulation.ts';
+import { chooseModulationRiffSubdivision, modulationNoteEquation, modulationSubdivisionEvents, implyModulation, establishModulationTempo, keepModulationRiffTiming, toggleModulationPreview, switchModulationPulse, modulationActionBpm, modulationGroupingCount, nextModulationProposal, reverseModulation, currentModulationStepCount, chooseModulationSteps, fitModulationRiff, chooseModulationSpan, modulationBpm, adoptModulation, modulationEvents, canAdoptModulation, undoModulation, modulationRelationship, modulationShapeLayout, modulationClickEvents, modulationPlaybackStage, modulationRiffBloom } from '../src/lib/riffModulation.ts';
 import { startRiffMorph, setRiffMorphLevel } from '../src/lib/riffMorph.ts';
 
 function fixture() {
@@ -458,4 +458,51 @@ test('Same modulation prepares a new comparison without changing the current sou
     assert.ok(Math.abs(modulationBpm(next)-reference.bpm*4/3)<1e-8);
     study = adoptModulation(next);
   }
+});
+
+test('Preview, Imply and Adopt Tempo separate perception from committing the base clock', () => {
+  const draft = chooseModulationSteps(fixture(),3);
+  const pair = modulationRelationship(draft);
+  const preview = toggleModulationPreview(draft);
+  assert.deepEqual(preview.reference,draft.reference);
+  assert.deepEqual(preview.riff,draft.riff);
+  const implied = implyModulation(preview);
+  assert.equal(modulationPlaybackStage(implied),'implied');
+  assert.equal(modulationPlaybackStage(cloneRiffCycleStudy(implied)),'implied');
+  assert.deepEqual(implied.reference,draft.reference);
+  assert.deepEqual(implied.riff,draft.riff);
+  assert.deepEqual(implied.modulation?.riffGrid,draft.modulation?.riffGrid);
+  assert.deepEqual(modulationRelationship(implied),pair);
+  assert.ok(modulationClickEvents(implied,-1e-6,12).every(e=>e.role==='new'));
+  const committed = establishModulationTempo(implied);
+  assert.equal(committed.reference.bpm,160);
+  assert.equal(modulationPlaybackStage(committed),'established');
+  assert.equal(committed.modulation?.tempoEstablished,true);
+  assert.equal(modulationPlaybackStage(cloneRiffCycleStudy(committed)),'established');
+  assert.equal(canAdoptModulation(committed),false);
+  assert.equal(modulationRelationship(committed).sourceSteps,3);
+  assert.equal(modulationRelationship(committed).sourceBeats,3);
+  assert.equal(modulationRelationship(committed).gridCount,pair.gridCount);
+  assert.ok(modulationClickEvents(committed,-1e-6,12).every(e=>e.role==='source'));
+  assert.equal(committed.modulation?.riffGrid?.stepSteps,.75);
+  assert.deepEqual(committed.riff.activeSteps,draft.riff.activeSteps);
+  assert.equal(establishModulationTempo(draft),draft);
+  const next=nextModulationProposal(committed);
+  assert.equal(next.modulation?.tempoEstablished,false);
+  assert.equal(next.reference.bpm,160);
+});
+
+test('Overlap and Imply can begin another layer immediately after Adopt Tempo', () => {
+  const committed = establishModulationTempo(implyModulation(chooseModulationSteps(fixture(),3)));
+  const overlap = toggleModulationPreview(committed);
+  assert.equal(modulationPlaybackStage(overlap),'preview');
+  assert.equal(overlap.reference.bpm,160);
+  assert.equal(overlap.modulation?.tempoEstablished,false);
+  assert.equal(modulationGroupingCount(overlap),3);
+  const implied = implyModulation(committed);
+  assert.equal(modulationPlaybackStage(implied),'implied');
+  assert.equal(implied.reference.bpm,160);
+  assert.equal(implied.modulation?.tempoEstablished,false);
+  const second = establishModulationTempo(implied);
+  assert.ok(Math.abs(second.reference.bpm-160*4/3)<1e-8);
 });

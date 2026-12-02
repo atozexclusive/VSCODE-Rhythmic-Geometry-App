@@ -1,6 +1,7 @@
-import { ArrowRightToLine, CircleDot, Square, Check, SlidersHorizontal, Repeat2 } from 'lucide-react';
+import ModulationActionGlyph from './ModulationActionGlyph';
+import { Check, SlidersHorizontal, RotateCcw } from 'lucide-react';
 import { RIFF_MAX_STEP_COUNT, type RiffCycleStudy } from '../lib/riffCycleStudy';
-import { switchModulationPulse, toggleModulationPreview, canAdoptModulation, modulationActionBpm, modulationGroupingCount, nextModulationProposal, modulationRiffSubdivisions, chooseModulationRiffSubdivision, chooseModulationSteps } from '../lib/riffModulation';
+import { implyModulation, establishModulationTempo, toggleModulationPreview, canAdoptModulation, modulationActionBpm, modulationGroupingCount, resetModulation, modulationRiffSubdivisions, chooseModulationRiffSubdivision, chooseModulationSteps } from '../lib/riffModulation';
 
 import { Popover, PopoverTrigger, PopoverContent } from './ui/popover';
 import StepCountControl from './StepCountControl';
@@ -13,7 +14,7 @@ export default function ModulationCanvasActions({ study, onChange, disabled = fa
   if (!m) return null;
   const proposal = study;
   const locked = disabled || study.riffSequenceEnabled || study.landingEditEnabled || study.overlay.enabled;
-  const needsChoice = m.adopted;
+  const needsChoice = Boolean(m.adopted || m.tempoEstablished);
   const count = modulationGroupingCount(study);
   const subdivision = m.keepRiffTiming ? (m.groupingSubdivision ?? study.reference.subdivision) : (m.riffGrid?.subdivision ?? m.groupingSubdivision ?? study.reference.subdivision);
   const buttonClass = 'flex h-9 min-w-0 flex-1 items-center justify-center gap-1 rounded-full px-0.5 text-[9px] transition-colors hover:bg-white/[0.06] focus-visible:outline-2 focus-visible:outline-sky-300 disabled:opacity-35';
@@ -32,21 +33,25 @@ export default function ModulationCanvasActions({ study, onChange, disabled = fa
               {modulationRiffSubdivisions.map(option=><option key={option.value} value={option.value} className="bg-[#17171e]">{option.label}</option>)}
             </select>
           </label>
-          {needsChoice ? <button type="button" onClick={()=>onChange(nextModulationProposal(study))} className="flex min-h-8 w-full items-center justify-center gap-2 rounded-lg border border-sky-300/20 bg-sky-300/[0.05] px-2 text-[11px] text-sky-200 hover:bg-sky-300/10"><Repeat2 size={14}/>Same modulation</button> : null}
+          <button type="button" onClick={()=>onChange(resetModulation(study))} title="Restore the starting tempo, pulse and riff timing" className="flex min-h-8 w-full items-center justify-center gap-2 rounded-lg border border-white/10 bg-white/[0.025] px-2 text-[11px] text-white/70 hover:bg-white/[0.06]">
+            <RotateCcw size={14} className="text-sky-300"/>Original
+          </button>
         </fieldset>
       </PopoverContent>
     </Popover>
-    <div role="group" aria-label="Canvas modulation actions" className="flex w-[118px] items-center gap-0.5">
-    <button type="button" className={buttonClass} aria-label={m.preview ? 'Stop preview' : 'Preview both pulses'} aria-pressed={m.preview} disabled={locked || needsChoice}
-      title={needsChoice ? 'Change grouping or subdivision in Modulate to preview again' : m.preview ? 'Return to current pulse' : 'Hear both pulses'}
+    <div role="group" aria-label="Canvas modulation actions" className="flex w-[220px] items-center gap-0.5">
+    <button type="button" className={buttonClass} aria-label={m.preview ? 'Stop overlap' : 'Overlap both pulses'} aria-pressed={m.preview} disabled={locked}
+      title={m.preview ? 'Return to current pulse' : 'Hear both pulses'}
       onClick={() => onChange(toggleModulationPreview(proposal))}>
-      {m.preview ? <Square size={12} className="text-sky-300" /> : <CircleDot size={12} className="text-sky-300" />}Preview
+      <span className="text-sky-300"><ModulationActionGlyph action="overlap" size={16}/></span>Overlap
     </button>
+    <span className="h-4 w-px shrink-0 bg-white/10" aria-hidden="true" />
+    <button type="button" className={buttonClass} disabled={locked} aria-pressed={Boolean(m.implied)} onClick={()=>onChange(implyModulation(study))} title="Hear the inner pulse without changing tempo"><span className="text-sky-300"><ModulationActionGlyph action="imply" size={16}/></span>Imply</button>
     <span className="h-4 w-px bg-white/10" aria-hidden="true" />
-    <button type="button" className={buttonClass} disabled={locked || needsChoice || !canAdoptModulation(proposal)}
-      title={needsChoice ? 'Adopted · change grouping or subdivision to modulate again' : `Use ${Number(modulationActionBpm(proposal).toFixed(2))} BPM`}
-      onClick={() => onChange(switchModulationPulse(proposal))}>
-      {needsChoice ? <Check size={12} className="text-sky-300" /> : <ArrowRightToLine size={12} className="text-sky-300" />}{needsChoice ? 'Adopted' : 'Adopt'}
+    <button type="button" className={buttonClass} disabled={locked || needsChoice || !m.implied || !canAdoptModulation(proposal)}
+      title={needsChoice ? 'Tempo adopted · overlap or imply to continue' : `Use ${Number(modulationActionBpm(proposal).toFixed(2))} BPM`}
+      onClick={() => onChange(establishModulationTempo(proposal))}>
+      {needsChoice ? <Check size={12} className="text-sky-300" /> : <span className="text-sky-300"><ModulationActionGlyph action="adopt" size={16}/></span>}{needsChoice ? 'Adopted' : 'Adopt Tempo'}
     </button>
     </div>
   </div>;

@@ -22,7 +22,7 @@ export default function RiffModulationTransitionControls({ transition, subdivisi
   return <section aria-label="Modulation transition" className="space-y-2 rounded-xl border border-sky-300/15 bg-sky-300/[.025] p-2">
     {stage === null ? <>
       <div className="instrument-actions !grid-cols-1">
-        <InstrumentActionButton density="compact" label="Play transition" detail="Original → Both → New → Fitted" accent="#7dd3fc"
+        <InstrumentActionButton density="compact" label="Play transition" detail="Original → Overlap → Imply → Adopt Tempo" accent="#7dd3fc"
           aria-label="Play modulation transition" disabled={disabled} onClick={() => play(fit)} icon={<Play size={17} />} />
       </div>
       <div className="flex items-center justify-between gap-2 text-[9px] text-white/40">

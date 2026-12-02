@@ -1,7 +1,7 @@
 import type { RiffCycleStudy } from './riffCycleStudy';
-import { adoptModulation, canAdoptModulation, fitModulationRiff, modulationRelationship } from './riffModulation';
+import { implyModulation, establishModulationTempo, canAdoptModulation, modulationRelationship } from './riffModulation';
 
-export const MODULATION_TRANSITION_STAGES = ['Original', 'Both pulses', 'New pulse', 'Fitted riff'] as const;
+export const MODULATION_TRANSITION_STAGES = ['Original', 'Overlap', 'Imply', 'Adopt Tempo'] as const;
 
 /** A temporary performance in the same source-clock units as the audio engine. */
 export function createModulationTransition(study: RiffCycleStudy, subdivision = 16) {
@@ -13,14 +13,15 @@ export function createModulationTransition(study: RiffCycleStudy, subdivision = 
     reference: previous ? { ...study.reference, bpm: previous.bpm, clockScale: previous.clockScale } : study.reference,
     // A full shared cycle must be allowed to finish during this preview.
     riff: { ...study.riff, resetMode: 'free' },
-    modulation: { ...m, adopted: false, preview: false, riffGrid: m.adopted ? undefined : m.riffGrid,
+    modulation: { ...m, adopted: false, preview: false, implied: false, tempoEstablished: false, riffGrid: m.adopted ? undefined : m.riffGrid,
       origin: 0, sourceOrigin: 0, sourceSoundEnabled: true, newSoundEnabled: true },
   };
   if (!canAdoptModulation(original)) return null;
   const both: RiffCycleStudy = { ...original, modulation: { ...original.modulation!, preview: true } };
-  const adoptedPulse = adoptModulation(both);
-  const adopted = { ...adoptedPulse, modulation: { ...adoptedPulse.modulation!, riffGrid: both.modulation?.riffGrid } };
-  const fitted = fitModulationRiff(adopted, subdivision);
+  const implied = implyModulation(original);
+  const configured = {...implied,modulation:{...implied.modulation!,riffGrid:{subdivision:subdivision as 4|8|12|16|20|32,stepSteps:modulationRelationship(original).sourceSteps*4/subdivision,origin:0}}};
+  if (![4,8,12,16,20,32].includes(subdivision)) return null;
+  const fitted = establishModulationTempo(configured);
   if (!fitted.modulation?.riffGrid) return null;
   const relation = modulationRelationship(original);
   const stageSteps = relation.cycleSteps * 4;
@@ -28,7 +29,7 @@ export function createModulationTransition(study: RiffCycleStudy, subdivision = 
   const fittedStage: RiffCycleStudy = { ...fitted, modulation: { ...fitted.modulation,
     riffGrid: { ...fitted.modulation.riffGrid, origin: stageBoundaries[3] } } };
   return {
-    stages: [original,both,adopted,fittedStage],
+    stages: [original,both,implied,fittedStage],
     stageSteps,
     stageBoundaries,
     // Keep restores the user's restart policy after the uninterrupted preview.

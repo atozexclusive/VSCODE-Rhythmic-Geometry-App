@@ -9,6 +9,8 @@ export interface RiffModulationState {
   beatValue: 2 | 4 | 8;
   preview: boolean;
   adopted: boolean;
+  implied?: boolean;
+  tempoEstablished?: boolean;
   pulseSteps: number;
   groupingSubdivision?: RiffCycleSubdivision;
   origin: number;
@@ -80,7 +82,7 @@ export function chooseModulationSteps(study: RiffCycleStudy, steps: number, beat
   const base = study.modulation?.adopted ? reverseModulation(study)
     : study.modulation ? study : chooseModulationSpan(study,0,Math.min(3,study.riff.stepCount-1));
   if (!base.modulation) return study;
-  return { ...base, modulation: { ...base.modulation, beatValue, adopted: false, preview: false,
+  return { ...base, modulation: { ...base.modulation, beatValue, adopted: false, preview: false, implied: false, tempoEstablished: false,
     proposalKind: 'custom', groupingSubdivision:currentModulationGrid(study).subdivision, pulseSteps: steps * currentModulationGrid(study).stepSteps * beatValue / 4,
     origin: base.modulation.sourceOrigin ?? 0,
   } };
@@ -92,7 +94,7 @@ export function modulationBpm(study: RiffCycleStudy) {
 
 export function canAdoptModulation(study: RiffCycleStudy) {
   const bpm = modulationBpm(study);
-  return Boolean(study.modulation && !study.modulation.adopted && Number.isFinite(bpm) && bpm >= RIFF_REFERENCE_TEMPO_MIN_BPM && bpm <= RIFF_REFERENCE_TEMPO_MAX_BPM);
+  return Boolean(study.modulation && !study.modulation.adopted && !study.modulation.tempoEstablished && Number.isFinite(bpm) && bpm >= RIFF_REFERENCE_TEMPO_MIN_BPM && bpm <= RIFF_REFERENCE_TEMPO_MAX_BPM);
 }
 
 export const modulationRiffSubdivisions = [
@@ -128,7 +130,7 @@ export function fitModulationRiff(study: RiffCycleStudy, subdivision: number): R
 export function chooseModulationRiffSubdivision(study: RiffCycleStudy, subdivision: number): RiffCycleStudy {
   const m = study.modulation;
   if (!m) return study;
-  if (m.adopted && subdivision === (m.riffGrid?.subdivision ?? m.groupingSubdivision ?? study.reference.subdivision) && !m.keepRiffTiming) return study;
+  if ((m.adopted || m.tempoEstablished) && subdivision === (m.riffGrid?.subdivision ?? m.groupingSubdivision ?? study.reference.subdivision) && !m.keepRiffTiming) return study;
   // Selecting a note value exits Keep timing and updates both the proposal and riff.
   return chooseModulationSubdivision({...study,modulation:{...m,keepRiffTiming:false}},subdivision);
 }
@@ -143,14 +145,30 @@ export function adoptModulation(study: RiffCycleStudy): RiffCycleStudy {
   const bpm = modulationBpm(study);
   const fitSubdivision = study.modulation!.keepRiffTiming ? undefined : (study.modulation!.riffGrid?.subdivision ?? 16);
   return { ...study, reference: { ...study.reference, bpm, clockScale: (study.reference.clockScale ?? 1) * study.reference.bpm / bpm },
-    modulation: { ...study.modulation!, riffGrid: fitSubdivision ? { subdivision: fitSubdivision, stepSteps: study.modulation!.pulseSteps * 4 / fitSubdivision, origin: study.modulation!.origin } : undefined, adopted: true, preview: false, previous: { numerator: study.reference.numerator, denominator: study.reference.denominator, bpm: study.reference.bpm, clockScale: study.reference.clockScale, showReferenceRing: study.showReferenceRing, referenceSoundEnabled: study.referenceSoundEnabled, backbeatSoundEnabled: study.backbeatSoundEnabled } },
+    modulation: { ...study.modulation!, riffGrid: fitSubdivision ? { subdivision: fitSubdivision, stepSteps: study.modulation!.pulseSteps * 4 / fitSubdivision, origin: study.modulation!.origin } : undefined, adopted: true, preview: false, implied: false, tempoEstablished: false, previous: { numerator: study.reference.numerator, denominator: study.reference.denominator, bpm: study.reference.bpm, clockScale: study.reference.clockScale, showReferenceRing: study.showReferenceRing, referenceSoundEnabled: study.referenceSoundEnabled, backbeatSoundEnabled: study.backbeatSoundEnabled } },
     showReferenceRing: false, referenceSoundEnabled: false, backbeatSoundEnabled: false };
+}
+
+/** Perceive the proposed pulse without changing the base clock or riff. */
+export function implyModulation(study: RiffCycleStudy): RiffCycleStudy {
+  const base = study.modulation?.tempoEstablished || study.modulation?.adopted ? nextModulationProposal(study) : study;
+  const m = base.modulation;
+  if (!m) return study;
+  return {...base,playing:true,modulation:{...m,preview:false,implied:!m.implied}};
+}
+
+/** Commit the tempo, then establish it as the outer reference for the next comparison. */
+export function establishModulationTempo(study: RiffCycleStudy): RiffCycleStudy {
+  if (!study.modulation?.implied || !canAdoptModulation(study)) return study;
+  const next = nextModulationProposal(adoptModulation(study));
+  return {...next,modulation:{...next.modulation!,preview:false,implied:false,tempoEstablished:true}};
 }
 
 /** Preview never rebases the pair or moves its grid. */
 export function toggleModulationPreview(study: RiffCycleStudy): RiffCycleStudy {
-  const m = study.modulation;
-  return m ? {...study,playing:true,modulation:{...m,preview:!m.preview}} : study;
+  const base = study.modulation?.tempoEstablished ? nextModulationProposal(study) : study;
+  const m = base.modulation;
+  return m ? {...base,playing:true,modulation:{...m,preview:!m.preview}} : study;
 }
 
 /** Switch the leading pulse within the existing relationship. */
@@ -181,7 +199,7 @@ export function modulationGroupingCount(study: RiffCycleStudy): number {
 /** Continuous pulse events in source-clock units; never restart at a riff boundary. */
 export function modulationEvents(study: RiffCycleStudy, after: number, through: number): number[] {
   const m = study.modulation;
-  if (!m || !(m.preview || m.adopted) || !(m.pulseSteps > 0) || !Number.isFinite(m.pulseSteps) || through < after) return [];
+  if (!m || !(m.preview || m.adopted || m.implied) || !(m.pulseSteps > 0) || !Number.isFinite(m.pulseSteps) || through < after) return [];
   return transformationEvents(study,after,through,m.pulseSteps,[m.origin]).map(e=>e.time);
 }
 
@@ -243,8 +261,8 @@ export function modulationShapeLayout(promotion: number) {
 }
 
 export type ModulationPulseRole = 'source' | 'new';
-export function modulationPlaybackStage(study: RiffCycleStudy): 'original' | 'preview' | 'adopted' {
-  return study.modulation?.preview ? 'preview' : study.modulation?.adopted ? 'adopted' : 'original';
+export function modulationPlaybackStage(study: RiffCycleStudy): 'original' | 'preview' | 'implied' | 'established' | 'adopted' {
+  return study.modulation?.preview ? 'preview' : study.modulation?.implied ? 'implied' : study.modulation?.tempoEstablished ? 'established' : study.modulation?.adopted ? 'adopted' : 'original';
 }
 
 /** Original + riff, both pulses in preview, then only the adopted pulse. */
@@ -253,11 +271,11 @@ export function modulationClickEvents(study: RiffCycleStudy, after: number, thro
   const events: Array<{ time: number; role: ModulationPulseRole; voice: ModulationPulseRole; gain: number }> = [];
   if (!m || through < after) return events;
   const stage = modulationPlaybackStage(study);
-  if (stage !== 'adopted' && m.sourceSoundEnabled !== false) {
+  if (stage !== 'adopted' && stage !== 'implied' && m.sourceSoundEnabled !== false) {
     const interval = modulationRelationship(study).sourceSteps;
     for (const event of transformationEvents(study,after,through,interval,[m.sourceOrigin ?? 0])) events.push({ time:event.time, role:'source', voice:m.sourceVoice ?? 'source', gain:1 });
   }
-  if (stage !== 'original' && m.newSoundEnabled !== false) for (const time of modulationEvents(study, after, through)) events.push({ time, role: 'new', voice:m.newVoice ?? 'new', gain: 1 });
+  if (stage !== 'original' && stage !== 'established' && m.newSoundEnabled !== false) for (const time of modulationEvents(study, after, through)) events.push({ time, role: 'new', voice:m.newVoice ?? 'new', gain: 1 });
   return events.sort((a,b) => a.time-b.time);
 }
 
@@ -302,6 +320,7 @@ export function reverseModulation(study: RiffCycleStudy, preview = false): RiffC
 /** Continue with the selected count on the newly active grid, rather than proposing a reverse. */
 export function nextModulationProposal(study: RiffCycleStudy): RiffCycleStudy {
   const m = study.modulation;
+  if (m?.tempoEstablished) return chooseModulationSteps(study,modulationGroupingCount(study));
   if (!m?.adopted) return study;
   const sourceQuarter = modulationRelationship(study).sourceSteps;
   const subdivision = m.groupingSubdivision ?? study.reference.subdivision;
