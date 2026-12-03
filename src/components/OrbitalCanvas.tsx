@@ -1,4 +1,3 @@
-import { finalizeOrbitMp4, recordOrbitClip } from '../lib/orbitRecording';
 import { drawInterferenceOutline, INTERFERENCE_TRACE_WEIGHTS } from '../lib/orbitInterferenceOutline';
 import { drawOrbitTraceContours, invalidateOrbitTraceContours } from '../lib/orbitTraceContours';
 import { drawOrbitTraceAura, invalidateOrbitTraceAura } from '../lib/orbitTraceAura';
@@ -19,11 +18,10 @@ import {
   getOrbitCyclePulseCount,
   resetEngine,
   tick,
-  stepEngineByBeats,
   resonancePosition,
   resonancePositionAtBeats,
 } from '../lib/orbitalEngine';
-import { prepareOrbitExportAudioRecording, playResonanceBeep, warmOrbitAudio, type OrbitExportAudioRecording, type HarmonySettings } from '../lib/audioEngine';
+import { createOrbitExportAudioStream, playResonanceBeep, warmOrbitAudio, type HarmonySettings } from '../lib/audioEngine';
 import {
   normalizeInterferenceSettings,
   type GeometryMode,
@@ -207,7 +205,6 @@ const OrbitalCanvas = forwardRef<HTMLCanvasElement, OrbitalCanvasProps>(
     const presentationModeRef = useRef(presentationMode);
     const exportVideoSizeRef = useRef<{ width: number; height: number } | null>(null);
     const exportVideoActiveRef = useRef(false);
-    const exportPlaybackClockRef = useRef<(() => number) | null>(null);
     const exportStillActiveRef = useRef(false);
     const isMobileRef = useRef(isMobile);
     const hudVisibleRef = useRef(showHudStats);
@@ -692,7 +689,8 @@ const OrbitalCanvas = forwardRef<HTMLCanvasElement, OrbitalCanvasProps>(
           exportVideoActiveRef.current = true;
           forceUpdate((value) => value + 1);
           let stream: MediaStream | null = null;
-          let audioRecording: OrbitExportAudioRecording | null = null;
+          let audioStream: MediaStream | null = null;
+          let playbackStartTimer: number | undefined;
           try {
             const state = engineRef.current;
             const activeCountMode =
@@ -704,25 +702,14 @@ const OrbitalCanvas = forwardRef<HTMLCanvasElement, OrbitalCanvasProps>(
             bloomsRef.current = [];
             clearTraces();
             forceUpdate((value) => value + 1);
-            audioRecording = await prepareOrbitExportAudioRecording(
+            await prepareCanvasRecordingFrames();
+            audioStream = createOrbitExportAudioStream(
               state, harmonySettingsRef.current, durationSeconds,
               CANVAS_EXPORT_PREROLL_SECONDS, activeCountMode,
               { geometryMode: geometryModeRef.current, interferenceSettings: interferenceSettingsRef.current },
             );
-            // A paused warm-up never exercises the first impacts or trace
-            // compositing. Run those at export size before capturing anything.
-            state.playing = true;
-            state.lastTimestamp = -1;
-            await prepareCanvasRecordingFrames(600);
-            state.playing = false;
-            resetEngine(state);
-            bloomsRef.current = [];
-            clearTraces();
-            await prepareCanvasRecordingFrames();
-
             stream = addAudioToCanvasStream(
-              canvas.captureStream(CANVAS_RECORDING_FRAME_RATE),
-              audioRecording?.stream,
+              canvas.captureStream(CANVAS_RECORDING_FRAME_RATE), audioStream,
             );
             const recorder = new MediaRecorder(stream, {
               mimeType: recordingFormat.mimeType,
@@ -736,21 +723,18 @@ const OrbitalCanvas = forwardRef<HTMLCanvasElement, OrbitalCanvasProps>(
               }
             };
 
-            await recordOrbitClip(recorder, durationSeconds, () => {
-              const fallbackStart = performance.now() / 1000 + CANVAS_EXPORT_PREROLL_SECONDS;
-              audioRecording?.start();
-              // Rendering follows the monotonic frame clock, not a potentially
-              // suspended or discontinuous mobile audio-context clock.
-              exportPlaybackClockRef.current = () => performance.now() / 1000 - fallbackStart;
-            });
-            exportPlaybackClockRef.current = null;
+            const recordingPromise = recordMediaRecorderForDuration(recorder, durationSeconds);
+            playbackStartTimer = window.setTimeout(() => {
+              state.playing = true;
+              state.lastTimestamp = -1;
+              forceUpdate(value => value + 1);
+            }, CANVAS_EXPORT_PREROLL_SECONDS * 1000);
+            await recordingPromise;
             state.playing = false;
 
             const blob = new Blob(chunks, { type: recordingFormat.mimeType });
             const download = await prepareCanvasRecordingDownload(blob, recordingFormat);
-            const finalizedBlob = download.extension === 'mp4'
-              ? await finalizeOrbitMp4(download.blob, durationSeconds) : download.blob;
-            const url = URL.createObjectURL(finalizedBlob);
+            const url = URL.createObjectURL(download.blob);
             const timestamp = new Date().toISOString().replace(/[:.]/g, '-');
             const link = document.createElement('a');
             link.href = url;
@@ -760,8 +744,8 @@ const OrbitalCanvas = forwardRef<HTMLCanvasElement, OrbitalCanvasProps>(
             document.body.removeChild(link);
             window.setTimeout(() => URL.revokeObjectURL(url), 60_000);
           } finally {
-            exportPlaybackClockRef.current = null;
-            audioRecording?.stop();
+            window.clearTimeout(playbackStartTimer);
+            audioStream?.getTracks().forEach(track => track.stop());
             engineRef.current.lastTimestamp = -1;
             engineRef.current.playing = previousPlaying;
             stream?.getTracks().forEach((track) => track.stop());
@@ -1124,11 +1108,7 @@ const OrbitalCanvas = forwardRef<HTMLCanvasElement, OrbitalCanvasProps>(
         // Physics tick — returns triggers for every 12 o'clock crossing
         const audioReady = !state.playing || isExportRendering || warmOrbitAudio(state.orbits, harmonySettingsRef.current, state.speedMultiplier);
         if (!audioReady) state.lastTimestamp = timestamp;
-        const exportSeconds = exportPlaybackClockRef.current?.();
-        if (exportSeconds != null) state.playing = exportSeconds >= 0;
-        const triggers = exportSeconds != null
-          ? stepEngineByBeats(state, Math.max(0, exportSeconds) * (state.baseBPM / 60) * state.speedMultiplier - state.elapsedBeats, cx, cy, activeCountMode)
-          : audioReady ? tick(state, timestamp, cx, cy, activeCountMode) : [];
+        const triggers = audioReady ? tick(state, timestamp, cx, cy, activeCountMode) : [];
 
         // Process triggers — every single one gets audio + bloom
         for (const trig of triggers) {

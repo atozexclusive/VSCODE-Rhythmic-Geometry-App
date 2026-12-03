@@ -740,3 +740,56 @@ export function stopAllAudio(): void {
   currentTriggerRate = 0;
   lastAudibleTriggerByVoice.clear();
 }
+
+export function createOrbitExportAudioStream(
+  state: EngineState,
+  harmony: HarmonySettings,
+  durationSeconds: number,
+  prerollSeconds = 0,
+  countMode?: OrbitCountMode,
+  options: OrbitAudioExportOptions = {},
+): MediaStream | null {
+  const ctx = getAudioContext();
+  if (typeof ctx.createMediaStreamDestination !== 'function') return null;
+  if (ctx.state === 'suspended') void ctx.resume().catch(() => {});
+  const destination = ctx.createMediaStreamDestination();
+  const soundPalette = normalizeOrbitSoundPalette(harmony.soundPalette);
+  // New programs use the same gain and limiter for speakers and exports.
+  // Leave the existing programs' export path intact.
+  let exportOutput: AudioNode = destination;
+  if (isOrbitDesignedInstrument(soundPalette)) {
+    const gain = ctx.createGain();
+    gain.gain.value = MASTER_GAIN_CEILING;
+    const limiter = ctx.createDynamicsCompressor();
+    limiter.threshold.value = -20; limiter.knee.value = 24; limiter.ratio.value = 12;
+    limiter.attack.value = 0.001; limiter.release.value = 0.08;
+    gain.connect(limiter); limiter.connect(destination);
+    exportOutput = gain;
+  }
+  const target = { context: ctx, destination: exportOutput };
+  const plans = getOrbitAudioExportPlan(state, countMode, options);
+  // Warm the shared mixer before setting the start clock.
+  plans.forEach(({ orbit, orbitIndex }) => getOrbitVoiceOutput(ctx, exportOutput, { ...orbit, orbitIndex, reverbAmount: getOrbitReverbAmount(harmony) }, isOrbitDesignedInstrument(soundPalette)));
+  const totalRate = plans.reduce((sum, plan) => sum + 1 / plan.secondsPerHit, 0);
+  const instrumentSpeed = isOrbitDesignedInstrument(soundPalette) ? Math.max(state.speedMultiplier, totalRate / 12) : state.speedMultiplier;
+  if (isOrbitDesignedInstrument(soundPalette)) {
+    const palette = soundPalette;
+    plans.forEach(({ orbit, orbitIndex }) => prepareOrbitInstrument(ctx, palette, voiceToFrequency({ ...orbit, orbitIndex, hitIndex: 0 }, harmony), instrumentSpeed));
+  }
+  const startTime = ctx.currentTime + 0.12 + Math.max(0, prerollSeconds);
+  const audibleDuration = Math.max(0, durationSeconds - Math.max(0, prerollSeconds));
+  // Match live audio's density ceiling without losing an entire orbit's voice.
+  const minGap = totalRate >= EXTREME_TRIGGER_RATE ? 0.024
+    : totalRate >= VERY_DENSE_TRIGGER_RATE ? 0.014 : totalRate >= DENSE_TRIGGER_RATE ? 0.007 : 0;
+  for (const {orbit,orbitIndex,secondsPerHit} of plans) {
+    const stride=Math.max(1,Math.ceil(minGap/secondsPerHit));
+    for(let hitIndex=0;hitIndex*secondsPerHit<audibleDuration;hitIndex+=stride) {
+      scheduleResonanceBeep({
+        orbitIndex,hitIndex,pulseCount:orbit.pulseCount,radius:orbit.radius,color:orbit.color,
+        harmonyDegree:orbit.harmonyDegree,harmonyRegister:orbit.harmonyRegister,
+        volume:orbit.volume,reverbAmount:orbit.reverbAmount,soundEnabled:orbit.soundEnabled,
+      },harmony,0.12*getTriggerRateGain(totalRate),instrumentSpeed,startTime+hitIndex*secondsPerHit,target);
+    }
+  }
+  return destination.stream;
+}

@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createOrbit, DEFAULT_ORBITS } from '../src/lib/orbitalEngine';
-import { playResonanceBeep, updateOrbitAudioMix, prepareOrbitExportAudioRecording, DEFAULT_HARMONY_SETTINGS } from '../src/lib/audioEngine';
+import { createOrbitExportAudioStream, playResonanceBeep, updateOrbitAudioMix, prepareOrbitExportAudioRecording, DEFAULT_HARMONY_SETTINGS } from '../src/lib/audioEngine';
 
 class Param {
   value = 1;
@@ -132,5 +132,23 @@ test('Orbit export waits for encoder readiness and shares its audio clock with m
   } finally {
     Context.current.state = 'closed';
     Object.assign(globalThis, { AudioContext: originalContext });
+  }
+});
+
+
+test('shared-style Orbit export schedules the full selected clip before recording', () => {
+  const originalContext = globalThis.AudioContext;
+  Object.assign(globalThis, { AudioContext: Context });
+  try {
+    const orbit = createOrbit({ ...DEFAULT_ORBITS[0], pulseCount: 1 });
+    const stream = createOrbitExportAudioStream({ orbits:[orbit],playing:false,speedMultiplier:1,elapsedBeats:0,lastTimestamp:-1,baseBPM:120 },DEFAULT_HARMONY_SETTINGS,8,1);
+    assert.ok(stream);
+    const times=Context.current.oscillators.map(node=>node.startedAt);
+    assert.ok(times.length>3);
+    assert.ok(Math.min(...times)>=1.12);
+    assert.ok(Math.max(...times)>7 && Math.max(...times)<8.12);
+  } finally {
+    Context.current.state='closed';
+    Object.assign(globalThis,{AudioContext:originalContext});
   }
 });
