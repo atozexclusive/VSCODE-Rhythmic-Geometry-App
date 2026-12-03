@@ -1,3 +1,4 @@
+import { resetMobileOpeningScroll } from '../lib/mobileOpeningScroll';
 import { randomizeRiffMode, modeRandomTitles } from '../lib/riffModeRandom';
 import { useMorphAutomation } from '../hooks/useMorphAutomation';
 import { setMorphGroupCount, stopRiffMorph } from '../lib/riffMorph';
@@ -7939,6 +7940,12 @@ function OrbitalPolymeter() {
 
   const [appSurface, setAppSurface] = useState<AppSurface>(() => loadAppSurface(launchMode));
   const [sidebarOpen, setSidebarOpen] = useState(false);
+  const previousSidebarOpen = useRef(sidebarOpen);
+  useEffect(() => {
+    if (previousSidebarOpen.current && !sidebarOpen) resetMobileOpeningScroll();
+    previousSidebarOpen.current = sidebarOpen;
+  }, [sidebarOpen]);
+
   const [helpOpen, setHelpOpen] = useState(false);
   const [tutorialOpen, setTutorialOpen] = useState(false);
   const [beginnerGuideSeen, setBeginnerGuideSeen] = useState<BeginnerGuideSeenState>(() =>

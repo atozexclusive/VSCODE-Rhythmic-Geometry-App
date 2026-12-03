@@ -1,3 +1,4 @@
+import { resetMobileOpeningScroll } from '../lib/mobileOpeningScroll';
 import { createContext, useContext, useEffect, useRef, type ReactNode } from 'react';
 import { X } from 'lucide-react';
 import './CanvasEditorDialog.css';
@@ -17,28 +18,16 @@ export default function CanvasEditorDialog({ title, color, colorControl, headerA
     if (embedded) return;
     const previous = document.activeElement instanceof HTMLElement ? document.activeElement : null;
     dialogRef.current?.focus({ preventScroll: true });
-    return () => { if (previous?.isConnected) previous.focus({ preventScroll: true }); };
+    return () => { if (previous?.isConnected && !window.matchMedia('(max-width: 767px)').matches) previous.focus({ preventScroll: true }); };
   }, [embedded]);
   useEffect(() => {
     if (embedded || !mobileCompact || guideMode || !window.matchMedia('(max-width: 767px)').matches) return;
-    const previousX = window.scrollX;
-    const previousY = window.scrollY;
     const frame = requestAnimationFrame(() => {
       window.scrollTo({ top: document.documentElement.scrollHeight, behavior: 'instant' });
     });
     return () => {
       cancelAnimationFrame(frame);
-      // Restore after the dialog and its focus/layout updates have been removed.
-      // Mobile browser scroll anchoring can override a synchronous cleanup scroll.
-      requestAnimationFrame(() => {
-        if (document.querySelector('[data-mobile-mode-editor="true"]')) return;
-        window.scrollTo({ left: previousX, top: previousY, behavior: 'instant' });
-        requestAnimationFrame(() => {
-          if (!document.querySelector('[data-mobile-mode-editor="true"]')) {
-            window.scrollTo({ left: previousX, top: previousY, behavior: 'instant' });
-          }
-        });
-      });
+      resetMobileOpeningScroll();
     };
   }, [embedded, mobileCompact, guideMode]);
   return <CloseCanvasEditorContext.Provider value={onClose}>
