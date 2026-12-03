@@ -19,10 +19,6 @@ export default function MobileOpeningLayout({ children }: { children: ReactNode 
       }
     };
     measure();
-    // Each mode opens at its own top, rather than inheriting the previous
-    // mode's scroll position or the browser's canvas scroll anchor.
-    root.scrollTop = 0;
-    window.scrollTo({ top: 0, left: 0, behavior: 'instant' });
     const observer = new ResizeObserver(measure);
     observer.observe(playback);
     observer.observe(root);

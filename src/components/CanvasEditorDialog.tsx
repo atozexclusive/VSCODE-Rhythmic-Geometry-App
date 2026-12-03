@@ -1,4 +1,5 @@
-import { resetMobileOpeningScroll } from '../lib/mobileOpeningScroll';
+import MobileOverlayLayer from './MobileOverlayLayer';
+import { useIsMobile } from '../hooks/use-mobile';
 import { createContext, useContext, useEffect, useRef, type ReactNode } from 'react';
 import { X } from 'lucide-react';
 import './CanvasEditorDialog.css';
@@ -13,6 +14,7 @@ export default function CanvasEditorDialog({ title, color, colorControl, headerA
   title: string; color: string; colorControl?: ReactNode; headerActions?: ReactNode;
   onClose: () => void; children: ReactNode;
 }) {
+  const isMobile = useIsMobile();
   const dialogRef = useRef<HTMLDivElement>(null);
   useEffect(() => {
     if (embedded) return;
@@ -27,10 +29,9 @@ export default function CanvasEditorDialog({ title, color, colorControl, headerA
     });
     return () => {
       cancelAnimationFrame(frame);
-      resetMobileOpeningScroll();
     };
   }, [embedded, mobileCompact, guideMode]);
-  return <CloseCanvasEditorContext.Provider value={onClose}>
+  return <MobileOverlayLayer enabled={!embedded && mobileCompact && isMobile} layer={150}><CloseCanvasEditorContext.Provider value={onClose}>
     <div data-canvas-editor-backdrop={embedded ? undefined : true} data-mobile-mode-editor={!embedded && mobileCompact ? true : undefined} className={embedded ? undefined : "fixed inset-0 z-[150] flex items-end justify-end bg-black/10 p-3 pb-24 sm:p-6"} onPointerDown={event => { if (!embedded && event.target === event.currentTarget) onClose(); }}>
       <div ref={dialogRef} data-canvas-editor-dialog={embedded ? undefined : true} data-canvas-editor-inline={embedded ? true : undefined} data-guide={embedded ? undefined : "canvas-editor-dialog"} tabIndex={embedded ? undefined : -1} role={embedded ? "region" : "dialog"} aria-modal={embedded ? undefined : !guideMode} aria-label={title}
         style={embedded ? undefined : { borderColor: `${color}30`, boxShadow: `0 0 0 1px ${color}0b inset, 0 20px 60px #0007` }}
@@ -51,5 +52,5 @@ export default function CanvasEditorDialog({ title, color, colorControl, headerA
         {children}
       </div>
     </div>
-  </CloseCanvasEditorContext.Provider>;
+  </CloseCanvasEditorContext.Provider></MobileOverlayLayer>;
 }

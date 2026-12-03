@@ -1,3 +1,4 @@
+import MobileOverlayLayer from './MobileOverlayLayer';
 import MenuTabSymbol from './MenuTabSymbol';
 import ModeSwitcher from './ModeSwitcher';
 import SymmetrySceneLibrary from './SymmetrySceneLibrary';
@@ -396,7 +397,7 @@ export default function OrbitSidebar({
   }, [activeTab]);
 
   return (
-    <>
+    <MobileOverlayLayer enabled={isMobile}>
       {/* Overlay */}
       {isOpen && (
         <div
@@ -1604,6 +1605,6 @@ export default function OrbitSidebar({
           box-shadow: 0 0 6px currentColor;
         }
       `}</style>
-    </>
+    </MobileOverlayLayer>
   );
 }

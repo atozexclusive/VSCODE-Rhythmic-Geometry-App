@@ -11,7 +11,7 @@ type Session = {
 
 export function useModulationTransition(study: RiffCycleStudy, active: boolean,
   playback: MutableRefObject<{ referenceProgress: number }>,
-  onChange: (study: RiffCycleStudy) => void, onRestart: () => void) {
+  onChange: (study: RiffCycleStudy) => void, onRestart: () => void, suspended = false) {
   const session = useRef<Session | null>(null);
   const latest = useRef({ study, onChange, onRestart });
   latest.current = { study, onChange, onRestart };
@@ -48,6 +48,7 @@ export function useModulationTransition(study: RiffCycleStudy, active: boolean,
   }, []);
 
   useEffect(() => {
+    if (suspended) return;
     if (!active) { stop(); return; }
     if (stage === null || stage === 4) return;
     let frame = 0;
@@ -71,7 +72,7 @@ export function useModulationTransition(study: RiffCycleStudy, active: boolean,
     };
     frame = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(frame);
-  }, [active, playback, stop, stage]);
+  }, [active, playback, stop, stage, suspended]);
 
-  return { stage, play, stop, keep };
+  return { stage, play, stop, keep, getExportPlan: () => session.current?.plan ?? null };
 }

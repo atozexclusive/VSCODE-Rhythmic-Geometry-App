@@ -1,3 +1,4 @@
+import type { ModulationExportSequence } from './modulationSequenceExport';
 import { morphSequenceEvents } from './morphSequence';
 import { modulationSubdivisionEvents, modulationClickEvents, type ModulationPulseRole } from './riffModulation';
 import { transformedRiffEvents } from './riffTransformTiming';
@@ -595,6 +596,7 @@ export function createRiffCycleExportAudioStream(
   durationSeconds: number,
   prerollSeconds = 0,
   displaySettings?: CanvasDisplaySettings,
+  modulationSequence?: ModulationExportSequence | null,
 ): MediaStream | null {
   const context = getAudioContext();
   if (!context || typeof context.createMediaStreamDestination !== 'function') {
@@ -614,6 +616,23 @@ export function createRiffCycleExportAudioStream(
   const scheduleStartTime = context.currentTime + 0.12 + Math.max(0, prerollSeconds);
   const stepsPerSecond = getReferenceStepsPerSecond(study.morph ? { ...study.morph.reference, bpm: study.reference.bpm, clockScale: study.reference.clockScale } : study.reference);
   const totalSteps = Math.ceil(Math.max(0, durationSeconds - Math.max(0, prerollSeconds)) * stepsPerSecond) + 1;
+
+  if (modulationSequence) {
+    modulationSequence.stages.forEach((stage,index)=>{
+      const after = modulationSequence.boundaries[index] - 1e-6;
+      const through = modulationSequence.boundaries[index+1] - 1e-6;
+      const at = (time:number) => scheduleStartTime + time/modulationSequence.rate;
+      if (!stage.soundEnabled) return;
+      if (!stage.modulation?.hideRiff && stage.riff.soundEnabled) {
+        for (const event of transformedRiffEvents(stage,after,through)) {
+          triggerRiffPulse({frequency:stage.riff.pitchHz,gain:stage.riff.gain,accented:event.accented,phraseIndex:event.index,sound:stage.soundSettings,atTime:at(event.time),target});
+        }
+      }
+      for (const time of modulationSubdivisionEvents(stage,after,through)) triggerSubdivisionPulse(stage.soundSettings,stage.subdivisionGain,at(time),target);
+      for (const event of modulationClickEvents(stage,after,through)) triggerModulationPulse(event.voice,stage.referenceGain*event.gain,at(event.time),target,stage.soundSettings);
+    });
+    return destination.stream;
+  }
 
   for (let referenceStep = 0; referenceStep <= totalSteps; referenceStep += 1) {
     const atTime = scheduleStartTime + referenceStep / stepsPerSecond;

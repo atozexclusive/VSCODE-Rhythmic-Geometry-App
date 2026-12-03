@@ -1,4 +1,4 @@
-import { resetMobileOpeningScroll } from '../lib/mobileOpeningScroll';
+import type { ModulationTransitionPlan } from '../lib/modulationSequenceExport';
 import { randomizeRiffMode, modeRandomTitles } from '../lib/riffModeRandom';
 import { useMorphAutomation } from '../hooks/useMorphAutomation';
 import { setMorphGroupCount, stopRiffMorph } from '../lib/riffMorph';
@@ -7940,11 +7940,7 @@ function OrbitalPolymeter() {
 
   const [appSurface, setAppSurface] = useState<AppSurface>(() => loadAppSurface(launchMode));
   const [sidebarOpen, setSidebarOpen] = useState(false);
-  const previousSidebarOpen = useRef(sidebarOpen);
-  useEffect(() => {
-    if (previousSidebarOpen.current && !sidebarOpen) resetMobileOpeningScroll();
-    previousSidebarOpen.current = sidebarOpen;
-  }, [sidebarOpen]);
+
 
   const [helpOpen, setHelpOpen] = useState(false);
   const [tutorialOpen, setTutorialOpen] = useState(false);
@@ -9467,6 +9463,7 @@ function OrbitalPolymeter() {
   }, [effectivePlan, polyrhythmStudy.showContour, polyrhythmStudy.ensembleView, polyrhythmStudy.barMarkerSoundEnabled, polyrhythmStudy.barMarkerVisualEnabled, polyrhythmStudy.playing, polyrhythmStudy.showInactiveSteps, polyrhythmStudy.showStepLabels, polyrhythmStudy.showInnerNumbers]);
 
   const pendingModulationLesson = useRef(false);
+  const modulationExportPlan = useRef<(() => ModulationTransitionPlan | null) | null>(null);
   const playModulationLesson = useRef<(() => void) | null>(null);
   const handleLoadRiffCyclePreset = useCallback((presetId: string) => {
     const preset = RIFF_CYCLE_PRESETS.find((entry) => entry.id === presetId);
@@ -11242,6 +11239,9 @@ function OrbitalPolymeter() {
         return;
       }
 
+      const transitionPlan = modulationExportPlan.current?.() ?? null;
+      const originalStudy = riffCycleStudy;
+      const originalProgress = riffCyclePlaybackStateRef.current.referenceProgress;
       try {
         setRecordingVideo(true);
         resumeRiffCycleAudio();
@@ -11252,17 +11252,22 @@ function OrbitalPolymeter() {
         setRiffCycleRestartToken((value) => value + 1);
         setRiffCycleStudy((current) => ({ ...current, playing: false }));
         await new Promise<void>((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve())));
-        await (canvasEl as any).__exportVideo(options);
-        setRiffCycleStudy((current) => ({ ...current, playing: true }));
+        await (canvasEl as any).__exportVideo({...options, transitionPlan});
+        if (!transitionPlan) setRiffCycleStudy((current) => ({ ...current, playing: true }));
         toast.success('Riff video exported.');
       } catch (error) {
         console.error(error);
         toast.error('Could not record Riff Cycle video.');
       } finally {
+        if (transitionPlan) {
+          setRiffCycleStudy(originalStudy);
+          riffCyclePlaybackStateRef.current.referenceProgress = originalProgress;
+          riffCyclePlaybackStateRef.current.lastTimestamp = null;
+        }
         setRecordingVideo(false);
       }
     },
-    [effectivePlan, recordingVideo],
+    [effectivePlan, recordingVideo, riffCycleStudy],
   );
   const handleExportRiffCycleScene = useCallback(() => {
     if (!canUseProFeature(effectivePlan, 'export')) {
@@ -15708,7 +15713,8 @@ function OrbitalPolymeter() {
     </div>;
   useMorphAutomation(riffCycleStudy,appSurface==='riff-cycle-study' && !recordingVideo,riffCyclePlaybackStateRef,setRiffCycleStudy);
   const modulationTransition = useModulationTransition(riffCycleStudy, appSurface === 'riff-cycle-study' && Boolean(riffCycleStudy.modulation),
-    riffCyclePlaybackStateRef, setRiffCycleStudy, () => { resumeRiffCycleAudio(); setRiffCycleRestartToken(value => value + 1); });
+    riffCyclePlaybackStateRef, setRiffCycleStudy, () => { resumeRiffCycleAudio(); setRiffCycleRestartToken(value => value + 1); }, recordingVideo);
+  modulationExportPlan.current = modulationTransition.getExportPlan;
   playModulationLesson.current = () => modulationTransition.play(riffCycleStudy.modulation?.riffGrid?.subdivision ?? 16);
   const riffMorphEditor = <RiffMorphControls study={riffCycleStudy} onChange={handleRiffMorphChange} onOpenGuide={() => openStartGuide('morph')} />;
   const riffModulationEditor = <RiffModulationControls study={riffCycleStudy} transition={modulationTransition} onChange={handleRiffMorphChange} onOpenGuide={() => openStartGuide('modulation')}>

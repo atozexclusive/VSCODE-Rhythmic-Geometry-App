@@ -1,3 +1,4 @@
+import MobileOverlayLayer from './MobileOverlayLayer';
 import MenuTabSymbol from './MenuTabSymbol';
 import ModeSwitcher from './ModeSwitcher';
 import type { DesktopMenuRequest } from './DesktopHeader';
@@ -425,7 +426,7 @@ export default function PolyrhythmSidebar({
   }, [activeTab]);
 
   return (
-    <>
+    <MobileOverlayLayer enabled={isMobile}>
       {isOpen ? <div className="fixed inset-0 z-40 bg-black/30 backdrop-blur-[3px]" onClick={onClose} /> : null}
       <div
         data-compact-scene-menu={isMobile ? true : undefined}
@@ -1648,6 +1649,6 @@ export default function PolyrhythmSidebar({
           ) : null}
         </div>
       </div>
-    </>
+    </MobileOverlayLayer>
   );
 }

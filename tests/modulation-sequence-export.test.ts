@@ -1,0 +1,21 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {createRiffCycleStudy,getReferenceStepsPerSecond} from '../src/lib/riffCycleStudy.ts';
+import {chooseModulationSteps,modulationPlaybackStage,modulationClickEvents} from '../src/lib/riffModulation.ts';
+import {createModulationTransition} from '../src/lib/riffModulationTransition.ts';
+import {fitModulationSequence,modulationExportStudyAt} from '../src/lib/modulationSequenceExport.ts';
+for(const seconds of [8,15,30,60,120]) test(`${seconds}s clip includes all four stages without changing musical tempos`,()=>{
+ const base=createRiffCycleStudy();
+ const study=chooseModulationSteps({...base,riffSequenceEnabled:false,landingEditEnabled:false,overlay:{...base.overlay,enabled:false}},3);
+ const plan=createModulationTransition(study,16)!;
+ const before=JSON.stringify(plan);
+ const sequence=fitModulationSequence(plan,seconds);
+ assert.equal(sequence.boundaries[4]/sequence.rate,seconds);
+ assert.deepEqual(sequence.stages.map(s=>s.reference.bpm),plan.stages.map(s=>s.reference.bpm));
+ assert.deepEqual([0,1,2,3].map(i=>modulationPlaybackStage(modulationExportStudyAt(sequence,sequence.boundaries[i]+.001))),['original','preview','implied','established']);
+ for(const stage of sequence.stages)assert.equal(getReferenceStepsPerSecond(stage.reference),sequence.rate);
+ assert.equal(sequence.stages[3].modulation!.riffGrid!.origin,sequence.boundaries[3]);
+ const events=sequence.stages.flatMap((stage,index)=>modulationClickEvents(stage,sequence.boundaries[index]-1e-6,sequence.boundaries[index+1]-1e-6));
+ assert.ok(events.every(e=>e.time>=0&&e.time<sequence.boundaries[4]));
+ assert.equal(JSON.stringify(plan),before);
+});

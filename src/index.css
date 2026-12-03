@@ -1385,3 +1385,12 @@ body:has([data-guide-opening="true"]) [data-mobile-opening] [data-opening-stage]
     background: #11131b !important;
   }
 }
+
+/* These overlays share document coordinates with native touch events. */
+[data-mobile-overlay-layer] > [data-compact-scene-menu],
+[data-mobile-overlay-layer] > [data-canvas-editor-backdrop],
+[data-mobile-overlay-layer] > .fixed {
+  position: absolute !important;
+}
+[data-mobile-overlay-layer] > [data-canvas-editor-backdrop],
+[data-mobile-overlay-layer] > .fixed:not([data-compact-scene-menu]) { pointer-events: auto; }
