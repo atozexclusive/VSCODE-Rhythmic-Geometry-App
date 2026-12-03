@@ -29,7 +29,6 @@ export default function MobileOpeningLayout({ children }: { children: ReactNode 
     let restoreFrame=0;
     const restoreTop=()=>{
       cancelAnimationFrame(restoreFrame);
-      const until=performance.now()+350;
       const restore=()=>{
         if(document.querySelector('[data-mobile-mode-editor="true"]'))return;
         root.scrollTop=0;
@@ -37,7 +36,6 @@ export default function MobileOpeningLayout({ children }: { children: ReactNode 
         document.body.scrollTop=0;
         root.scrollIntoView({block:'start',behavior:'instant'});
         window.scrollTo({top:0,left:0,behavior:'instant'});
-        if(performance.now()<until)restoreFrame=requestAnimationFrame(restore);
       };
       restoreFrame=requestAnimationFrame(restore);
     };

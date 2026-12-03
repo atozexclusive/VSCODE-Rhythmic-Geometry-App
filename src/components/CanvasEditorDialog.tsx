@@ -1,4 +1,5 @@
 import { createContext, useContext, useEffect, useRef, type ReactNode } from 'react';
+import { createPortal } from 'react-dom';
 import { X } from 'lucide-react';
 import './CanvasEditorDialog.css';
 
@@ -13,6 +14,7 @@ export default function CanvasEditorDialog({ title, color, colorControl, headerA
   onClose: () => void; children: ReactNode;
 }) {
   const dialogRef = useRef<HTMLDivElement>(null);
+  const backdropRef = useRef<HTMLDivElement>(null);
   useEffect(() => {
     if (embedded) return;
     const previous = document.activeElement instanceof HTMLElement ? document.activeElement : null;
@@ -28,8 +30,32 @@ export default function CanvasEditorDialog({ title, color, colorControl, headerA
     });
     return () => cancelAnimationFrame(frame);
   }, [embedded, mobileCompact, guideMode]);
-  return <CloseCanvasEditorContext.Provider value={onClose}>
-    <div data-canvas-editor-backdrop={embedded ? undefined : true} data-mobile-mode-editor={!embedded && mobileCompact ? true : undefined} className={embedded ? undefined : "fixed inset-0 z-[150] flex items-end justify-end bg-black/10 p-3 pb-24 sm:p-6"} onPointerDown={event => { if (!embedded && event.target === event.currentTarget) onClose(); }}>
+  useEffect(() => {
+    if (embedded || !mobileCompact || guideMode || !window.matchMedia('(max-width: 767px)').matches) return;
+    const viewport = window.visualViewport;
+    const position = () => {
+      const backdrop = backdropRef.current;
+      if (!backdrop) return;
+      // iOS browser chrome can move the visual viewport during the opening scroll.
+      // Keep the fixed sheet and its native hit targets in that same viewport.
+      backdrop.style.top = `${viewport?.offsetTop ?? 0}px`;
+      backdrop.style.height = `${viewport?.height ?? window.innerHeight}px`;
+      backdrop.style.bottom = 'auto';
+    };
+    position();
+    viewport?.addEventListener('resize', position);
+    viewport?.addEventListener('scroll', position);
+    window.addEventListener('resize', position);
+    return () => {
+      viewport?.removeEventListener('resize', position);
+      viewport?.removeEventListener('scroll', position);
+      window.removeEventListener('resize', position);
+      const backdrop = backdropRef.current;
+      if (backdrop) { backdrop.style.top = ''; backdrop.style.height = ''; backdrop.style.bottom = ''; }
+    };
+  }, [embedded, mobileCompact, guideMode]);
+  const content = <CloseCanvasEditorContext.Provider value={onClose}>
+    <div ref={backdropRef} data-canvas-editor-backdrop={embedded ? undefined : true} data-mobile-mode-editor={!embedded && mobileCompact ? true : undefined} className={embedded ? undefined : "fixed inset-0 z-[150] flex items-end justify-end bg-black/10 p-3 pb-24 sm:p-6"} onPointerDown={event => { if (!embedded && event.target === event.currentTarget) onClose(); }}>
       <div ref={dialogRef} data-canvas-editor-dialog={embedded ? undefined : true} data-canvas-editor-inline={embedded ? true : undefined} data-guide={embedded ? undefined : "canvas-editor-dialog"} tabIndex={embedded ? undefined : -1} role={embedded ? "region" : "dialog"} aria-modal={embedded ? undefined : !guideMode} aria-label={title}
         style={embedded ? undefined : { borderColor: `${color}30`, boxShadow: `0 0 0 1px ${color}0b inset, 0 20px 60px #0007` }}
         className={embedded ? "w-full outline-none" : "w-full max-w-[420px] max-h-[70dvh] overflow-y-auto rounded-[24px] border bg-[#111116]/95 p-4 shadow-2xl outline-none backdrop-blur-xl"}
@@ -50,4 +76,6 @@ export default function CanvasEditorDialog({ title, color, colorControl, headerA
       </div>
     </div>
   </CloseCanvasEditorContext.Provider>;
+  // Fixed dialogs must not inherit an iOS scrolling ancestor's coordinate space.
+  return !embedded && typeof document !== 'undefined' ? createPortal(content, document.body) : content;
 }
