@@ -15703,7 +15703,7 @@ function OrbitalPolymeter() {
   const modulationTransition = useModulationTransition(riffCycleStudy, appSurface === 'riff-cycle-study' && Boolean(riffCycleStudy.modulation),
     riffCyclePlaybackStateRef, setRiffCycleStudy, () => { resumeRiffCycleAudio(); setRiffCycleRestartToken(value => value + 1); });
   playModulationLesson.current = () => modulationTransition.play(riffCycleStudy.modulation?.riffGrid?.subdivision ?? 16);
-  const riffMorphEditor = <RiffMorphControls study={riffCycleStudy} onChange={handleRiffMorphChange} onOpenGuide={() => openStartGuide('morph')} timingControls={riffTransformationBarEditor} />;
+  const riffMorphEditor = <RiffMorphControls study={riffCycleStudy} onChange={handleRiffMorphChange} onOpenGuide={() => openStartGuide('morph')} />;
   const riffModulationEditor = <RiffModulationControls study={riffCycleStudy} transition={modulationTransition} onChange={handleRiffMorphChange} onOpenGuide={() => openStartGuide('modulation')}>
     <div className="space-y-2">
       <StepCountControl value={riffCycleStudy.riff.stepCount} color={riffCycleStudy.riff.color}

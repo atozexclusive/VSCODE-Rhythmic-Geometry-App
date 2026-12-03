@@ -29,5 +29,5 @@ export default function MobileOpeningLayout({ children }: { children: ReactNode 
     window.addEventListener('resize', measure);
     return () => { observer.disconnect(); window.removeEventListener('resize', measure); };
   }, []);
-  return <div ref={rootRef} data-mobile-opening className="min-h-[100svh] bg-[#111116] pt-2 pb-7 select-none">{children}</div>;
+  return <div ref={rootRef} data-mobile-opening className="min-h-[100svh] overflow-y-auto bg-[#111116] pt-2 pb-7 select-none">{children}</div>;
 }

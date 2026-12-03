@@ -1,5 +1,4 @@
 import { createContext, useContext, useEffect, useRef, type ReactNode } from 'react';
-import { createPortal } from 'react-dom';
 import { X } from 'lucide-react';
 import './CanvasEditorDialog.css';
 
@@ -18,26 +17,31 @@ export default function CanvasEditorDialog({ title, color, colorControl, headerA
     if (embedded) return;
     const previous = document.activeElement instanceof HTMLElement ? document.activeElement : null;
     dialogRef.current?.focus({ preventScroll: true });
-    return () => { if (previous?.isConnected && !window.matchMedia('(max-width: 767px)').matches) previous.focus({ preventScroll: true }); };
+    return () => { if (previous?.isConnected) previous.focus({ preventScroll: true }); };
   }, [embedded]);
   useEffect(() => {
     if (embedded || !mobileCompact || guideMode || !window.matchMedia('(max-width: 767px)').matches) return;
     const previousX = window.scrollX;
     const previousY = window.scrollY;
     const frame = requestAnimationFrame(() => {
-      // One scroll owner: keep the controls in view without moving nested layers.
       window.scrollTo({ top: document.documentElement.scrollHeight, behavior: 'instant' });
     });
     return () => {
       cancelAnimationFrame(frame);
+      // Restore after the dialog and its focus/layout updates have been removed.
+      // Mobile browser scroll anchoring can override a synchronous cleanup scroll.
       requestAnimationFrame(() => {
-        if (!document.querySelector('[data-mobile-mode-editor="true"]')) {
-          window.scrollTo({ left: previousX, top: previousY, behavior: 'instant' });
-        }
+        if (document.querySelector('[data-mobile-mode-editor="true"]')) return;
+        window.scrollTo({ left: previousX, top: previousY, behavior: 'instant' });
+        requestAnimationFrame(() => {
+          if (!document.querySelector('[data-mobile-mode-editor="true"]')) {
+            window.scrollTo({ left: previousX, top: previousY, behavior: 'instant' });
+          }
+        });
       });
     };
   }, [embedded, mobileCompact, guideMode]);
-  const content = <CloseCanvasEditorContext.Provider value={onClose}>
+  return <CloseCanvasEditorContext.Provider value={onClose}>
     <div data-canvas-editor-backdrop={embedded ? undefined : true} data-mobile-mode-editor={!embedded && mobileCompact ? true : undefined} className={embedded ? undefined : "fixed inset-0 z-[150] flex items-end justify-end bg-black/10 p-3 pb-24 sm:p-6"} onPointerDown={event => { if (!embedded && event.target === event.currentTarget) onClose(); }}>
       <div ref={dialogRef} data-canvas-editor-dialog={embedded ? undefined : true} data-canvas-editor-inline={embedded ? true : undefined} data-guide={embedded ? undefined : "canvas-editor-dialog"} tabIndex={embedded ? undefined : -1} role={embedded ? "region" : "dialog"} aria-modal={embedded ? undefined : !guideMode} aria-label={title}
         style={embedded ? undefined : { borderColor: `${color}30`, boxShadow: `0 0 0 1px ${color}0b inset, 0 20px 60px #0007` }}
@@ -59,6 +63,4 @@ export default function CanvasEditorDialog({ title, color, colorControl, headerA
       </div>
     </div>
   </CloseCanvasEditorContext.Provider>;
-  // Fixed dialogs must not inherit an iOS scrolling ancestor's coordinate space.
-  return !embedded && typeof document !== 'undefined' ? createPortal(content, document.body) : content;
 }

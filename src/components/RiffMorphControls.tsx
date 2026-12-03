@@ -1,6 +1,6 @@
 import MorphBlockSequencer from './MorphBlockSequencer';
 import { chooseModulationSpan } from '../lib/riffModulation';
-import type { ReactNode } from 'react';
+import StepCountControl from './StepCountControl';
 import { ChevronDown, RotateCcw, SlidersHorizontal, Power, LogOut, CircleHelp } from 'lucide-react';
 import type { RiffCycleStudy } from '../lib/riffCycleStudy';
 import { startRiffMorph, stopRiffMorph, setRiffMorphLevel, RIFF_MORPH_GROUPINGS, selectRiffMorphGrouping, setRiffMorphSubdivisions, morphGroupCounts, setMorphGroupCount } from '../lib/riffMorph';
@@ -8,8 +8,8 @@ import InstrumentActionButton from './InstrumentActionButton';
 import './RiffMorphControls.css';
 import { DropdownMenu, DropdownMenuTrigger, DropdownMenuContent, DropdownMenuItem, DropdownMenuCheckboxItem } from './ui/dropdown-menu';
 
-export default function RiffMorphControls({ study, onChange, timingControls, onOpenGuide }: {
-  study: RiffCycleStudy; onChange: (study: RiffCycleStudy) => void; timingControls?: ReactNode;
+export default function RiffMorphControls({ study, onChange, onOpenGuide }: {
+  study: RiffCycleStudy; onChange: (study: RiffCycleStudy) => void;
   onOpenGuide?: () => void;
 }) {
   const morph = study.morph;
@@ -83,9 +83,24 @@ export default function RiffMorphControls({ study, onChange, timingControls, onO
 
     {morph ? <MorphBlockSequencer study={study} onChange={onChange} /> : null}
 
-    {timingControls ? <details className={foldClass}>
-      <summary className="cursor-pointer px-3 py-2.5 text-[10px] text-white/65">Bar & restart</summary>
-      <div className="space-y-2 border-t border-white/5 p-2">{timingControls}<p className="text-[9px] text-white/35">Bar restarts reset the riff and pulse clocks together. Free lets them continue.</p></div>
+    {morph ? <details className={foldClass}>
+      <summary className="cursor-pointer px-3 py-2.5 text-[10px] text-white/65">Step editor <span className="float-right text-white/35">{study.riff.stepCount} steps</span></summary>
+      <div className="space-y-3 border-t border-white/5 p-2">
+        <StepCountControl value={study.riff.stepCount} color={color} label="Morph steps" min={Math.max(3, study.riff.stepCount - morphGroupCounts(study)[morph.groups.length - 1] + 1)} max={96}
+          onChange={count => {
+            const groups = morphGroupCounts(study);
+            onChange(setMorphGroupCount(study, groups.length - 1, groups[groups.length - 1] + count - study.riff.stepCount));
+          }} />
+        <div className="grid grid-cols-[repeat(auto-fill,minmax(36px,1fr))] gap-1">
+          {study.riff.activeSteps.map((active, index) => <button key={index} type="button" aria-label={`Morph step ${index+1}, ${study.riff.accents[index] ? 'accent' : active ? 'hit' : 'rest'}`} aria-pressed={active}
+            className="flex min-h-11 flex-col items-center justify-center gap-1 rounded-lg border text-[9px] focus-visible:outline-2 focus-visible:outline-sky-300"
+            style={{ color: active ? color : '#ffffff55', borderColor: active ? `${color}55` : '#ffffff15', background: active ? `${color}12` : 'transparent' }}
+            onClick={() => onChange({...study, riff:{...study.riff, activeSteps:study.riff.activeSteps.map((value,i)=>i===index?!value:value)}, morph:{...morph,auto:morph.auto?{...morph.auto,enabled:false}:undefined}})}>
+            <span>{index+1}</span><span>{active ? study.riff.accents[index] ? '◆' : '●' : '○'}</span>
+          </button>)}
+        </div>
+        <p className="text-[9px] text-white/40">Tap for hit or rest. Adding or removing steps changes the last group; accent positions stay fixed.</p>
+      </div>
     </details> : null}
   </section>;
 }
