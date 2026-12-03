@@ -702,6 +702,9 @@ export default function RiffCycleCanvas({
     drawCanvasDisplayBackground(ctx, rect.width, rect.height, currentDisplaySettings, {
       presentationMode: presentationModeRef.current,
       seed: 47,
+      // Preserve theme color and star detail at compressed export resolution.
+      hideBackdropBloom: exportLayoutMode || exportRecordingMode || exportSnapshot,
+      exportBackground: exportLayoutMode || exportRecordingMode || exportSnapshot,
     });
 
     const playbackState = playbackStateHandleRef.current.current;
