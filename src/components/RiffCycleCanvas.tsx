@@ -1,3 +1,4 @@
+import { morphSequenceDuration, morphSequenceStudyAt } from '../lib/morphSequence';
 import { transformedRiffEvents } from '../lib/riffTransformTiming';
 import { getVoiceImpactIntensity, drawVoiceImpactBloom, REFERENCE_BEAT_FLASH_DURATION, riffAttackDuration } from '../lib/riffImpact';
 import { modulationSubdivisionEvents, modulationClickEvents, modulationRelationship, modulationPlaybackStage, modulationShapeLayout } from '../lib/riffModulation';
@@ -665,7 +666,7 @@ export default function RiffCycleCanvas({
     }
 
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    const currentStudy = studyRef.current;
+    const currentStudy = exportRecordingActiveRef.current ? morphSequenceStudyAt(studyRef.current, playbackStateHandleRef.current.current.referenceProgress) : studyRef.current;
     const currentDisplaySettings = displaySettingsRef.current;
     const currentHoveredStep = isMobileRef.current ? null : hoveredStepRef.current;
     const exportLayoutMode = Boolean(exportVideoSize);
@@ -2994,7 +2995,7 @@ export default function RiffCycleCanvas({
     let modulationWasPlaying = false;
 
     const render = (timestamp: number) => {
-      const currentStudy = studyRef.current;
+      const currentStudy = exportRecordingActiveRef.current ? morphSequenceStudyAt(studyRef.current, playbackStateHandleRef.current.current.referenceProgress) : studyRef.current;
       const playbackState = playbackStateHandleRef.current.current;
       const stepsPerSecond = getReferenceStepsPerSecond(currentStudy.morph ? { ...currentStudy.morph.reference, bpm: currentStudy.reference.bpm, clockScale: currentStudy.reference.clockScale } : currentStudy.reference);
       const displaySteps = getDisplayStepCount(currentStudy);
@@ -3252,6 +3253,7 @@ export default function RiffCycleCanvas({
         throw new Error('Video export is not supported in this browser.');
       }
 
+      const recordingDuration = morphSequenceDuration(studyRef.current) ? morphSequenceDuration(studyRef.current) + CANVAS_EXPORT_PREROLL_SECONDS : durationSeconds;
       exportVideoSizeRef.current = VIDEO_EXPORT_SIZES[aspect];
       exportRecordingActiveRef.current = true;
       let stream: MediaStream | null = null;
@@ -3284,7 +3286,7 @@ export default function RiffCycleCanvas({
           canvas.captureStream(CANVAS_RECORDING_FRAME_RATE),
           createRiffCycleExportAudioStream(
             studyRef.current,
-            durationSeconds,
+            recordingDuration,
             CANVAS_EXPORT_PREROLL_SECONDS,
             displaySettingsRef.current,
           ),
@@ -3301,7 +3303,7 @@ export default function RiffCycleCanvas({
           }
         };
 
-        const recordingPromise = recordMediaRecorderForDuration(recorder, durationSeconds);
+        const recordingPromise = recordMediaRecorderForDuration(recorder, recordingDuration);
         window.setTimeout(() => {
           playbackState.lastTimestamp = null;
           playbackState.previousReferenceStep = -1;
@@ -3319,7 +3321,7 @@ export default function RiffCycleCanvas({
         const timestamp = new Date().toISOString().replace(/[:.]/g, '-');
         const link = document.createElement('a');
         link.href = url;
-        link.download = `riff-cycle-${aspect}-${durationSeconds}s-${timestamp}.${download.extension}`;
+        link.download = `riff-cycle-${aspect}-${Number(recordingDuration.toFixed(2))}s-${timestamp}.${download.extension}`;
         document.body.appendChild(link);
         link.click();
         document.body.removeChild(link);

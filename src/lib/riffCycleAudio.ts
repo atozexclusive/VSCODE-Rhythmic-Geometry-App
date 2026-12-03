@@ -1,3 +1,4 @@
+import { morphSequenceEvents } from './morphSequence';
 import { modulationSubdivisionEvents, modulationClickEvents, type ModulationPulseRole } from './riffModulation';
 import { transformedRiffEvents } from './riffTransformTiming';
 import { NOTE_NAMES, SCALE_PRESETS } from './audioEngine';
@@ -678,7 +679,8 @@ export function createRiffCycleExportAudioStream(
   }
 
   if ((study.morph || study.modulation) && study.soundEnabled && !study.modulation?.hideRiff && study.riff.soundEnabled) {
-    for (const event of transformedRiffEvents(study, -1e-6, totalSteps)) {
+    const events = morphSequenceEvents(study, totalSteps);
+    for (const event of events) {
       triggerRiffPulse({ frequency: study.riff.pitchHz, gain: study.riff.gain, accented: event.accented, phraseIndex: event.index, sound: study.soundSettings, atTime: scheduleStartTime + event.time / stepsPerSecond, target });
     }
   }

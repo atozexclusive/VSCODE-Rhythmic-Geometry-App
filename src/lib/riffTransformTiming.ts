@@ -6,7 +6,7 @@ export function transformationBarSteps(study: RiffCycleStudy): number {
 }
 export function transformationResetSteps(study: RiffCycleStudy): number | null {
   // Preserve bar settings on the riff, but explore pulse relationships without bar resets.
-  if (study.modulation) return null;
+  if (study.modulation || study.morph?.auto?.enabled && study.morph.auto.order?.length) return null;
   const bars = getResetBarCount(study.riff);
   return bars == null ? null : Math.max(1e-6, transformationBarSteps(study) * bars);
 }

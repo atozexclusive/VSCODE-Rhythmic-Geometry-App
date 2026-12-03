@@ -15699,7 +15699,7 @@ function OrbitalPolymeter() {
       </div>
       <RiffRestartSliderControl study={riffCycleStudy} onUpdateRiff={handleUpdateRiffPhrase} onSetSequenceRestartBars={handleSetRiffSequenceBars} compact />
     </div>;
-  useMorphAutomation(riffCycleStudy,appSurface==='riff-cycle-study',riffCyclePlaybackStateRef,setRiffCycleStudy);
+  useMorphAutomation(riffCycleStudy,appSurface==='riff-cycle-study' && !recordingVideo,riffCyclePlaybackStateRef,setRiffCycleStudy);
   const modulationTransition = useModulationTransition(riffCycleStudy, appSurface === 'riff-cycle-study' && Boolean(riffCycleStudy.modulation),
     riffCyclePlaybackStateRef, setRiffCycleStudy, () => { resumeRiffCycleAudio(); setRiffCycleRestartToken(value => value + 1); });
   playModulationLesson.current = () => modulationTransition.play(riffCycleStudy.modulation?.riffGrid?.subdivision ?? 16);
