@@ -91,7 +91,7 @@ export default function RiffModulationControls({ study, onChange, children, onOp
 
     </div>
     </fieldset>
-    {study.riff.resetMode !== 'free' ? <p className="px-1 text-[9px] text-white/40">Bar restart paused in Modulate</p> : null}
+    {study.riff.resetMode !== 'free' ? <p className="riff-mod-bar-note px-1 text-[9px] text-white/40">Bar restart paused in Modulate</p> : null}
     {transition ? <details className={foldClass}>
       <summary className="cursor-pointer px-2.5 py-2 text-[10px] text-white/65">Play transition <span className="float-right text-[9px] text-sky-200/60">{transition.stage === 4 ? 'Complete' : transition.stage !== null ? 'Playing' : 'Original → Adopt Tempo'}</span></summary>
       <div className="border-t border-white/5 p-2">

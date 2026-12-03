@@ -27,10 +27,10 @@ interface Props {
 
 export default function QuickCanvasControls({ prefix, panel, onPanelChange, soundLocked, canvasLocked, randomPlusLocked, remixLocked, onLocked, onRandom, onRandomPlus, onRemix, headerAccessory, patternTitles, headerAccessoryInline = false, aboveLeftAccessory, aboveRightAccessory, centerAccessory, children }: Props) {
   return <>
-    {centerAccessory ? <div className="absolute bottom-14 left-1/2 z-30 -translate-x-1/2 min-[560px]:bottom-2">{centerAccessory}</div> : null}
+    {centerAccessory ? <div className="absolute bottom-14 right-3 z-30 min-[768px]:left-1/2 min-[768px]:right-auto min-[768px]:-translate-x-1/2 min-[768px]:bottom-2">{centerAccessory}</div> : null}
     {aboveRightAccessory ? <div className="absolute bottom-14 right-3 z-30">{aboveRightAccessory}</div> : null}
     {aboveLeftAccessory ? (
-      <div className={centerAccessory ? "absolute bottom-[104px] left-3 z-30 min-[560px]:bottom-14" : "absolute bottom-14 left-3 z-30"}>
+      <div className={centerAccessory ? "absolute bottom-14 left-3 z-30" : "absolute bottom-14 left-3 z-30"}>
         {aboveLeftAccessory}
       </div>
     ) : null}

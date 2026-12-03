@@ -76,3 +76,20 @@
 .riff-timing-choice { height:28px;max-width:62%;min-width:0; }
 .riff-timing-choice > span { overflow:hidden;text-overflow:ellipsis;white-space:nowrap; }
 @media(max-width:767px){.riff-timing-choice { height:26px; }}
+
+/* Mobile keeps the primary choices visible; extra controls scroll inside the sheet. */
+@media (max-width: 767px) {
+  [data-mobile-mode-editor] [data-canvas-editor-dialog]:has([aria-label="Modulate editor"]) {
+    max-height: min(40dvh, 300px);
+    padding: 8px;
+    scroll-padding-block: 8px;
+  }
+  [aria-label="Modulate editor"] [data-guide="modulation-listen"] .instrument-action-copy small,
+  [aria-label="Modulate editor"] .riff-mod-bar-note { display: none; }
+  [aria-label="Modulate editor"] [data-guide="modulation-listen"] .instrument-action-icon {
+    width: 20px; height: 20px; flex-basis: 20px; background: transparent;
+  }
+  [aria-label="Modulate editor"] [data-guide="modulation-listen"] .instrument-action-icon svg { width: 19px; height: 19px; }
+  [aria-label="Modulate editor"] [data-guide="modulation-listen"] .instrument-action-copy strong { font-size: 10px; line-height: 1.2; }
+  [aria-label="Modulate editor"] [data-guide="modulation-listen"] .instrument-action { min-height: 36px; gap: 4px; }
+}

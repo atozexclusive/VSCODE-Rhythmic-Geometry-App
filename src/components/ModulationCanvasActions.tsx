@@ -1,3 +1,4 @@
+import './ModulationCanvasActions.css';
 import ModulationActionGlyph from './ModulationActionGlyph';
 import { Check, SlidersHorizontal, RotateCcw } from 'lucide-react';
 import { RIFF_MAX_STEP_COUNT, type RiffCycleStudy } from '../lib/riffCycleStudy';
@@ -18,7 +19,7 @@ export default function ModulationCanvasActions({ study, onChange, disabled = fa
   const count = modulationGroupingCount(study);
   const subdivision = m.keepRiffTiming ? (m.groupingSubdivision ?? study.reference.subdivision) : (m.riffGrid?.subdivision ?? m.groupingSubdivision ?? study.reference.subdivision);
   const buttonClass = 'flex h-9 min-w-0 flex-1 items-center justify-center gap-1 rounded-full px-0.5 text-[9px] transition-colors hover:bg-white/[0.06] focus-visible:outline-2 focus-visible:outline-sky-300 disabled:opacity-35';
-  return <div role="group" aria-label="Canvas modulation controls" className="flex items-center gap-0.5 rounded-full border border-white/[0.08] bg-[#17171e]/75 p-0.5 text-white/65 backdrop-blur-md">
+  return <div role="group" aria-label="Canvas modulation controls" className="modulation-canvas-controls flex items-center gap-0.5 rounded-full border border-white/[0.08] bg-[#17171e]/75 p-0.5 text-white/65 backdrop-blur-md">
     <Popover>
       <PopoverTrigger asChild><button type="button" disabled={locked} aria-label="Edit" title="Edit" className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-sky-300 hover:bg-white/[0.06] focus-visible:outline-2 focus-visible:outline-sky-300 disabled:opacity-35">
         <SlidersHorizontal size={14} />
@@ -39,19 +40,19 @@ export default function ModulationCanvasActions({ study, onChange, disabled = fa
         </fieldset>
       </PopoverContent>
     </Popover>
-    <div role="group" aria-label="Canvas modulation actions" className="flex w-[220px] items-center gap-0.5">
+    <div role="group" aria-label="Canvas modulation actions" className="modulation-canvas-actions flex w-[220px] items-center gap-0.5">
     <button type="button" className={buttonClass} aria-label={m.preview ? 'Stop overlap' : 'Overlap both pulses'} aria-pressed={m.preview} disabled={locked}
       title={m.preview ? 'Return to current pulse' : 'Hear both pulses'}
       onClick={() => onChange(toggleModulationPreview(proposal))}>
-      <span className="text-sky-300"><ModulationActionGlyph action="overlap" size={16}/></span>Overlap
+      <span className="text-sky-300"><ModulationActionGlyph action="overlap" size={16}/></span><span className="modulation-action-label">Overlap</span>
     </button>
     <span className="h-4 w-px shrink-0 bg-white/10" aria-hidden="true" />
-    <button type="button" className={buttonClass} disabled={locked} aria-pressed={Boolean(m.implied)} onClick={()=>onChange(implyModulation(study))} title="Hear the inner pulse without changing tempo"><span className="text-sky-300"><ModulationActionGlyph action="imply" size={16}/></span>Imply</button>
+    <button type="button" className={buttonClass} disabled={locked} aria-pressed={Boolean(m.implied)} onClick={()=>onChange(implyModulation(study))} aria-label="Imply pulse" title="Hear the inner pulse without changing tempo"><span className="text-sky-300"><ModulationActionGlyph action="imply" size={16}/></span><span className="modulation-action-label">Imply</span></button>
     <span className="h-4 w-px bg-white/10" aria-hidden="true" />
     <button type="button" className={buttonClass} disabled={locked || needsChoice || !m.implied || !canAdoptModulation(proposal)}
-      title={needsChoice ? 'Tempo adopted · overlap or imply to continue' : `Use ${Number(modulationActionBpm(proposal).toFixed(2))} BPM`}
+      aria-label={needsChoice ? 'Pulse adopted' : 'Adopt tempo'} title={needsChoice ? 'Tempo adopted · overlap or imply to continue' : `Use ${Number(modulationActionBpm(proposal).toFixed(2))} BPM`}
       onClick={() => onChange(establishModulationTempo(proposal))}>
-      {needsChoice ? <Check size={12} className="text-sky-300" /> : <span className="text-sky-300"><ModulationActionGlyph action="adopt" size={16}/></span>}{needsChoice ? 'Adopted' : 'Adopt Tempo'}
+      {needsChoice ? <Check size={12} className="text-sky-300" /> : <span className="text-sky-300"><ModulationActionGlyph action="adopt" size={16}/></span>}<span className="modulation-action-label">{needsChoice ? 'Adopted' : 'Adopt Tempo'}</span>
     </button>
     </div>
   </div>;
