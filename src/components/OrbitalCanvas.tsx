@@ -1,3 +1,4 @@
+import { finalizeOrbitMp4, recordOrbitClip } from '../lib/orbitRecording';
 import { drawInterferenceOutline, INTERFERENCE_TRACE_WEIGHTS } from '../lib/orbitInterferenceOutline';
 import { drawOrbitTraceContours, invalidateOrbitTraceContours } from '../lib/orbitTraceContours';
 import { drawOrbitTraceAura, invalidateOrbitTraceAura } from '../lib/orbitTraceAura';
@@ -735,7 +736,7 @@ const OrbitalCanvas = forwardRef<HTMLCanvasElement, OrbitalCanvasProps>(
               }
             };
 
-            await recordMediaRecorderForDuration(recorder, durationSeconds, () => {
+            await recordOrbitClip(recorder, durationSeconds, () => {
               const fallbackStart = performance.now() / 1000 + CANVAS_EXPORT_PREROLL_SECONDS;
               exportPlaybackClockRef.current = audioRecording?.start()
                 ?? (() => performance.now() / 1000 - fallbackStart);
@@ -745,7 +746,9 @@ const OrbitalCanvas = forwardRef<HTMLCanvasElement, OrbitalCanvasProps>(
 
             const blob = new Blob(chunks, { type: recordingFormat.mimeType });
             const download = await prepareCanvasRecordingDownload(blob, recordingFormat);
-            const url = URL.createObjectURL(download.blob);
+            const finalizedBlob = download.extension === 'mp4'
+              ? await finalizeOrbitMp4(download.blob, durationSeconds) : download.blob;
+            const url = URL.createObjectURL(finalizedBlob);
             const timestamp = new Date().toISOString().replace(/[:.]/g, '-');
             const link = document.createElement('a');
             link.href = url;
@@ -753,7 +756,7 @@ const OrbitalCanvas = forwardRef<HTMLCanvasElement, OrbitalCanvasProps>(
             document.body.appendChild(link);
             link.click();
             document.body.removeChild(link);
-            URL.revokeObjectURL(url);
+            window.setTimeout(() => URL.revokeObjectURL(url), 60_000);
           } finally {
             exportPlaybackClockRef.current = null;
             audioRecording?.stop();

@@ -27,14 +27,14 @@ interface Props {
 
 export default function QuickCanvasControls({ prefix, panel, onPanelChange, soundLocked, canvasLocked, randomPlusLocked, remixLocked, onLocked, onRandom, onRandomPlus, onRemix, headerAccessory, patternTitles, headerAccessoryInline = false, aboveLeftAccessory, aboveRightAccessory, centerAccessory, children }: Props) {
   return <>
-    {centerAccessory ? <div className="absolute bottom-14 right-3 z-30 min-[768px]:left-1/2 min-[768px]:right-auto min-[768px]:-translate-x-1/2 min-[768px]:bottom-2">{centerAccessory}</div> : null}
+    {centerAccessory ? <div className="absolute bottom-2 left-1/2 z-30 -translate-x-1/2">{centerAccessory}</div> : null}
     {aboveRightAccessory ? <div className="absolute bottom-14 right-3 z-30">{aboveRightAccessory}</div> : null}
     {aboveLeftAccessory ? (
       <div className={centerAccessory ? "absolute bottom-14 left-3 z-30" : "absolute bottom-14 left-3 z-30"}>
         {aboveLeftAccessory}
       </div>
     ) : null}
-    <div className="absolute left-3 bottom-2 z-20 flex items-center gap-0.5 rounded-full border border-white/[0.05] bg-[#17171e]/40 p-0.5 backdrop-blur-md" role="toolbar" aria-label="Pattern quick actions">
+    <div data-modulation-side-dock={centerAccessory ? true : undefined} className="absolute left-3 bottom-2 z-20 flex items-center gap-0.5 rounded-full border border-white/[0.05] bg-[#17171e]/40 p-0.5 backdrop-blur-md" role="toolbar" aria-label="Pattern quick actions">
       {[
         { id: 'random', label: 'Random', icon: <PatternActionIcon action="random" />, locked: false, action: onRandom },
         { id: 'random-plus', label: 'Random+', icon: <PatternActionIcon action="random-plus" />, locked: randomPlusLocked, action: onRandomPlus },
@@ -43,7 +43,7 @@ export default function QuickCanvasControls({ prefix, panel, onPanelChange, soun
         className="relative flex h-9 w-9 items-center justify-center rounded-full text-white/45 transition-colors hover:bg-white/[0.06] hover:text-white/75 active:bg-white/10"
         onClick={() => { onPanelChange(null); action(); }}>{icon}{locked ? <Lock size={7} aria-hidden="true" className="absolute right-1.5 bottom-1.5 text-white/30" /> : null}</button>)}
     </div>
-    <div className="absolute right-3 bottom-2 z-20 flex items-center gap-0.5 rounded-full border border-white/[0.05] bg-[#17171e]/40 p-0.5 backdrop-blur-md" role="toolbar" aria-label="Canvas quick controls">
+    <div data-modulation-side-dock={centerAccessory ? true : undefined} className="absolute right-3 bottom-2 z-20 flex items-center gap-0.5 rounded-full border border-white/[0.05] bg-[#17171e]/40 p-0.5 backdrop-blur-md" role="toolbar" aria-label="Canvas quick controls">
       {[
         { id: 'audio' as const, label: 'Sound', guide: 'sound-button', icon: AudioLines, locked: soundLocked, feature: 'sound-editing' as const },
         { id: 'canvas' as const, label: 'Canvas', guide: 'canvas-button', icon: Palette, locked: canvasLocked, feature: 'canvas-options' as const },

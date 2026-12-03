@@ -1,10 +1,21 @@
-/* Keep Exit and the four modulation buttons on one row above the side docks. */
+/* Keep the four modulation symbols between the compact side docks. */
 @media (max-width: 767px) {
   .modulation-canvas-controls { padding: 2px; }
   .modulation-canvas-controls > button,
-  .modulation-canvas-controls > [data-state] { width: 40px; height: 40px; }
+  .modulation-canvas-controls > [data-state] { width: 28px; height: 28px; }
   .modulation-canvas-actions { width: auto; gap: 0; }
-  .modulation-canvas-actions > button { flex: none; width: 40px; height: 40px; padding: 0; }
+  .modulation-canvas-actions > button { flex: none; width: 28px; height: 28px; padding: 0; }
   .modulation-canvas-actions > span[aria-hidden] { height: 16px; }
   .modulation-action-label { display: none; }
+}
+
+@media (max-width:767px) {
+ .modulation-canvas-controls svg { width:13px; height:13px; }
+ [data-modulation-side-dock] > button { width:28px; height:28px; }
+}
+@media (max-width:359px) {
+ [data-modulation-side-dock] > button { width:24px; }
+ .modulation-canvas-controls > button,
+ .modulation-canvas-controls > [data-state],
+ .modulation-canvas-actions > button { width:26px; }
 }

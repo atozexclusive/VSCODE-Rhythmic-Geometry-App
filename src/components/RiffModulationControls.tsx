@@ -2,12 +2,12 @@ import ModulationActionGlyph from './ModulationActionGlyph';
 import NoteValueGlyph from './NoteValueGlyph';
 import {DropdownMenu,DropdownMenuTrigger,DropdownMenuContent,DropdownMenuItem} from './ui/dropdown-menu';
 import { useEffect, useId, type ReactNode } from 'react';
-import { Check, RotateCcw, LogOut, CircleHelp, ChevronDown } from 'lucide-react';
+import { Check, RotateCcw, CircleHelp, ChevronDown } from 'lucide-react';
 import './RiffModulationControls.css';
 import InstrumentActionButton from './InstrumentActionButton';
 import RiffModulationTransitionControls, { type ModulationTransitionControls } from './RiffModulationTransitionControls';
 import { RIFF_MAX_STEP_COUNT, type RiffCycleStudy } from '../lib/riffCycleStudy';
-import { implyModulation, establishModulationTempo, toggleModulationPreview, modulationActionBpm, modulationGroupingCount, canAdoptModulation, chooseModulationSpan, modulationPlaybackStage, exitModulation, chooseModulationRiffSubdivision, keepModulationRiffTiming, modulationRiffSubdivisions, resetModulation, chooseModulationSteps, modulationNoteName, modulationNoteEquation, normalizeModulationBeat } from '../lib/riffModulation';
+import { implyModulation, establishModulationTempo, toggleModulationPreview, modulationActionBpm, modulationGroupingCount, canAdoptModulation, chooseModulationSpan, modulationPlaybackStage, chooseModulationRiffSubdivision, keepModulationRiffTiming, modulationRiffSubdivisions, resetModulation, chooseModulationSteps, modulationNoteName, modulationNoteEquation, normalizeModulationBeat } from '../lib/riffModulation';
 import { StudyShellButton } from './StudyInstrumentShell';
 
 export default function RiffModulationControls({ study, onChange, children, onOpenGuide, transition }: { study: RiffCycleStudy; onChange: (study: RiffCycleStudy) => void; children?: ReactNode; onOpenGuide?: () => void; transition?: ModulationTransitionControls }) {
@@ -81,18 +81,16 @@ export default function RiffModulationControls({ study, onChange, children, onOp
           aria-label={needsChoice ? 'Pulse adopted' : 'Adopt tempo'} onClick={()=>onChange(establishModulationTempo(adoptDraft))}
           icon={needsChoice ? <Check size={20} strokeWidth={1.7} /> : <ModulationActionGlyph action="adopt"/>} />
       </div>
-    <div data-guide="modulation-return" className="instrument-actions">
+    <div data-guide="modulation-return" className="instrument-actions !grid-cols-1">
       <InstrumentActionButton density="compact" label="Original" detail="Reset tempo & timing" icon={<RotateCcw size={16} />}
         aria-label="Back to original" title="Restore the tempo, pulse and riff timing from when Modulate was opened" onClick={()=>onChange(resetModulation(study))} />
-      <InstrumentActionButton density="compact" label="Exit Modulate" detail="Keep adopted tempo" icon={<LogOut size={16} />}
-        aria-label="Exit Modulate" title="Leave Modulate, restore the normal riff editor and keep the adopted tempo" onClick={()=>onChange(exitModulation(study))} />
     </div>
       <span className="sr-only" role="status">{stage === 'original' ? 'Original pulse' : stage === 'preview' ? 'Both pulses audible' : stage === 'implied' ? 'Inner pulse implied · base timing unchanged' : 'Tempo established as the outer reference'}</span>
 
     </div>
     </fieldset>
     {study.riff.resetMode !== 'free' ? <p className="riff-mod-bar-note px-1 text-[9px] text-white/40">Bar restart paused in Modulate</p> : null}
-    {transition ? <details className={foldClass}>
+    {transition ? <details data-modulation-transition className={foldClass}>
       <summary className="cursor-pointer px-2.5 py-2 text-[10px] text-white/65">Play transition <span className="float-right text-[9px] text-sky-200/60">{transition.stage === 4 ? 'Complete' : transition.stage !== null ? 'Playing' : 'Original → Adopt Tempo'}</span></summary>
       <div className="border-t border-white/5 p-2">
         <RiffModulationTransitionControls transition={transition} subdivision={m?.riffGrid?.subdivision}
@@ -100,7 +98,7 @@ export default function RiffModulationControls({ study, onChange, children, onOp
       </div>
     </details> : null}
     <fieldset disabled={transition?.stage != null} className="min-w-0 space-y-2 disabled:opacity-65">
-    {children ? <details className={foldClass}>
+    {children ? <details data-modulation-riff-notes className={foldClass}>
       <summary className="cursor-pointer px-2.5 py-2 text-[10px] text-white/65">Riff notes <span className="float-right text-[9px] text-white/30">{study.riff.stepCount} steps · Free running</span></summary>
       <div className="space-y-3 border-t border-white/5 p-2.5">
         {children ? <div><p className="mb-2 text-[9px] text-white/40">Riff notes</p>{children}</div> : null}
