@@ -1373,3 +1373,15 @@ body:has([data-guide-opening="true"]) [data-mobile-opening] [data-opening-stage]
 :is([data-canvas-editor-dialog],[data-canvas-editor-inline]) .cell-sequencer > [data-guide="riff-cell-overview"] > div:first-child > span { margin-left: 0; }
 :is([data-canvas-editor-dialog],[data-canvas-editor-inline]) .cell-sequencer[data-cell-sequencer-expanded="false"] > [data-guide="riff-cell-overview"] > div:last-child > button { height: 24px !important; min-height: 24px !important; min-width: 34px; padding: 0 6px !important; font-size: 8px !important; }
 :is([data-canvas-editor-dialog],[data-canvas-editor-inline]) .riff-standalone-step-editor .riff-step-heading { padding-left: 0; }
+
+/* Mobile sheets must not retain a translated/blurred compositor layer after
+   scrolling. Their opacity and pointer-events already control closed state. */
+@media (max-width: 767px) {
+  [data-compact-scene-menu] {
+    transform: none !important;
+    transition: opacity 0.18s ease !important;
+    -webkit-backdrop-filter: none !important;
+    backdrop-filter: none !important;
+    background: #11131b !important;
+  }
+}

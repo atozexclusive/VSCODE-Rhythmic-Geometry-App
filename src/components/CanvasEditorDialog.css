@@ -39,3 +39,12 @@
   [data-mobile-mode-editor="true"] summary { min-height: 30px; padding-top: 6px; padding-bottom: 6px; }
   [data-mobile-mode-editor="true"] [data-morph-controls] output { padding-top: 5px; padding-bottom: 5px; }
 }
+
+/* Keep mobile editor paint and native hit testing on the same fixed layer. */
+@media (max-width: 767px) {
+  [data-mobile-mode-editor] [data-canvas-editor-dialog] {
+    -webkit-backdrop-filter: none !important;
+    backdrop-filter: none !important;
+    background: #111116;
+  }
+}
