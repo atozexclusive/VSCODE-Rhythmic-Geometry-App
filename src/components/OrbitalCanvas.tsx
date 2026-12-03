@@ -738,8 +738,10 @@ const OrbitalCanvas = forwardRef<HTMLCanvasElement, OrbitalCanvasProps>(
 
             await recordOrbitClip(recorder, durationSeconds, () => {
               const fallbackStart = performance.now() / 1000 + CANVAS_EXPORT_PREROLL_SECONDS;
-              exportPlaybackClockRef.current = audioRecording?.start()
-                ?? (() => performance.now() / 1000 - fallbackStart);
+              audioRecording?.start();
+              // Rendering follows the monotonic frame clock, not a potentially
+              // suspended or discontinuous mobile audio-context clock.
+              exportPlaybackClockRef.current = () => performance.now() / 1000 - fallbackStart;
             });
             exportPlaybackClockRef.current = null;
             state.playing = false;

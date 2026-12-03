@@ -30,3 +30,16 @@ test('starts without periodic chunks and waits for final stop',async()=>{
  resolveStop();await promise;assert.equal(finished,true);
  }finally{globalThis.setTimeout=old;}
 });
+test('repairs an unknown final fragment duration and rebases an uptime timestamp',async()=>{
+ const tk=new Uint8Array(48);new DataView(tk.buffer).setUint32(12,1);
+ const handler=new Uint8Array(16);handler.set([... 'vide'].map(c=>c.charCodeAt(0)),8);
+ const trun=new Uint8Array(20);const run=new DataView(trun.buffer);run.setUint32(0,0x100);run.setUint32(4,3);run.setUint32(8,10);run.setUint32(12,10);run.setUint32(16,0xffffffff);
+ const tfhd=new Uint8Array(8);new DataView(tfhd.buffer).setUint32(4,1);
+ const tfdt=new Uint8Array(8);new DataView(tfdt.buffer).setUint32(4,4294960000);
+ const input=concat(box('moov',concat(box('mvhd',timing(false,600)),box('trak',concat(box('tkhd',tk),box('mdia',concat(box('mdhd',timing(false,600)),box('hdlr',handler))))))),box('moof',box('traf',concat(box('tfhd',tfhd),box('tfdt',tfdt),box('trun',trun)))),box('mdat',new Uint8Array([1,2,3])));
+ const result=new Uint8Array(await (await finalizeOrbitMp4(new Blob([input]),8)).arrayBuffer());
+ const text=new TextDecoder('latin1').decode(result);const view=new DataView(result.buffer);
+ assert.equal(view.getUint32(text.indexOf('trun')+4+16),10);
+ assert.equal(view.getUint32(text.indexOf('tfdt')+4+4),0);
+ assert.deepEqual(result.slice(-3),new Uint8Array([1,2,3]));
+});

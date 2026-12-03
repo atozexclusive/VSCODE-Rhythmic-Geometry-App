@@ -34,6 +34,56 @@ export async function finalizeOrbitMp4(blob: Blob, seconds: number): Promise<Blo
   });
   walk(0,bytes.length);
   if(!movieScale)throw new Error('Orbit MP4 is missing its movie header.');
+  // Fragment timestamps/sample durations also participate in native player length.
+  // Fixing mvhd alone does not fix an unknown final trun sample duration.
+  const tracks = new Map<number,{scale:number;video:boolean}>();
+  const scanTrack=(start:number,end:number)=>{
+    let id=0,scale=0,video=false;
+    const scan=(a:number,b:number)=>boxes(a,b,(type,p,e)=>{
+      if(type==='tkhd')id=view.getUint32(p+(bytes[p]===1?20:12));
+      if(type==='mdhd')scale=view.getUint32(p+(bytes[p]===1?20:12));
+      if(type==='hdlr')video=String.fromCharCode(...bytes.subarray(p+8,p+12))==='vide';
+      if(type==='mdia')scan(p,e);
+    });
+    scan(start,end);if(id&&scale)tracks.set(id,{scale,video});
+  };
+  boxes(0,bytes.length,(type,p,e)=>{if(type==='moov')boxes(p,e,(type,p,e)=>{if(type==='trak')scanTrack(p,e);});});
+  const origins=new Map<number,number>();
+  const flags=(p:number)=>view.getUint32(p)&0xffffff;
+  const fixDuration=(offset:number,track:{scale:number;video:boolean})=>{
+    const duration=view.getUint32(offset);
+    if(duration>Math.ceil(seconds*track.scale))view.setUint32(offset,Math.max(1,Math.round(track.video?track.scale/60:1024)));
+  };
+  boxes(0,bytes.length,(type,p,e)=>{
+    if(type!=='moof')return;
+    boxes(p,e,(type,p,e)=>{
+      if(type!=='traf')return;
+      let id=0;
+      boxes(p,e,(type,p)=>{if(type==='tfhd')id=view.getUint32(p+4);});
+      const track=tracks.get(id);if(!track)return;
+      boxes(p,e,(type,p,e)=>{
+        const f=flags(p);
+        if(type==='tfhd'){
+          let offset=p+8;if(f&1)offset+=8;if(f&2)offset+=4;
+          if(f&8){if(offset+4>e)throw new Error('Truncated fragment duration.');fixDuration(offset,track);}
+        }
+        if(type==='tfdt'){
+          const wide=bytes[p]===1;const offset=p+4;
+          const time=wide?Number(view.getBigUint64(offset)):view.getUint32(offset);
+          if(!origins.has(id))origins.set(id,time>seconds*track.scale?time:0);
+          const normalized=Math.max(0,time-origins.get(id)!);
+          if(wide)view.setBigUint64(offset,BigInt(normalized));else view.setUint32(offset,normalized);
+        }
+        if(type==='trun'){
+          const count=view.getUint32(p+4);let offset=p+8;
+          if(f&1)offset+=4;if(f&4)offset+=4;
+          const stride=((f&0x100?1:0)+(f&0x200?1:0)+(f&0x400?1:0)+(f&0x800?1:0))*4;
+          if(count*stride>e-offset)throw new Error('Truncated fragment samples.');
+          if(f&0x100)for(let i=0;i<count;i++)fixDuration(offset+i*stride,track);
+        }
+      });
+    });
+  });
   return new Blob([bytes],{type:'video/mp4'});
 }
 

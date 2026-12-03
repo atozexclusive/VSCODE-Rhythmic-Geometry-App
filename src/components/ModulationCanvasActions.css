@@ -19,3 +19,11 @@
  .modulation-canvas-controls > [data-state],
  .modulation-canvas-actions > button { width:26px; }
 }
+
+@media (max-width:767px) {
+ [data-modulation-exit] { width:94px; height:34px; justify-content:center; gap:4px; padding-inline:4px; font-size:9px; white-space:nowrap; }
+ [data-modulation-exit] svg { width:13px; height:13px; flex-shrink:0; }
+}
+@media (max-width:359px) {
+ [data-modulation-exit] { width:82px; font-size:8px; }
+}

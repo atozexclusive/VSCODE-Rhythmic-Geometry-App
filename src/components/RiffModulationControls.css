@@ -96,15 +96,11 @@
 
 @media (max-width:767px) {
  [data-mobile-mode-editor]:has([aria-label="Modulate editor"]) { padding-bottom: 2px !important; }
- [data-canvas-editor-dialog] [aria-label="Modulate editor"] [data-modulation-riff-notes] { display:none; }
  [data-canvas-editor-dialog] [aria-label="Modulate editor"] > fieldset > div:first-child > div:first-child p { display:none; }
  [data-canvas-editor-dialog] [aria-label="Modulate editor"] [data-guide="modulation-return"] .instrument-action { min-height:24px !important; }
  [data-canvas-editor-dialog]:has([aria-label="Modulate editor"]) { max-height:min(45dvh,310px); }
 }
 
-@media (max-width:767px) {
- [data-canvas-editor-dialog] [aria-label="Modulate editor"] [data-modulation-transition] { display:none; }
-}
 
 /* Extend the sheet above its heading to cover the dock buttons behind it. */
 @media (max-width:767px) {
