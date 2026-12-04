@@ -3,19 +3,24 @@ import { getReferenceStepsPerSecond } from './riffCycleStudy';
 import type { createModulationTransition } from './riffModulationTransition';
 export type ModulationTransitionPlan = NonNullable<ReturnType<typeof createModulationTransition>>;
 
-/** Hold each musical stage for a quarter of the selected clip, without speeding its clock. */
-export function fitModulationSequence(plan: ModulationTransitionPlan, seconds: number) {
-  const source = plan.stages[0];
-  const rate = getReferenceStepsPerSecond(source.reference);
-  const stageSteps = seconds * rate / 4;
-  const boundaries = Array.from({length:5},(_,i)=>i*stageSteps);
-  const stages = plan.stages.map((study,index)=> index===3 && study.modulation?.riffGrid ? {
-    ...study,modulation:{...study.modulation,riffGrid:{...study.modulation.riffGrid,origin:boundaries[3]}}
-  } : study);
-  return { stages, boundaries, rate, seconds };
+/** Preserve the musical intro, complete stage cycles and finale, regardless of clip preset. */
+export function fitModulationSequence(plan: ModulationTransitionPlan, _seconds?: number) {
+  const rate = getReferenceStepsPerSecond(plan.stages[0].reference);
+  const boundaries = [...plan.stageBoundaries];
+  return { stages: plan.stages, boundaries, rate, seconds: boundaries[boundaries.length - 1] / rate };
 }
 export type ModulationExportSequence = ReturnType<typeof fitModulationSequence>;
 export function modulationExportStudyAt(sequence: ModulationExportSequence, progress: number): RiffCycleStudy {
-  const index = Math.min(3,Math.max(0,sequence.boundaries.filter(boundary=>progress+1e-8>=boundary).length-1));
+  const index = Math.min(sequence.stages.length - 1,Math.max(0,sequence.boundaries.filter(boundary=>progress>=boundary).length-1));
   return sequence.stages[index];
+}
+
+/** Split one clock tick at stage boundaries; the boundary beat belongs to the next stage. */
+export function modulationSequenceWindows(sequence: ModulationExportSequence, after: number, through: number) {
+  return sequence.stages.flatMap((study, index) => {
+    const start = sequence.boundaries[index], end = sequence.boundaries[index + 1];
+    const windowAfter = Math.max(after, start - 1e-6);
+    const windowThrough = Math.min(through, end - 1e-7);
+    return windowThrough > windowAfter ? [{ study, after: windowAfter, through: windowThrough }] : [];
+  });
 }

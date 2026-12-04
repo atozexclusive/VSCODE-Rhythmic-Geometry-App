@@ -11,6 +11,7 @@ export function transformationResetSteps(study: RiffCycleStudy): number | null {
   return bars == null ? null : Math.max(1e-6, transformationBarSteps(study) * bars);
 }
 export function transformationProgress(study: RiffCycleStudy, progress: number): number {
+  progress -= study.modulation?.transitionOrigin ?? 0;
   const reset = transformationResetSteps(study);
   if(reset==null) return Math.max(0,progress);
   const phase=((progress%reset)+reset)%reset;
@@ -26,7 +27,7 @@ export function transformationEvents(study: RiffCycleStudy, after: number, throu
   const firstWindow=reset == null ? 0 : Math.max(0,Math.floor(Math.max(0,after)/reset));
   const lastWindow=reset == null ? 0 : Math.floor(Math.max(0,through)/reset);
   for(let window=firstWindow;window<=lastWindow;window++) {
-    const start=reset == null ? 0 : window*reset;
+    const start=reset == null ? (study.modulation?.transitionOrigin ?? 0) : window*reset;
     const localAfter=after-start, localThrough=Math.min(through-start,windowLength);
     positions.forEach((position,index)=>{
       const firstCycle=Math.max(0,Math.floor((localAfter-position+1e-8)/period)+1);

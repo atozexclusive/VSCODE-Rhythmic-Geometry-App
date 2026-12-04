@@ -1,5 +1,5 @@
 import { transformationEvents, transformationProgress } from './riffTransformTiming';
-import { impactRemaining, getVoiceImpactIntensity, riffAttackDuration } from './riffImpact';
+import { impactRemaining, getVoiceImpactIntensity, REFERENCE_BEAT_FLASH_DURATION, riffAttackDuration } from './riffImpact';
 import { getReferenceStepsPerSecond, getPhraseProgressAtReferenceProgress, RIFF_REFERENCE_TEMPO_MIN_BPM, RIFF_REFERENCE_TEMPO_MAX_BPM, RIFF_MAX_STEP_COUNT, type RiffCycleStudy, type RiffCycleSubdivision } from './riffCycleStudy';
 import { riffStepPosition } from './riffMorph';
 
@@ -23,6 +23,13 @@ export interface RiffModulationState {
   proposalKind?: 'reverse' | 'custom';
   entry?: { riff?: RiffCycleStudy['riff']; initialSpan?: { start: number; end: number; beatValue: 2 | 4 | 8 }; reference: RiffCycleStudy['reference']; showReferenceRing: boolean; referenceSoundEnabled: boolean; backbeatSoundEnabled: boolean };
   sourceOrigin?: number;
+  /** Source-clock start of the adopted section in a transition performance. */
+  transitionOrigin?: number;
+  /** First audible/visible subdivision in a transition section, in source-clock steps. */
+  subdivisionStart?: number;
+  /** Visual history begins here for this sequence stage; the musical clock stays continuous. */
+  stageStart?: number;
+  transitionRepetitions?: number[];
   sourceVoice?: ModulationPulseRole;
   newVoice?: ModulationPulseRole;
   sourceSoundEnabled?: boolean;
@@ -288,7 +295,7 @@ export function modulationRiffBloom(study: RiffCycleStudy, progress: number, ind
   const ageSteps = (phase - position + period) % period;
   const ageMs = ageSteps * (grid?.stepSteps ?? 1) / getReferenceStepsPerSecond(study.reference) * 1000;
   const duration = riffAttackDuration(Boolean(study.riff.accents[index]));
-  const remaining = study.playing && study.riff.activeSteps[index] && progress - ageSteps * (grid?.stepSteps ?? 1) >= (grid?.origin ?? 0) - 1e-8
+  const remaining = study.playing && study.riff.activeSteps[index] && progress - ageSteps * (grid?.stepSteps ?? 1) >= Math.max((grid?.origin ?? 0), study.modulation?.stageStart ?? 0) - 1e-8
     ? impactRemaining(ageMs, duration) : 0;
   return { remaining, strength: getVoiceImpactIntensity(remaining), duration };
 }
@@ -408,6 +415,28 @@ export function normalizeModulationBeat(study: RiffCycleStudy): RiffCycleStudy {
     pulseSteps: m.adopted ? m.pulseSteps : m.pulseSteps * 4 / m.beatValue,
     entry: m.entry ? { ...m.entry, initialSpan: m.entry.initialSpan ? { ...m.entry.initialSpan, beatValue: 4 } : undefined } : undefined,
   } };
+}
+
+/** A stage cannot inherit a glowing note from before its own downbeat. */
+export function modulationPulseBloom(study: RiffCycleStudy, progress: number, firstHit: number): number {
+  const m = study.modulation;
+  if (!m || !study.playing) return 0;
+  const cycle = modulationRelationship(study).cycleSteps;
+  const local = transformationProgress(study, progress);
+  const last = firstHit + Math.floor((local - firstHit) / cycle) * cycle;
+  if (last < 0 || last + (m.transitionOrigin ?? 0) < (m.stageStart ?? 0) - 1e-8) return 0;
+  return impactRemaining((local - last) / getReferenceStepsPerSecond(study.reference) * 1000, REFERENCE_BEAT_FLASH_DURATION);
+}
+
+/** Sequence impacts peak on the beat, rather than fading in after it. */
+export function modulationImpactIntensity(study: RiffCycleStudy, remaining: number): number {
+  return study.modulation?.stageStart !== undefined ? Math.max(0, Math.min(1, remaining)) ** 2 : getVoiceImpactIntensity(remaining);
+}
+
+/** Do not recreate a release for a note that passed while subdivisions were off. */
+export function modulationSubdivisionBloom(study: RiffCycleStudy, progress: number, phase: number): number {
+  if (!study.pulseLayerVisible) return 0;
+  return modulationPulseBloom(study, progress, phase * modulationRelationship(study).cycleSteps);
 }
 
 /** Subdivision clicks follow the active pulse's existing shared tactus grid. */

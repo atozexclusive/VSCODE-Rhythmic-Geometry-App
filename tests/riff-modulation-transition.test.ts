@@ -1,9 +1,9 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createRiffCycleStudy, getReferenceStepsPerSecond } from '../src/lib/riffCycleStudy.ts';
-import { adoptModulation, chooseModulationSteps, chooseModulationSubdivision, currentModulationGrid, currentModulationStepCount, fitModulationRiff, modulationBpm, modulationBeatCaption, modulationClickEvents, modulationPlaybackStage, modulationRelationship } from '../src/lib/riffModulation.ts';
-import { createModulationTransition, modulationTransitionStage } from '../src/lib/riffModulationTransition.ts';
-import { transformedRiffEvents } from '../src/lib/riffTransformTiming.ts';
+import { adoptModulation, chooseModulationSteps, chooseModulationSubdivision, currentModulationGrid, currentModulationStepCount, fitModulationRiff, modulationBpm, modulationBeatCaption, modulationClickEvents, modulationSubdivisionEvents, modulationSubdivisionBloom, modulationPlaybackStage, modulationRelationship } from '../src/lib/riffModulation.ts';
+import { createModulationTransition, modulationTransitionStage, modulationTransitionRepetitions, preserveTransitionRiffSettings } from '../src/lib/riffModulationTransition.ts';
+import { transformationProgress, transformedRiffEvents } from '../src/lib/riffTransformTiming.ts';
 
 function proposal() {
   const base = createRiffCycleStudy();
@@ -12,14 +12,14 @@ function proposal() {
     riffSequenceEnabled: false, landingEditEnabled: false, overlay: { ...base.overlay, enabled: false } },3);
 }
 
-test('transition performs four audible stages without changing the riff pattern', () => {
+test('transition performs seven audible stages without changing the riff pattern', () => {
   const start = proposal();
   const saved = JSON.stringify(start);
   const plan = createModulationTransition(start,8)!;
-  assert.deepEqual(plan.stages.map(modulationPlaybackStage), ['original','preview','implied','established']);
-  assert.equal(plan.stageSteps, modulationRelationship(start).cycleSteps*4);
+  assert.deepEqual(plan.stages.map(modulationPlaybackStage), ['original','original','preview','implied','implied','established','established']);
+  assert.equal(plan.stageSteps, modulationRelationship(start).cycleSteps*2);
   assert.deepEqual(plan.stages.map((s,i) => [...new Set(modulationClickEvents(s,plan.stageBoundaries[i]-1e-6,plan.stageBoundaries[i]+12).map(e => e.role))]),
-    [['source'],['source','new'],['new'],['source']]);
+    [['source'],['source'],['source','new'],['new'],['new'],['source'],['source']]);
   for (const stage of plan.stages) {
     assert.equal(stage.riff.stepCount,7);
     assert.deepEqual(stage.riff.activeSteps,start.riff.activeSteps);
@@ -28,10 +28,10 @@ test('transition performs four audible stages without changing the riff pattern'
     assert.equal(getReferenceStepsPerSecond(stage.reference),getReferenceStepsPerSecond(start.reference));
   }
   assert.equal(plan.stages[2].modulation?.riffGrid,undefined);
-  assert.equal(plan.stages[3].modulation?.riffGrid?.subdivision,8);
-  const fittingBoundary = plan.stageBoundaries[3];
-  assert.equal(transformedRiffEvents(plan.stages[3],fittingBoundary-1e-6,fittingBoundary)[0]?.index,0);
-  assert.notDeepEqual(transformedRiffEvents(plan.stages[2],fittingBoundary,fittingBoundary+12),transformedRiffEvents(plan.stages[3],fittingBoundary,fittingBoundary+12));
+  assert.equal(plan.stages[5].modulation?.riffGrid?.subdivision,8);
+  const fittingBoundary = plan.stageBoundaries[5];
+  assert.equal(transformedRiffEvents(plan.stages[5],fittingBoundary-1e-6,fittingBoundary)[0]?.index,0);
+  assert.notDeepEqual(transformedRiffEvents(plan.stages[2],fittingBoundary,fittingBoundary+12),transformedRiffEvents(plan.stages[5],fittingBoundary,fittingBoundary+12));
   assert.equal(plan.result.modulation?.riffGrid?.origin,0);
   assert.equal(transformedRiffEvents(plan.result,-1e-6,0)[0]?.index,0);
   assert.equal(plan.result.riff.resetMode,'per-bar');
@@ -45,19 +45,19 @@ test('replaying an adopted relationship begins with its original tempo and keeps
   const plan = createModulationTransition(adopted)!;
   assert.equal(plan.stages[0].reference.bpm,120);
   assert.equal(plan.stages[2].reference.bpm,120);
-  assert.equal(plan.stages[3].reference.bpm,160);
-  assert.equal(plan.stages[3].modulation?.riffGrid?.subdivision,16);
+  assert.equal(plan.stages[5].reference.bpm,160);
+  assert.equal(plan.stages[5].modulation?.riffGrid?.subdivision,16);
   assert.equal(adopted.reference.bpm,160);
 });
 
 test('stage boundaries use playback progress and stop at completion', () => {
   const plan = createModulationTransition(proposal())!;
-  assert.equal(modulationTransitionStage(0,plan.stageSteps),0);
-  for (let i=1;i<=4;i++) {
-    assert.equal(modulationTransitionStage(plan.stageSteps*i-.001,plan.stageSteps),i-1);
-    assert.equal(modulationTransitionStage(plan.stageSteps*i,plan.stageSteps),i);
+  assert.equal(modulationTransitionStage(0,plan.stageBoundaries),0);
+  for (let i=1;i<plan.stageBoundaries.length;i++) {
+    assert.equal(modulationTransitionStage(plan.stageBoundaries[i]-.001,plan.stageBoundaries),i-1);
+    assert.equal(modulationTransitionStage(plan.stageBoundaries[i],plan.stageBoundaries),i);
   }
-  assert.equal(modulationTransitionStage(plan.stageSteps*10,plan.stageSteps),4);
+  assert.equal(modulationTransitionStage(plan.stageBoundaries[7]+100,plan.stageBoundaries),7);
   assert.equal(createModulationTransition(createRiffCycleStudy()),null);
   assert.equal(createModulationTransition(proposal(),5),null);
 });
@@ -69,7 +69,7 @@ test('a chained proposal keeps the current fitted riff spacing until the final s
   for (const stage of plan.stages.slice(0,3)) {
     assert.deepEqual(stage.modulation?.riffGrid,next.modulation?.riffGrid);
   }
-  assert.equal(plan.stages[3].modulation?.riffGrid?.subdivision,16);
+  assert.equal(plan.stages[5].modulation?.riffGrid?.subdivision,16);
 });
 
 test('grouping subdivision changes the proposed tempo without changing the source riff', () => {
@@ -101,23 +101,95 @@ test('grouping subdivision changes the proposed tempo without changing the sourc
 
 test('every stage opens with its active pulse on beat one',()=>{
  const plan=createModulationTransition(proposal())!;
- for(let i=0;i<4;i++){
+ for(let i=0;i<7;i++){
   const boundary=plan.stageBoundaries[i];
   const events=modulationClickEvents(plan.stages[i],boundary-1e-6,boundary);
-  assert.ok(events.some(e=>e.role===(i===2?'new':'source')));
-  if(i===1)assert.ok(events.some(e=>e.role==='new'));
+  assert.ok(events.some(e=>e.role===(i===3||i===4?'new':'source')));
+  if(i===2)assert.ok(events.some(e=>e.role==='new'));
  }
 });
 
 
-test('four shared cycles pass before each transition without rephasing either pulse',()=>{
+test('all stages finish complete shape cycles, including the opening and four-cycle finale',()=>{
  const plan=createModulationTransition(proposal())!;
- const relation=modulationRelationship(plan.stages[0]);
- for(let i=0;i<4;i++){
-  assert.equal(plan.stageBoundaries[i+1]-plan.stageBoundaries[i],relation.cycleSteps*4);
-  assert.equal(plan.stages[i].modulation!.origin,0);
-  assert.equal(plan.stages[i].modulation!.sourceOrigin,0);
-  assert.ok(Math.abs(plan.stageBoundaries[i]/relation.sourceSteps-Math.round(plan.stageBoundaries[i]/relation.sourceSteps))<1e-8);
-  assert.ok(Math.abs(plan.stageBoundaries[i]/relation.newSteps-Math.round(plan.stageBoundaries[i]/relation.newSteps))<1e-8);
+ assert.deepEqual(plan.stages.map(s=>s.pulseLayerVisible),[false,true,true,true,false,false,true]);
+ assert.deepEqual(plan.stages.map(s=>s.subdivisionSoundEnabled),[false,true,true,true,false,false,true]);
+ const intro=plan.stages[0];
+ const introSteps=modulationRelationship(intro).cycleSteps*2;
+ assert.equal(plan.stageBoundaries[1],introSteps);
+ assert.equal(intro.modulation!.hideRiff,proposal().modulation!.hideRiff);
+ assert.equal(modulationSubdivisionEvents(intro,-1e-6,introSteps-1e-6).length,0);
+ const introEvents=modulationClickEvents(intro,-1e-6,introSteps-1e-6);
+ assert.ok(introEvents.every(e=>e.role==='source'));
+ for(let i=1;i<plan.stages.length;i++){
+  const stage=plan.stages[i], relation=modulationRelationship(stage), cycles=i===6?4:2;
+  assert.equal(plan.stageBoundaries[i+1]-plan.stageBoundaries[i],relation.cycleSteps*cycles);
+  const start=plan.stageBoundaries[i], end=plan.stageBoundaries[i+1];
+  const events=modulationClickEvents(stage,start-1e-6,end-1e-6);
+  assert.equal(events.filter(e=>e.role==='source').length,i===3||i===4 ? 0 : relation.sourceBeats*cycles);
+  assert.equal(events.filter(e=>e.role==='new').length,i===2||i===3||i===4 ? relation.newBeats*cycles : 0);
+  const subdivisions=modulationSubdivisionEvents(stage,start-1e-6,end-1e-6);
+  assert.equal(subdivisions.length,stage.pulseLayerVisible ? relation.gridCount*cycles : 0);
+  for(const boundary of [start,end]) {
+   const local=boundary-(stage.modulation!.transitionOrigin ?? 0);
+   assert.ok(Math.abs(local/relation.cycleSteps-Math.round(local/relation.cycleSteps))<1e-8);
+  }
  }
+});
+
+
+test('different repetition counts preserve complete cycles at every handoff',()=>{
+ for(const subdivision of [8,12,16,20,32]) {
+  const counts=[1,3,2,4,1,3,5];
+  const plan=createModulationTransition(proposal(),subdivision,counts)!;
+  assert.deepEqual(plan.repetitions,counts);
+  for(let i=0;i<plan.stages.length;i++){
+   const stage=plan.stages[i], cycle=modulationRelationship(stage).cycleSteps;
+   assert.equal(plan.stageBoundaries[i+1]-plan.stageBoundaries[i],cycle*counts[i]);
+   for(const boundary of [plan.stageBoundaries[i],plan.stageBoundaries[i+1]]) {
+    const phase=transformationProgress(stage,boundary)/cycle;
+    assert.ok(Math.abs(phase-Math.round(phase))<1e-8,`stage ${i} / subdivision ${subdivision} ends at the top`);
+   }
+  }
+ }
+});
+
+test('riff off remains off in every stage, the kept result, and live setting changes',()=>{
+ const start=proposal();
+ const hidden={...start,riff:{...start.riff,soundEnabled:false},modulation:{...start.modulation!,hideRiff:true,transitionRepetitions:[1,2,3,4,5,6,7]}};
+ const plan=createModulationTransition(hidden)!;
+ assert.deepEqual(plan.repetitions,[1,2,3,4,5,6,7]);
+ for(const stage of [...plan.stages,plan.result]){
+  assert.equal(stage.modulation!.hideRiff,true);
+  assert.equal(stage.riff.soundEnabled,false);
+ }
+ const visiblePlan=createModulationTransition(start)!;
+ for(const stage of visiblePlan.stages){
+  const updated=preserveTransitionRiffSettings(stage,hidden);
+  assert.equal(updated.modulation!.hideRiff,true);
+  assert.equal(updated.riff.soundEnabled,false);
+ }
+});
+
+test('repetition inputs stay in a safe whole-cycle range',()=>{
+ assert.deepEqual(modulationTransitionRepetitions([0,-2,1.8,100,NaN,Infinity]),[1,1,2,32,2,2,4]);
+});
+
+
+test('turning subdivisions on does not resurrect the note before the downbeat',()=>{
+ const plan=createModulationTransition(proposal())!;
+ for(const index of [1,6]) {
+  const study=plan.stages[index];
+  const start=plan.stageBoundaries[index];
+  const relation=modulationRelationship(study);
+  const previousPhase=1-1/relation.gridCount;
+  assert.equal(study.modulation!.subdivisionStart,start);
+  assert.equal(modulationSubdivisionBloom(study,start,previousPhase),0);
+  assert.equal(modulationSubdivisionBloom(study,start+.001,previousPhase),0);
+  assert.equal(modulationSubdivisionBloom(study,start,0),1);
+  assert.ok(modulationSubdivisionBloom(study,start+.001,0)>0);
+  assert.ok(modulationSubdivisionBloom(study,start+relation.gridUnit,1/relation.gridCount)>.99);
+  assert.equal(modulationSubdivisionEvents(study,start-1e-6,start)[0],start);
+ }
+ assert.equal(plan.result.modulation!.subdivisionStart,undefined);
 });

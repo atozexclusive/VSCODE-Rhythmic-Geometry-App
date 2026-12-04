@@ -1,3 +1,4 @@
+import { useModulationTransitionStage } from '../hooks/useModulationTransitionStage';
 import ModulationActionGlyph from './ModulationActionGlyph';
 import NoteValueGlyph from './NoteValueGlyph';
 import {DropdownMenu,DropdownMenuTrigger,DropdownMenuContent,DropdownMenuItem} from './ui/dropdown-menu';
@@ -10,16 +11,18 @@ import { RIFF_MAX_STEP_COUNT, type RiffCycleStudy } from '../lib/riffCycleStudy'
 import { implyModulation, establishModulationTempo, toggleModulationPreview, modulationActionBpm, modulationGroupingCount, canAdoptModulation, chooseModulationSpan, modulationPlaybackStage, chooseModulationRiffSubdivision, keepModulationRiffTiming, modulationRiffSubdivisions, resetModulation, chooseModulationSteps, modulationNoteName, modulationNoteEquation, normalizeModulationBeat } from '../lib/riffModulation';
 import { StudyShellButton } from './StudyInstrumentShell';
 
-export default function RiffModulationControls({ study, onChange, children, onOpenGuide, transition }: { study: RiffCycleStudy; onChange: (study: RiffCycleStudy) => void; children?: ReactNode; onOpenGuide?: () => void; transition?: ModulationTransitionControls }) {
+export default function RiffModulationControls({ study: suppliedStudy, onChange, children, onOpenGuide, transition }: { study: RiffCycleStudy; onChange: (study: RiffCycleStudy) => void; children?: ReactNode; onOpenGuide?: () => void; transition?: ModulationTransitionControls }) {
+  const transitionStage = useModulationTransitionStage(transition);
+  const study = transitionStage !== null && transition ? transition.getStudy() : suppliedStudy;
   const riffGridId = useId();
   const m = study.modulation;
   const start = Math.min(m?.start ?? 0, study.riff.stepCount - 1);
   const end = Math.min(m?.end ?? 3, study.riff.stepCount - 1);
   // Migrate earlier saved target-note choices to the single-beat workflow.
   useEffect(() => {
-    const normalized = normalizeModulationBeat(study);
-    if (normalized !== study) onChange(normalized);
-  }, [study, onChange]);
+    const normalized = normalizeModulationBeat(suppliedStudy);
+    if (normalized !== suppliedStudy) onChange(normalized);
+  }, [suppliedStudy, onChange]);
   const draft = m ? study : chooseModulationSpan(study, start, end);
   const proposal = draft;
   const bpm = (m?.adopted || m?.tempoEstablished) ? study.reference.bpm : modulationActionBpm(proposal);
@@ -35,7 +38,7 @@ export default function RiffModulationControls({ study, onChange, children, onOp
   const adoptDraft = proposal;
   const foldClass = 'group overflow-hidden rounded-xl border border-white/10 bg-white/[0.025]';
   return <section aria-label="Modulate editor" data-guide="modulation-overview" className="space-y-2 text-[11px]">
-    <fieldset disabled={transition?.stage != null} className="min-w-0 space-y-2 disabled:opacity-65">
+    <fieldset disabled={transitionStage !== null} className="min-w-0 space-y-2 disabled:opacity-65">
     <div className="space-y-2 rounded-xl border border-sky-400/20 bg-gradient-to-br from-sky-400/[0.07] to-[#111116]/70 p-2.5">
       <div className="grid grid-cols-[minmax(0,1fr)_auto_auto] items-baseline gap-x-3 gap-y-1.5">
         <div className="col-span-2 flex flex-wrap items-center justify-between gap-1.5">
@@ -91,13 +94,16 @@ export default function RiffModulationControls({ study, onChange, children, onOp
     </fieldset>
     {study.riff.resetMode !== 'free' ? <p className="riff-mod-bar-note px-1 text-[9px] text-white/40">Bar restart paused in Modulate</p> : null}
     {transition ? <details data-modulation-transition className={foldClass}>
-      <summary className="cursor-pointer px-2.5 py-2 text-[10px] text-white/65">Play transition <span className="float-right text-[9px] text-sky-200/60">{transition.stage === 4 ? 'Complete' : transition.stage !== null ? 'Playing' : 'Original → Adopt Tempo'}</span></summary>
+      <summary className="cursor-pointer px-2.5 py-2 text-[10px] text-white/65">Transition <button type="button" role="switch" aria-checked={transition.enabled} aria-label="Enable modulation transition"
+        className="float-right rounded-md border border-white/15 px-2 py-0.5 text-[9px] text-sky-200"
+        onClick={event => { event.preventDefault(); event.stopPropagation(); transition.setEnabled(!transition.enabled); }}>{transition.enabled ? 'ON' : 'OFF'}</button></summary>
       <div className="border-t border-white/5 p-2">
+        <p className="mb-2 text-[9px] text-white/45">{transition.enabled ? 'Export includes every stage with your selected repetitions.' : 'Turn on to export the full transition.'}</p>
         <RiffModulationTransitionControls transition={transition} subdivision={m?.riffGrid?.subdivision}
           disabled={locked || (!m?.adopted && !canAdoptModulation(draft))} />
       </div>
     </details> : null}
-    <fieldset disabled={transition?.stage != null} className="min-w-0 space-y-2 disabled:opacity-65">
+    <fieldset disabled={transitionStage !== null} className="min-w-0 space-y-2 disabled:opacity-65">
     {children ? <details data-modulation-riff-notes className={foldClass}>
       <summary className="cursor-pointer px-2.5 py-2 text-[10px] text-white/65">Riff notes <span className="float-right text-[9px] text-white/30">{study.riff.stepCount} steps · Free running</span></summary>
       <div className="space-y-3 border-t border-white/5 p-2.5">

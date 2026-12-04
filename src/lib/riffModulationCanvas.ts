@@ -1,9 +1,9 @@
 import { getRiffGroupingArc } from './riffCycleLayout';
 import { transformationProgress } from './riffTransformTiming';
-import { getVoiceImpactIntensity, drawVoiceImpactBloom, REFERENCE_BEAT_FLASH_DURATION, riffAttackDuration, impactRemaining } from './riffImpact';
+import { drawVoiceImpactBloom, riffAttackDuration } from './riffImpact';
 import type { RiffCycleStudy } from './riffCycleStudy';
 import { getReferenceStepsPerSecond, getRiffPhrasePoints, getPhraseProgressAtReferenceProgress } from './riffCycleStudy';
-import { canConnectModulationGrids, riffPeriod, modulationBpm, modulationRelationship, modulationShapeLayout, modulationPlaybackStage, modulationRiffBloom, modulationBeatCaption, modulationSharedGridCaption, modulationNoteName } from './riffModulation';
+import { canConnectModulationGrids, riffPeriod, modulationBpm, modulationRelationship, modulationShapeLayout, modulationPlaybackStage, modulationRiffBloom, modulationSubdivisionBloom, modulationPulseBloom, modulationImpactIntensity, modulationBeatCaption, modulationSharedGridCaption, modulationNoteName } from './riffModulation';
 
 const TAU = Math.PI * 2;
 const wrap = (n: number) => ((n % 1) + 1) % 1;
@@ -17,19 +17,21 @@ export function drawRiffModulationGeometry(ctx: CanvasRenderingContext2D, study:
   const m = study.modulation;
   if (!m) return;
   const relation = modulationRelationship(study);
+  const absoluteProgress = progress;
   progress = transformationProgress(study,progress);
   const { circleCenterX: cx, circleCenterY: cy, outerRadius } = metrics;
   const now = performance.now();
+  const sequenced = m.stageStart !== undefined;
   const fit = m.riffGrid;
   const lockKey = fit ? `${fit.subdivision}:${fit.stepSteps}:${m.adopted}` : '';
   let lock = gridLocks.get(ctx);
   if (!lock || lock.key !== lockKey || lock.adopted !== m.adopted || lock.direction !== (m.direction ?? 0)) {
     const justAdopted = Boolean(lock && m.adopted && (!lock.adopted || lock.direction !== (m.direction ?? 0)));
-    lock = {key:lockKey,at:justAdopted && fit ? now : -Infinity,adopted:m.adopted,direction:m.direction ?? 0};
+    lock = {key:lockKey,at:justAdopted && fit && !sequenced ? now : -Infinity,adopted:m.adopted,direction:m.direction ?? 0};
     gridLocks.set(ctx,lock);
   }
   const lockAge = now-lock.at;
-  const lockFlash = animate && fit ? Math.max(0,1-lockAge/450) : 0;
+  const lockFlash = animate && fit && !sequenced ? Math.max(0,1-lockAge/450) : 0;
 
   const target = m.adopted ? 1 : 0;
   let transition = transitions.get(ctx);
@@ -38,18 +40,18 @@ export function drawRiffModulationGeometry(ctx: CanvasRenderingContext2D, study:
     return t.from + (t.target - t.from) * u * u * (3 - 2 * u);
   };
   const direction=m.direction ?? 0;
-  if (!transition || transition.direction!==direction) transition = { target, from: target, at: now, direction };
+  if (sequenced || !transition || transition.direction!==direction) transition = { target, from: target, at: now, direction };
   else if (transition.target !== target) transition = { target, from: interpolate(transition), at: now, direction };
   transitions.set(ctx, transition);
-  const layout = modulationShapeLayout(animate ? interpolate(transition) : target);
+  const layout = modulationShapeLayout(animate && !sequenced ? interpolate(transition) : target);
   const sourceRadius = outerRadius * layout.sourceRadius, newRadius = outerRadius * layout.newRadius;
   const point = (phase: number, radius: number) => ({ x: cx + Math.cos(phase * TAU - Math.PI / 2) * radius, y: cy + Math.sin(phase * TAU - Math.PI / 2) * radius });
   const dot = (phase: number, radius: number, size: number) => { const p = point(phase, radius); ctx.beginPath(); ctx.arc(p.x,p.y,size,0,TAU); ctx.fill(); };
   const drawSubdivisionImpact = (phase:number,radius:number,remaining:number,color:string) => {
     if (remaining<=0) return;
-    const intensity=getVoiceImpactIntensity(remaining), p=point(phase,radius);
+    const intensity=modulationImpactIntensity(study, remaining), p=point(phase,radius);
     ctx.save();
-    drawVoiceImpactBloom(ctx,p.x,p.y,remaining,.72,color);
+    drawVoiceImpactBloom(ctx,p.x,p.y,remaining,.72,color, sequenced ? intensity : undefined);
     ctx.globalAlpha=Math.min(1,.42+intensity*.58);
     ctx.fillStyle=color; ctx.shadowColor=color;ctx.shadowBlur=(2+intensity*18)*glow;
     dot(phase,radius,1.8+intensity*2.2);
@@ -79,13 +81,10 @@ export function drawRiffModulationGeometry(ctx: CanvasRenderingContext2D, study:
     ctx.fillStyle = study.showPhraseGroupings && stage !== 'original' ? newColor : '#94a3b8';
     dot(phase,newRadius,1.8);
     ctx.restore();
-    const hit = phase * relation.cycleSteps;
-    const last = hit + Math.floor((progress-hit)/relation.cycleSteps)*relation.cycleSteps;
-    const age = (progress-last)/getReferenceStepsPerSecond(study.reference)*1000;
-    const remaining = study.pulseLayerVisible && animate && study.playing && last >= 0 ? impactRemaining(age,REFERENCE_BEAT_FLASH_DURATION) : 0;
+    const remaining = animate || sequenced ? modulationSubdivisionBloom(study, absoluteProgress, phase) : 0;
     if (remaining > 0) {
-      for (const radius of [(m.adopted || m.implied) ? newRadius : sourceRadius]) {
-        drawSubdivisionImpact(phase,radius,remaining,(m.adopted || m.implied) ? newColor : sourceColor);
+      for (const radius of stage === 'preview' ? [sourceRadius, newRadius] : [(m.adopted || m.implied) ? newRadius : sourceRadius]) {
+        drawSubdivisionImpact(phase,radius,remaining,radius === newRadius ? newColor : sourceColor);
       }
     }
   }
@@ -101,12 +100,10 @@ export function drawRiffModulationGeometry(ctx: CanvasRenderingContext2D, study:
     phases.forEach((phase,i) => {
       // Keep a release on each vertex, rather than switching the bloom to the next beat.
       const firstHit = origin + i * interval;
-      const lastHit = firstHit + Math.floor((progress - firstHit) / relation.cycleSteps) * relation.cycleSteps;
-      const ageMs = (progress - lastHit) / getReferenceStepsPerSecond(study.reference) * 1000;
-      const remaining = moving && lastHit >= -1e-8 ? impactRemaining(ageMs, REFERENCE_BEAT_FLASH_DURATION) : 0;
-      const intensity = getVoiceImpactIntensity(remaining);
+      const remaining = moving ? modulationPulseBloom(study, absoluteProgress, firstHit) : 0;
+      const intensity = modulationImpactIntensity(study, remaining);
       const p = point(phase,radius);
-      drawVoiceImpactBloom(ctx,p.x,p.y,remaining,.72,color);
+      drawVoiceImpactBloom(ctx,p.x,p.y,remaining,.72,color, sequenced ? intensity : undefined);
       ctx.fillStyle = color; ctx.shadowColor = color; ctx.shadowBlur = (2 + intensity * 18) * glow;
       dot(phase,radius,4+intensity*2.2); ctx.shadowBlur=0;
       if (study.showPhraseGroupings && main) {
@@ -205,11 +202,11 @@ export function drawRiffModulationGeometry(ctx: CanvasRenderingContext2D, study:
   }
   const riffPhase = getPhraseProgressAtReferenceProgress(study,riffProgress)/study.riff.stepCount;
   riffPoints.forEach(p => {
-    const remaining = animate && riffAttackUntil
+    const remaining = animate && riffAttackUntil && !sequenced
       ? study.playing && p.active ? Math.max(0,Math.min(1,((riffAttackUntil[p.index] ?? 0)-now)/riffAttackDuration(p.accented))) : 0
       : modulationRiffBloom(study,riffProgress,p.index).remaining;
-    const strength = getVoiceImpactIntensity(remaining);
-    drawVoiceImpactBloom(ctx,p.x,p.y,remaining,.48,color);
+    const strength = modulationImpactIntensity(study, remaining);
+    drawVoiceImpactBloom(ctx,p.x,p.y,remaining,.48,color, sequenced ? strength : undefined);
     ctx.fillStyle = p.active ? color : 'rgba(148,163,184,.35)';
     ctx.shadowColor=color; ctx.shadowBlur=(p.active ? 2+strength*18 : 0)*glow;
     ctx.beginPath();ctx.arc(p.x,p.y,(p.accented?3.5:p.active?2.5:1.5)+strength*1.5,0,TAU);ctx.fill();ctx.shadowBlur=0;
@@ -228,7 +225,7 @@ export function drawRiffModulationGeometry(ctx: CanvasRenderingContext2D, study:
     }
     ctx.restore();
   }
-  if (animate && grid && lockAge>=0 && lockAge<1000) {
+  if (animate && !sequenced && grid && lockAge>=0 && lockAge<1000) {
     ctx.save();ctx.globalAlpha=Math.min(1,(1000-lockAge)/250);
     ctx.font='9px "SF Mono", monospace';ctx.textAlign='center';ctx.fillStyle='#bae6fd';
     ctx.shadowColor='#080b12';ctx.shadowBlur=5;ctx.lineWidth=3;ctx.strokeStyle='#080b12';

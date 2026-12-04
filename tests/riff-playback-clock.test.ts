@@ -37,3 +37,13 @@ test('Normal step and loop boundaries advance evenly without resetting the clock
   advanceRiffPlaybackClock(clock, 1010, 10, true);
   assert.ok(Math.abs(clock.referenceProgress - 96.1) < 1e-9);
 });
+
+
+test('transition clock preserves elapsed time across a slow handoff without pausing or resetting',()=>{
+ const clock={...makeClock(),referenceProgress:23.9,lastTimestamp:1000,wasPlaying:true};
+ assert.equal(advanceRiffPlaybackClock(clock,1120,8,true,Infinity),false);
+ assert.ok(Math.abs(clock.referenceProgress-24.86)<1e-9);
+ assert.equal(advanceRiffPlaybackClock(clock,1240,8,true,Infinity),false);
+ assert.ok(Math.abs(clock.referenceProgress-25.82)<1e-9);
+ assert.equal(clock.wasPlaying,true);
+});

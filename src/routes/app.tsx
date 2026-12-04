@@ -19922,6 +19922,7 @@ function OrbitalPolymeter() {
               <RiffCycleCanvas
                 study={riffCanvasStudy}
                 shapeEditor={riffShapeEditor}
+                modulationSequenceRef={modulationTransition.sequenceRef}
                 closeShapeEditor={isMobile && riffMobileSection === 'edit'}
                 shapeEditorGuideActive={riffModeGuideOpen}
                 onRequestShapeEditor={!isMobile && !presentationMode && !helpOpen ? () => {
@@ -19984,7 +19985,7 @@ function OrbitalPolymeter() {
               />
               {mobileCanvasTapHint}
               <QuickCanvasControls
-                centerAccessory={riffCycleStudy.modulation ? <ModulationCanvasActions study={riffCycleStudy} onChange={handleRiffMorphChange} disabled={modulationTransition.stage != null} /> : undefined}
+                centerAccessory={riffCycleStudy.modulation ? <ModulationCanvasActions study={riffCycleStudy} onChange={handleRiffMorphChange} transition={modulationTransition} /> : undefined}
                 aboveLeftAccessory={riffCycleStudy.modulation || riffCycleStudy.morph ? <button data-modulation-exit={riffCycleStudy.modulation ? true : undefined} type="button" className="flex h-9 items-center gap-2 rounded-full border border-white/[0.08] bg-[#17171e]/75 px-3 text-[10px] text-white/65 backdrop-blur-md transition-colors hover:bg-white/[0.06] hover:text-white/75 active:bg-white/10" onClick={() => { setRiffCanvasQuickPanel(null); handleRiffMorphChange(riffCycleStudy.modulation ? exitModulation(riffCycleStudy) : stopRiffMorph(riffCycleStudy)); }}><LogOut size={15} strokeWidth={1.5} aria-hidden="true" className={riffCycleStudy.modulation ? "text-sky-300 drop-shadow-[0_0_5px_#7dd3fc30]" : "text-amber-300 drop-shadow-[0_0_5px_#fcd34d30]"} /> Exit {riffCycleStudy.modulation ? 'Modulate' : 'Morph'}</button> : undefined}
                 patternTitles={modeRandomTitles(Boolean(riffCycleStudy.modulation),Boolean(riffCycleStudy.morph))} prefix="riff-mobile" panel={riffCanvasQuickPanel} onPanelChange={setRiffCanvasQuickPanel}
                 soundLocked={soundEditingLocked} canvasLocked={canvasOptionsLocked} randomPlusLocked={randomPlusLocked} remixLocked={remixLocked}
@@ -21759,6 +21760,7 @@ function OrbitalPolymeter() {
                           <RiffCycleCanvas
                             study={riffCanvasStudy}
                 shapeEditor={riffShapeEditor}
+                modulationSequenceRef={modulationTransition.sequenceRef}
                 closeShapeEditor={isMobile && riffMobileSection === 'edit'}
                 shapeEditorGuideActive={riffModeGuideOpen}
                 onRequestShapeEditor={!isMobile && !presentationMode && !helpOpen ? () => {
@@ -22274,6 +22276,7 @@ function OrbitalPolymeter() {
           <RiffCycleCanvas
             study={riffCanvasStudy}
                 shapeEditor={riffShapeEditor}
+                modulationSequenceRef={modulationTransition.sequenceRef}
                 closeShapeEditor={isMobile && riffMobileSection === 'edit'}
                 shapeEditorGuideActive={riffModeGuideOpen}
                 onRequestShapeEditor={!isMobile && !presentationMode && !helpOpen ? () => {
@@ -22645,6 +22648,7 @@ function OrbitalPolymeter() {
                 <RiffCycleCanvas
                   study={riffCanvasStudy}
                 shapeEditor={riffShapeEditor}
+                modulationSequenceRef={modulationTransition.sequenceRef}
                 closeShapeEditor={isMobile && riffMobileSection === 'edit'}
                 shapeEditorGuideActive={riffModeGuideOpen}
                 onRequestShapeEditor={!isMobile && !presentationMode && !helpOpen ? () => {

@@ -1,5 +1,6 @@
+import { preserveTransitionRiffSettings } from '../lib/riffModulationTransition';
 import { riffBarRingProgress } from '../lib/riffBarRing';
-import { fitModulationSequence, modulationExportStudyAt, type ModulationExportSequence, type ModulationTransitionPlan } from '../lib/modulationSequenceExport';
+import { fitModulationSequence, modulationExportStudyAt, modulationSequenceWindows, type ModulationExportSequence, type ModulationTransitionPlan } from '../lib/modulationSequenceExport';
 import { morphSequenceDuration, morphSequenceStudyAt } from '../lib/morphSequence';
 import { transformedRiffEvents } from '../lib/riffTransformTiming';
 import { getVoiceImpactIntensity, drawVoiceImpactBloom, REFERENCE_BEAT_FLASH_DURATION, riffAttackDuration } from '../lib/riffImpact';
@@ -142,6 +143,7 @@ interface RiffCycleCanvasProps {
   onReferenceStepChange?: (referenceStep: number) => void;
   externalCanvasRef?: MutableRefObject<HTMLCanvasElement | null>;
   shapeEditor?: ReactNode;
+  modulationSequenceRef?: MutableRefObject<ModulationExportSequence | null>;
   guideEditorOpen?: boolean;
   closeShapeEditor?: boolean;
   shapeEditorGuideActive?: boolean;
@@ -523,6 +525,7 @@ export default function RiffCycleCanvas({
   externalCanvasRef,
   onSelectStep,
   shapeEditor,
+  modulationSequenceRef,
   guideEditorOpen,
   closeShapeEditor = false,
   shapeEditorGuideActive = false,
@@ -600,6 +603,8 @@ export default function RiffCycleCanvas({
   const overlayEditModeRef = useRef(overlayEditMode);
   const selectedSequencePhraseIndexRef = useRef(selectedSequencePhraseIndex);
   const exportVideoSizeRef = useRef<{ width: number; height: number } | null>(null);
+  const liveModulationSequenceRef = useRef(modulationSequenceRef);
+  liveModulationSequenceRef.current = modulationSequenceRef;
   const modulationExportRef = useRef<ModulationExportSequence | null>(null);
   const exportRecordingActiveRef = useRef(false);
   const onReferenceStepChangeRef = useRef(onReferenceStepChange);
@@ -674,8 +679,9 @@ export default function RiffCycleCanvas({
     }
 
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    const currentStudy = modulationExportRef.current
-      ? {...modulationExportStudyAt(modulationExportRef.current, playbackStateHandleRef.current.current.referenceProgress), playing:studyRef.current.playing}
+    const sequence = modulationExportRef.current ?? (!exportRecordingActiveRef.current ? liveModulationSequenceRef.current?.current : null);
+    const currentStudy = sequence
+      ? {...preserveTransitionRiffSettings(modulationExportStudyAt(sequence, playbackStateHandleRef.current.current.referenceProgress), studyRef.current), playing:studyRef.current.playing}
       : exportRecordingActiveRef.current ? morphSequenceStudyAt(studyRef.current, playbackStateHandleRef.current.current.referenceProgress) : studyRef.current;
     const currentDisplaySettings = displaySettingsRef.current;
     const currentHoveredStep = isMobileRef.current ? null : hoveredStepRef.current;
@@ -3035,18 +3041,23 @@ export default function RiffCycleCanvas({
     let modulationWasPlaying = false;
 
     const render = (timestamp: number) => {
-      const currentStudy = modulationExportRef.current
-      ? {...modulationExportStudyAt(modulationExportRef.current, playbackStateHandleRef.current.current.referenceProgress), playing:studyRef.current.playing}
-      : exportRecordingActiveRef.current ? morphSequenceStudyAt(studyRef.current, playbackStateHandleRef.current.current.referenceProgress) : studyRef.current;
+      const sequence = modulationExportRef.current ?? (!exportRecordingActiveRef.current ? liveModulationSequenceRef.current?.current : null);
+      let currentStudy = sequence
+        ? {...preserveTransitionRiffSettings(modulationExportStudyAt(sequence, playbackStateHandleRef.current.current.referenceProgress), studyRef.current), playing:studyRef.current.playing}
+        : exportRecordingActiveRef.current ? morphSequenceStudyAt(studyRef.current, playbackStateHandleRef.current.current.referenceProgress) : studyRef.current;
       const playbackState = playbackStateHandleRef.current.current;
       const stepsPerSecond = getReferenceStepsPerSecond(currentStudy.morph ? { ...currentStudy.morph.reference, bpm: currentStudy.reference.bpm, clockScale: currentStudy.reference.clockScale } : currentStudy.reference);
       const displaySteps = getDisplayStepCount(currentStudy);
 
       const startingClock = playbackDriverRef.current
-        ? advanceRiffPlaybackClock(playbackState, timestamp, stepsPerSecond, currentStudy.playing)
+        ? advanceRiffPlaybackClock(playbackState, timestamp, sequence?.rate ?? stepsPerSecond, currentStudy.playing, sequence ? Infinity : undefined)
         : false;
       if (!playbackDriverRef.current) playbackState.wasPlaying = currentStudy.playing;
 
+      if (sequence) currentStudy = {
+        ...preserveTransitionRiffSettings(modulationExportStudyAt(sequence, playbackState.referenceProgress), studyRef.current),
+        playing: studyRef.current.playing,
+      };
       const currentAbsoluteReferenceStep = Math.floor(playbackState.referenceProgress);
       const currentDisplayReferenceStep =
         ((currentAbsoluteReferenceStep % displaySteps) + displaySteps) % displaySteps;
@@ -3177,12 +3188,17 @@ export default function RiffCycleCanvas({
         const progress = playbackState.referenceProgress;
         if (!modulationWasPlaying || progress < previousModulationProgress) previousModulationProgress = progress - 1e-6;
         if (audioEnabledRef.current && currentStudy.soundEnabled) {
-          for (const _time of modulationSubdivisionEvents(currentStudy, previousModulationProgress, progress)) {
-            triggerSubdivisionPulse(currentStudy.soundSettings,currentStudy.subdivisionGain);
+          const windows = sequence ? modulationSequenceWindows(sequence, previousModulationProgress, progress)
+            : [{study: currentStudy, after: previousModulationProgress, through: progress}];
+          for (const window of windows) {
+            const stage = preserveTransitionRiffSettings(window.study, currentStudy);
+            for (const _time of modulationSubdivisionEvents(stage, window.after, window.through)) {
+              triggerSubdivisionPulse(stage.soundSettings,stage.subdivisionGain);
+            }
+            for (const event of modulationClickEvents(stage, window.after, window.through)) {
+              triggerModulationPulse(event.voice, stage.referenceGain * event.gain, undefined, undefined, stage.soundSettings);
+            }
           }
-          modulationClickEvents(currentStudy, previousModulationProgress, progress).forEach(event => {
-            triggerModulationPulse(event.voice, currentStudy.referenceGain * event.gain, undefined, undefined, currentStudy.soundSettings);
-          });
         }
         previousModulationProgress = progress;
       }
@@ -3191,9 +3207,14 @@ export default function RiffCycleCanvas({
       if ((currentStudy.morph || currentStudy.modulation) && playbackDriverRef.current && currentStudy.playing) {
         const progress = playbackState.referenceProgress;
         if (!morphWasPlaying || progress < previousMorphProgress) previousMorphProgress = Math.max(-1e-6, progress - 1e-6);
-        for (const event of transformedRiffEvents(currentStudy, previousMorphProgress, progress)) {
-          riffAttackUntilRef.current[event.index] = performance.now() + riffAttackDuration(event.accented);
-          if (audioEnabledRef.current && currentStudy.soundEnabled && !currentStudy.modulation?.hideRiff && currentStudy.riff.soundEnabled) triggerRiffPulse({ frequency: currentStudy.riff.pitchHz, gain: currentStudy.riff.gain, accented: event.accented, phraseIndex: event.index, sound: currentStudy.soundSettings });
+        const windows = sequence ? modulationSequenceWindows(sequence, previousMorphProgress, progress)
+          : [{study: currentStudy, after: previousMorphProgress, through: progress}];
+        for (const window of windows) {
+          const stage = preserveTransitionRiffSettings(window.study, currentStudy);
+          for (const event of transformedRiffEvents(stage, window.after, window.through)) {
+            riffAttackUntilRef.current[event.index] = performance.now() + riffAttackDuration(event.accented);
+            if (audioEnabledRef.current && stage.soundEnabled && !stage.modulation?.hideRiff && stage.riff.soundEnabled) triggerRiffPulse({ frequency: stage.riff.pitchHz, gain: stage.riff.gain, accented: event.accented, phraseIndex: event.index, sound: stage.soundSettings });
+          }
         }
         previousMorphProgress = progress;
       } else previousMorphProgress = playbackState.referenceProgress - 1e-6;
@@ -3299,7 +3320,7 @@ export default function RiffCycleCanvas({
 
       modulationExportRef.current = transitionPlan ? fitModulationSequence(transitionPlan, durationSeconds) : null;
       const recordingPreroll = transitionPlan ? 0 : CANVAS_EXPORT_PREROLL_SECONDS;
-      const recordingDuration = morphSequenceDuration(studyRef.current) ? morphSequenceDuration(studyRef.current) + CANVAS_EXPORT_PREROLL_SECONDS : durationSeconds;
+      const recordingDuration = modulationExportRef.current?.seconds ?? (morphSequenceDuration(studyRef.current) ? morphSequenceDuration(studyRef.current) + CANVAS_EXPORT_PREROLL_SECONDS : durationSeconds);
       exportVideoSizeRef.current = VIDEO_EXPORT_SIZES[aspect];
       exportRecordingActiveRef.current = true;
       let stream: MediaStream | null = null;

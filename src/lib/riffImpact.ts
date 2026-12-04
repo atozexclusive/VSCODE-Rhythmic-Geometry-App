@@ -22,9 +22,10 @@ export function drawVoiceImpactBloom(
   remaining: number,
   scale: number,
   color: string,
+  intensityOverride?: number,
 ): void {
   if (remaining <= 0) return;
-  const intensity = getVoiceImpactIntensity(remaining);
+  const intensity = intensityOverride ?? getVoiceImpactIntensity(remaining);
   if (intensity <= 0) return;
   const expansion = 1 - remaining;
   ctx.save();

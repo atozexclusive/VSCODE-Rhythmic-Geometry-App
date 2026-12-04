@@ -1,3 +1,5 @@
+import { useModulationTransitionStage } from '../hooks/useModulationTransitionStage';
+import type { ModulationTransitionControls } from './RiffModulationTransitionControls';
 import './ModulationCanvasActions.css';
 import ModulationActionGlyph from './ModulationActionGlyph';
 import { Check, SlidersHorizontal, RotateCcw } from 'lucide-react';
@@ -8,13 +10,15 @@ import { Popover, PopoverTrigger, PopoverContent } from './ui/popover';
 import StepCountControl from './StepCountControl';
 import NoteValueGlyph from './NoteValueGlyph';
 
-export default function ModulationCanvasActions({ study, onChange, disabled = false }: {
-  study: RiffCycleStudy; onChange: (study: RiffCycleStudy) => void; disabled?: boolean;
+export default function ModulationCanvasActions({ study: suppliedStudy, onChange, disabled = false, transition }: {
+  study: RiffCycleStudy; onChange: (study: RiffCycleStudy) => void; disabled?: boolean; transition?: ModulationTransitionControls;
 }) {
+  const stage = useModulationTransitionStage(transition);
+  const study = stage !== null && transition ? transition.getStudy() : suppliedStudy;
   const m = study.modulation;
   if (!m) return null;
   const proposal = study;
-  const locked = disabled || study.riffSequenceEnabled || study.landingEditEnabled || study.overlay.enabled;
+  const locked = disabled || stage !== null || study.riffSequenceEnabled || study.landingEditEnabled || study.overlay.enabled;
   const needsChoice = Boolean(m.adopted || m.tempoEstablished);
   const count = modulationGroupingCount(study);
   const subdivision = m.keepRiffTiming ? (m.groupingSubdivision ?? study.reference.subdivision) : (m.riffGrid?.subdivision ?? m.groupingSubdivision ?? study.reference.subdivision);
