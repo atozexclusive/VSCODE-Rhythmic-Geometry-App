@@ -346,24 +346,6 @@ It is something we can see, trace, feel, and study.`,
 
 ];
 
-const conceptTiles = [
-  {
-    label: 'Ratio',
-    text: 'The numerical relationship between cycles.',
-    accent: '#00ffaa',
-  },
-  {
-    label: 'Phase',
-    text: 'The changing position of one rhythm against another.',
-    accent: '#88ccff',
-  },
-  {
-    label: 'Form',
-    text: 'The visible memory left behind as rhythm repeats.',
-    accent: '#ffd166',
-  },
-] as const;
-
 function getModeIcon(modeId: SiteModeId) {
   if (modeId === 'orbital') {
     return CircleDot;
@@ -419,28 +401,13 @@ function WhatIsRhythmicGeometryPage() {
 
       <main className="px-5 pb-16 pt-12 sm:px-8 sm:pb-20 sm:pt-16">
         <section className="mx-auto max-w-6xl text-center">
-          <h1 className="mx-auto max-w-5xl font-serif text-5xl font-light tracking-[-0.05em] leading-[0.95] text-white sm:text-6xl lg:text-[5.4rem]">
-            Rhythmic Geometry
+          <h1 className="mx-auto max-w-5xl font-serif text-5xl font-light tracking-[-0.05em] leading-[0.95] text-[#9cebd5] sm:text-6xl lg:text-[5.4rem]">
+            What is Rhythmic Geometry?
           </h1>
-          <div className="mx-auto mt-10 grid max-w-4xl gap-3 sm:grid-cols-3">
-            {conceptTiles.map((tile) => (
-              <div
-                key={tile.label}
-                className="rounded-[1.35rem] border bg-white/[0.035] px-5 py-5 text-left shadow-[0_24px_80px_rgba(0,0,0,0.22)] backdrop-blur-xl"
-                style={{
-                  borderColor: `${tile.accent}24`,
-                  boxShadow: `0 24px 80px rgba(0,0,0,0.22), 0 0 36px ${tile.accent}12`,
-                }}
-              >
-                <div className="text-[12px] font-mono uppercase tracking-[0.22em]" style={{ color: tile.accent }}>
-                  {tile.label}
-                </div>
-                <div className="mt-3 text-sm leading-7 text-white/62">
-                  {tile.text}
-                </div>
-              </div>
-            ))}
-          </div>
+          <p className="mx-auto mt-6 max-w-3xl text-base leading-8 text-white/62 sm:text-lg">
+            A deeper guide to the ideas behind Orbit, Study, and Riff
+          </p>
+
         </section>
 
         <section className="mx-auto mt-12 max-w-5xl space-y-4 sm:mt-16">
