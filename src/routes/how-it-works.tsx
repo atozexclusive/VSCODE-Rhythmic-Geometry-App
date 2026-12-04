@@ -16,10 +16,10 @@ interface ExplanationSection {
 
 const explanationSections: ExplanationSection[] = [
   {
-    title: 'What is Rhythmic Geometry?',
+    title: 'Why I built Rhythmic Geometry',
     summary: 'The project grew from polyrhythm videos, groove writing, and wanting to see what rhythm was doing.',
     accent: '#ff7799',
-    body: `Rhythmic Geometry started as a feeling that rhythm had more structure inside it than I could explain with sound alone.
+    body: `I built Rhythmic Geometry because I had a feeling rhythm had more structure inside it than I could explain with sound alone.
 
 I was not trying to build a normal visualizer. I was trying to understand what I was hearing and feeling.
 
