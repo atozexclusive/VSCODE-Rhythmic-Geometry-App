@@ -1,12 +1,11 @@
 import MorphBlockSequencer from './MorphBlockSequencer';
-import { chooseModulationSpan } from '../lib/riffModulation';
 import StepCountControl from './StepCountControl';
-import { ChevronDown, RotateCcw, SlidersHorizontal, Power, LogOut, CircleHelp } from 'lucide-react';
+import { ChevronDown, RotateCcw, Power, CircleHelp } from 'lucide-react';
 import type { RiffCycleStudy } from '../lib/riffCycleStudy';
-import { startRiffMorph, stopRiffMorph, setRiffMorphLevel, RIFF_MORPH_GROUPINGS, selectRiffMorphGrouping, setRiffMorphSubdivisions, morphGroupCounts, setMorphGroupCount } from '../lib/riffMorph';
+import { startRiffMorph, setRiffMorphLevel, RIFF_MORPH_GROUPINGS, selectRiffMorphGrouping, morphGroupCounts, setMorphGroupCount } from '../lib/riffMorph';
 import InstrumentActionButton from './InstrumentActionButton';
 import './RiffMorphControls.css';
-import { DropdownMenu, DropdownMenuTrigger, DropdownMenuContent, DropdownMenuItem, DropdownMenuCheckboxItem } from './ui/dropdown-menu';
+import { DropdownMenu, DropdownMenuTrigger, DropdownMenuContent, DropdownMenuItem } from './ui/dropdown-menu';
 
 export default function RiffMorphControls({ study, onChange, onOpenGuide }: {
   study: RiffCycleStudy; onChange: (study: RiffCycleStudy) => void;
@@ -15,11 +14,9 @@ export default function RiffMorphControls({ study, onChange, onOpenGuide }: {
   const morph = study.morph;
   const color = study.riff.color;
   const locked = study.riffSequenceEnabled || study.landingEditEnabled || study.overlay.enabled;
-  const subdivisionsOn = study.riff.activeSteps.some((on, i) => on && !study.riff.accents[i]);
   const baseGrouping = morph?.groups.join('–');
   const grouping = morphGroupCounts(study).join(' – ');
   const foldClass = 'group overflow-hidden rounded-xl border border-white/[0.08] bg-white/[0.02]';
-  const menuClass = 'min-h-9 cursor-pointer gap-2 rounded-lg text-[11px] focus:bg-white/10';
   const accentRhythmMenu = <DropdownMenu>
     <DropdownMenuTrigger asChild>
       <button type="button" data-guide="morph-presets" aria-label="Choose accent rhythm" className="inline-flex min-h-7 items-center gap-1.5 rounded-md px-1 text-[10px] text-white/85 hover:bg-white/5 focus-visible:outline-2 focus-visible:outline-sky-300">Accent rhythm<ChevronDown size={12} aria-hidden="true" /></button>
@@ -42,18 +39,11 @@ export default function RiffMorphControls({ study, onChange, onOpenGuide }: {
         <div className="flex items-center gap-2">
           {onOpenGuide ? <button type="button" onClick={onOpenGuide} aria-label="Open Morph guide" title="Morph guide" className="inline-flex h-7 w-7 items-center justify-center rounded-lg border border-white/10 text-white/60 hover:bg-white/10 focus-visible:outline-2 focus-visible:outline-sky-300"><CircleHelp size={15} /></button> : null}
           <span className="sr-only" aria-live="polite">{study.riff.stepCount} notes · {morph.level === 0 ? 'original' : `${morph.level > 0 ? '+' : ''}${morph.level}`}</span>
-        <DropdownMenu>
-          <DropdownMenuTrigger asChild>
-            <button type="button" aria-label="Morph tools" className="inline-flex min-h-7 items-center gap-1.5 rounded-lg border border-white/10 bg-white/[0.035] px-2 text-[10px] text-white/60 transition hover:bg-white/[0.06] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/25">
-              <span>Tools</span><SlidersHorizontal size={12} aria-hidden="true" />
-            </button>
-          </DropdownMenuTrigger>
-          <DropdownMenuContent align="end" sideOffset={6} className="z-[190] w-48 rounded-xl border-white/15 bg-[#181b24]/95 p-1 text-white shadow-xl backdrop-blur-xl">
-            <DropdownMenuCheckboxItem className={menuClass} checked={Boolean(study.showPhraseGroupings)} onCheckedChange={checked => onChange({ ...study, showPhraseGroupings: checked })}>Grouping</DropdownMenuCheckboxItem>
-            <DropdownMenuCheckboxItem className={menuClass} checked={subdivisionsOn} onCheckedChange={checked => onChange(setRiffMorphSubdivisions(study, checked))}>Subdivision sound</DropdownMenuCheckboxItem>
-            <DropdownMenuItem className={menuClass} onSelect={() => onChange(chooseModulationSpan(study,0,Math.min(3,study.riff.stepCount-1)))}>Modulate this riff</DropdownMenuItem>
-          </DropdownMenuContent>
-        </DropdownMenu>
+          <button type="button" data-guide="morph-return" aria-label="Reset Morph to original" title="Reset grouping"
+            className="inline-flex min-h-7 items-center gap-1.5 rounded-lg border border-white/10 bg-white/[0.035] px-2 text-[10px] text-white/70 hover:bg-white/[0.06] focus-visible:outline-2 focus-visible:outline-sky-300"
+            onClick={() => onChange(setRiffMorphLevel({...study,morph:{...morph,groupOffsets:undefined,auto:morph.auto?{...morph.auto,enabled:false}:undefined}}, 0))}>
+            <RotateCcw size={12} style={{color}} aria-hidden="true" />Original
+          </button>
         </div>
       </div>
       <DropdownMenu><DropdownMenuTrigger asChild><button type="button" data-guide="morph-grouping" aria-label="Edit morph grouping" className="block w-full rounded-lg border px-2 py-2 text-center text-[14px] font-mono font-semibold" style={{color,background:`${color}12`,borderColor:`${color}30`}}>{grouping}<ChevronDown size={12} className="ml-2 inline opacity-50" /></button></DropdownMenuTrigger>
@@ -66,13 +56,6 @@ export default function RiffMorphControls({ study, onChange, onOpenGuide }: {
         <InstrumentActionButton label="Expand" detail="+1 in each group" accent={color} emphasis icon={<MorphDensityGlyph expanded />}
           aria-label="Expand morph" disabled={study.riff.stepCount + morph.groups.length > 96}
           onClick={() => onChange(setRiffMorphLevel(study, morph.level + 1))} />
-      </div>
-      <div data-guide="morph-return" className="instrument-actions">
-        <InstrumentActionButton density="compact" label="Original" detail="Reset grouping" accent={color}
-          aria-label="Reset Morph to original" icon={<RotateCcw size={16} />} onClick={() => onChange(setRiffMorphLevel({...study,morph:{...morph,groupOffsets:undefined,auto:morph.auto?{...morph.auto,enabled:false}:undefined}}, 0))} />
-        <InstrumentActionButton density="compact" label="Exit Morph" detail="Restore base riff" accent={color}
-          aria-label="Exit Morph" title="Turn Morph off and restore the original riff" icon={<LogOut size={16} />}
-          onClick={() => onChange(stopRiffMorph(study))} />
       </div>
     </div> : <div className="space-y-2">
       {accentRhythmMenu}

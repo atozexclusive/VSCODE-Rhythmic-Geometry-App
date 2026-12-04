@@ -143,6 +143,7 @@ interface RiffCycleCanvasProps {
   externalCanvasRef?: MutableRefObject<HTMLCanvasElement | null>;
   shapeEditor?: ReactNode;
   guideEditorOpen?: boolean;
+  closeShapeEditor?: boolean;
   shapeEditorGuideActive?: boolean;
   onShapeEditorOpen?: () => void;
   onRequestShapeEditor?: () => void;
@@ -523,6 +524,7 @@ export default function RiffCycleCanvas({
   onSelectStep,
   shapeEditor,
   guideEditorOpen,
+  closeShapeEditor = false,
   shapeEditorGuideActive = false,
   onShapeEditorOpen,
   onRequestShapeEditor,
@@ -547,9 +549,12 @@ export default function RiffCycleCanvas({
   const [shapeEditorOpen, setShapeEditorOpen] = useState(false);
   const requestShapeEditor = useCallback(() => {
     if (onRequestShapeEditor) onRequestShapeEditor();
-    else setShapeEditorOpen(true);
-  }, [onRequestShapeEditor]);
-  useEffect(() => { if (shapeEditorOpen) onShapeEditorOpen?.(); }, [shapeEditorOpen, onShapeEditorOpen]);
+    else {
+      onShapeEditorOpen?.();
+      setShapeEditorOpen(true);
+    }
+  }, [onRequestShapeEditor, onShapeEditorOpen]);
+  useEffect(() => { if (closeShapeEditor) setShapeEditorOpen(false); }, [closeShapeEditor]);
   useEffect(() => { if (guideEditorOpen !== undefined) setShapeEditorOpen(false); }, [guideEditorOpen]);
   const shapePress = useRef<{ x: number; y: number; pointerId: number } | null>(null);
   const [denseCenter, setDenseCenter] = useState<number | null>(null);

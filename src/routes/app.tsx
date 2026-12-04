@@ -19922,12 +19922,13 @@ function OrbitalPolymeter() {
               <RiffCycleCanvas
                 study={riffCanvasStudy}
                 shapeEditor={riffShapeEditor}
+                closeShapeEditor={isMobile && riffMobileSection === 'edit'}
                 shapeEditorGuideActive={riffModeGuideOpen}
                 onRequestShapeEditor={!isMobile && !presentationMode && !helpOpen ? () => {
                   setRiffDesktopQuickCollapsed(false);
                 } : undefined}
                 guideEditorOpen={riffModeGuideOpen ? isMobile && currentGuideStep?.target !== 'riff-mode-canvas' : helpOpen && helpContext === 'surface' ? currentGuideStep?.actionId === 'canvas-open-editor' ? undefined : currentGuideStep?.target.startsWith('canvas-editor-') : undefined}
-                onShapeEditorOpen={() => { if (helpOpen && currentGuideStep?.actionId === 'canvas-open-editor') setHelpStepIndex(index => index + 1); }}
+                onShapeEditorOpen={() => { if (isMobile) setRiffMobileSection(null); if (helpOpen && currentGuideStep?.actionId === 'canvas-open-editor') setHelpStepIndex(index => index + 1); }}
                 shapeColorControl={riffShapeColorControl}
                 onSetMorphGroup={(group,count)=>setRiffCycleStudy(current=>setMorphGroupCount(current,group,count))} shapeHeaderActions={riffShapeHeaderActions}
                 dockCellStripAboveControls
@@ -21758,12 +21759,13 @@ function OrbitalPolymeter() {
                           <RiffCycleCanvas
                             study={riffCanvasStudy}
                 shapeEditor={riffShapeEditor}
+                closeShapeEditor={isMobile && riffMobileSection === 'edit'}
                 shapeEditorGuideActive={riffModeGuideOpen}
                 onRequestShapeEditor={!isMobile && !presentationMode && !helpOpen ? () => {
                   setRiffDesktopQuickCollapsed(false);
                 } : undefined}
                 guideEditorOpen={riffModeGuideOpen ? isMobile && currentGuideStep?.target !== 'riff-mode-canvas' : helpOpen && helpContext === 'surface' ? currentGuideStep?.actionId === 'canvas-open-editor' ? undefined : currentGuideStep?.target.startsWith('canvas-editor-') : undefined}
-                onShapeEditorOpen={() => { if (helpOpen && currentGuideStep?.actionId === 'canvas-open-editor') setHelpStepIndex(index => index + 1); }}
+                onShapeEditorOpen={() => { if (isMobile) setRiffMobileSection(null); if (helpOpen && currentGuideStep?.actionId === 'canvas-open-editor') setHelpStepIndex(index => index + 1); }}
                 shapeColorControl={riffShapeColorControl}
                 onSetMorphGroup={(group,count)=>setRiffCycleStudy(current=>setMorphGroupCount(current,group,count))} shapeHeaderActions={riffShapeHeaderActions}
                             viewModeOverride="unwrapped"
@@ -22272,12 +22274,13 @@ function OrbitalPolymeter() {
           <RiffCycleCanvas
             study={riffCanvasStudy}
                 shapeEditor={riffShapeEditor}
+                closeShapeEditor={isMobile && riffMobileSection === 'edit'}
                 shapeEditorGuideActive={riffModeGuideOpen}
                 onRequestShapeEditor={!isMobile && !presentationMode && !helpOpen ? () => {
                   setRiffDesktopQuickCollapsed(false);
                 } : undefined}
                 guideEditorOpen={riffModeGuideOpen ? isMobile && currentGuideStep?.target !== 'riff-mode-canvas' : helpOpen && helpContext === 'surface' ? currentGuideStep?.actionId === 'canvas-open-editor' ? undefined : currentGuideStep?.target.startsWith('canvas-editor-') : undefined}
-                onShapeEditorOpen={() => { if (helpOpen && currentGuideStep?.actionId === 'canvas-open-editor') setHelpStepIndex(index => index + 1); }}
+                onShapeEditorOpen={() => { if (isMobile) setRiffMobileSection(null); if (helpOpen && currentGuideStep?.actionId === 'canvas-open-editor') setHelpStepIndex(index => index + 1); }}
                 shapeColorControl={riffShapeColorControl}
                 onSetMorphGroup={(group,count)=>setRiffCycleStudy(current=>setMorphGroupCount(current,group,count))} shapeHeaderActions={riffShapeHeaderActions}
             selectedSequencePhraseIndex={selectedRiffSequencePhraseIndex}
@@ -22642,12 +22645,13 @@ function OrbitalPolymeter() {
                 <RiffCycleCanvas
                   study={riffCanvasStudy}
                 shapeEditor={riffShapeEditor}
+                closeShapeEditor={isMobile && riffMobileSection === 'edit'}
                 shapeEditorGuideActive={riffModeGuideOpen}
                 onRequestShapeEditor={!isMobile && !presentationMode && !helpOpen ? () => {
                   setRiffDesktopQuickCollapsed(false);
                 } : undefined}
                 guideEditorOpen={riffModeGuideOpen ? isMobile && currentGuideStep?.target !== 'riff-mode-canvas' : helpOpen && helpContext === 'surface' ? currentGuideStep?.actionId === 'canvas-open-editor' ? undefined : currentGuideStep?.target.startsWith('canvas-editor-') : undefined}
-                onShapeEditorOpen={() => { if (helpOpen && currentGuideStep?.actionId === 'canvas-open-editor') setHelpStepIndex(index => index + 1); }}
+                onShapeEditorOpen={() => { if (isMobile) setRiffMobileSection(null); if (helpOpen && currentGuideStep?.actionId === 'canvas-open-editor') setHelpStepIndex(index => index + 1); }}
                 shapeColorControl={riffShapeColorControl}
                 onSetMorphGroup={(group,count)=>setRiffCycleStudy(current=>setMorphGroupCount(current,group,count))} shapeHeaderActions={riffShapeHeaderActions}
                   viewModeOverride="circular"

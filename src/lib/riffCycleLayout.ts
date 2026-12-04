@@ -262,7 +262,8 @@ export function getRiffCycleCanvasMetrics(
   const innerRadius = Math.min(
     defaultInnerRadius,
     Math.max(32, referenceInradius - containmentPadding),
-  ) * (liveThreeFour ? 0.94 : 1) * (triangleReferenceFrame ? 0.9 : 1);
+  ) * (liveThreeFour ? 0.94 : 1) * (triangleReferenceFrame ? 0.9 : 1)
+    * (study.morph && !study.modulation ? 1.1 : 1);
 
   const baseMetrics = {
     circleCenterX,
