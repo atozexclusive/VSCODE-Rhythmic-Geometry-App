@@ -16,34 +16,59 @@ interface ExplanationSection {
 
 const explanationSections: ExplanationSection[] = [
   {
-    title: 'What Rhythmic Geometry Is',
-    summary: 'Rhythm is not only sound. It is relationship moving through time.',
-    accent: '#00ffaa',
-    body: `Rhythmic Geometry is a way of seeing rhythm as structure.
+    title: 'What is Rhythmic Geometry?',
+    summary: 'The project grew from polyrhythm videos, groove writing, and wanting to see what rhythm was doing.',
+    accent: '#ff7799',
+    body: `Rhythmic Geometry started as a feeling that rhythm had more structure inside it than I could explain with sound alone.
 
-A rhythm is not only a sound happening in time. It is also a relationship: one pulse against another, one cycle repeating beside another, one pattern returning at a different speed or length. When those relationships move, they create form.
+I was not trying to build a normal visualizer. I was trying to understand what I was hearing and feeling.
 
-At its simplest, rhythm is ratio.
+Certain rhythms felt like they had shape. Some patterns felt circular. Some felt like they were folding over themselves. Some felt like they were rotating, drifting, locking, or returning after a long path. I could hear the movement, but I wanted to see the relationship underneath it.
 
-Two pulses can move together, apart, across, or around each other. A 3 against 4 rhythm is not just "three notes over four notes." It is a relationship between two cycles. The ear hears that relationship as rhythm. The eye can see it as motion. Over time, that motion reveals geometry.
+A big part of this came from making polyrhythm videos on Instagram.
 
-Rhythmic Geometry turns those relationships into a visual instrument.
+When those videos started reaching people, I saw that the intrigue was real. People were not only reacting to the sound. They were reacting to the relationship: the way two rhythms could seem confusing at first, then suddenly lock into place. The visual side helped people feel the structure before they could fully explain it.
 
-Instead of treating rhythm as a flat sequence of beats, it treats rhythm as a living system. Pulses rotate. Cycles align. Patterns drift, return, and interfere. What begins as a simple ratio can unfold into a shape, a path, a grid, or a structure.
+At the same time, I noticed it happening to me too.
 
-The point is not to decorate sound with visuals.
+Playing rhythms and grooves could become trance-like. Repetition would pull me in. A pattern would start as something I was counting, then become something I was inside of. The longer I stayed with it, the more the rhythm felt like motion, shape, and energy rather than just beats.
 
-The point is to reveal what rhythm already contains.
+At first, it was about simple ratios.
 
-When you hear a rhythm, you are hearing time organized by relationship. When you see that rhythm unfold visually, the hidden structure becomes visible. A groove becomes a pattern. A polyrhythm becomes a shared cycle. A repeating phrase becomes a form moving through time.
+What does 3 against 4 actually look like?
+What happens when one cycle finishes before another?
+Where do they meet?
+What path do they take before returning?
 
-Rhythmic Geometry exists in the space between music, math, motion, and image.
+Study came from that world: the Instagram videos, the polyrhythm explanations, and the need to make layered rhythms clear. It became the place for shared cycles, alignment points, subdivisions, and the hidden grid behind the feel.
 
-It is not only a rhythm visualizer. It is a way to study how rhythm behaves. It shows how simple constraints can create complexity, how repetition can create variation, and how time can leave a shape behind.
+Riff came from a different obsession.
 
-What you hear as rhythm is structure unfolding.
+I was fascinated by Meshuggah and other polyrhythmic music: riffs that sounded heavy, strange, and constantly turning, but still had an underlying logic. I wanted to understand how those patterns were written. How does a phrase move against a bar? Why does a riff feel like it is shifting when the pulse is still steady? How do accents create the illusion of a new downbeat? How can something feel unstable but still groove?
 
-Rhythmic Geometry lets you watch it happen.`,
+Riff became the answer to those questions.
+
+It was not just about analyzing those ideas. It was about creating with them. I wanted a way to write patterns, see how they cycle, hear how they displace, and understand when they resolve.
+
+Orbit came from the broader realization that rhythm behaves like motion.
+
+Ratios could become paths. Pulses could move like bodies in orbit. The trace could show the memory of the relationship. Simple numbers could create complex forms. A small change in pulse count could change the entire shape.
+
+The deeper I went, the more connections appeared.
+
+Music theory, math, physics, visual art, trance, orbit, phase, proportion, repetition: they were all pointing toward the same thing. Different languages for relationship over time.
+
+That was when the project became more than a rhythm tool.
+
+I started seeing that rhythm was part of something larger. It connected to how we perceive time, how systems repeat, how patterns emerge, and how motion becomes form. The same ideas kept appearing in different places: music, geometry, planetary motion, waves, symmetry, meditation, and visual art.
+
+Rhythmic Geometry grew from that discovery.
+
+It is personal because it came from trying to understand what rhythm feels like from the inside. It is technical because the relationships can be measured. It is visual because the structure can be seen. It is musical because it still begins with pulse.
+
+The goal was never just to make something that looked cool.
+
+The goal was to build an instrument for seeing what rhythm is doing.`,
   },
   {
     title: 'How It Works',
@@ -318,61 +343,7 @@ It shows that rhythm is not only something we hear.
 
 It is something we can see, trace, feel, and study.`,
   },
-  {
-    title: 'How I Found It',
-    summary: 'The project grew from polyrhythm videos, groove writing, and wanting to see what rhythm was doing.',
-    accent: '#ff7799',
-    body: `Rhythmic Geometry started as a feeling that rhythm had more structure inside it than I could explain with sound alone.
 
-I was not trying to build a normal visualizer. I was trying to understand what I was hearing and feeling.
-
-Certain rhythms felt like they had shape. Some patterns felt circular. Some felt like they were folding over themselves. Some felt like they were rotating, drifting, locking, or returning after a long path. I could hear the movement, but I wanted to see the relationship underneath it.
-
-A big part of this came from making polyrhythm videos on Instagram.
-
-When those videos started reaching people, I saw that the intrigue was real. People were not only reacting to the sound. They were reacting to the relationship: the way two rhythms could seem confusing at first, then suddenly lock into place. The visual side helped people feel the structure before they could fully explain it.
-
-At the same time, I noticed it happening to me too.
-
-Playing rhythms and grooves could become trance-like. Repetition would pull me in. A pattern would start as something I was counting, then become something I was inside of. The longer I stayed with it, the more the rhythm felt like motion, shape, and energy rather than just beats.
-
-At first, it was about simple ratios.
-
-What does 3 against 4 actually look like?
-What happens when one cycle finishes before another?
-Where do they meet?
-What path do they take before returning?
-
-Study came from that world: the Instagram videos, the polyrhythm explanations, and the need to make layered rhythms clear. It became the place for shared cycles, alignment points, subdivisions, and the hidden grid behind the feel.
-
-Riff came from a different obsession.
-
-I was fascinated by Meshuggah and other polyrhythmic music: riffs that sounded heavy, strange, and constantly turning, but still had an underlying logic. I wanted to understand how those patterns were written. How does a phrase move against a bar? Why does a riff feel like it is shifting when the pulse is still steady? How do accents create the illusion of a new downbeat? How can something feel unstable but still groove?
-
-Riff became the answer to those questions.
-
-It was not just about analyzing those ideas. It was about creating with them. I wanted a way to write patterns, see how they cycle, hear how they displace, and understand when they resolve.
-
-Orbit came from the broader realization that rhythm behaves like motion.
-
-Ratios could become paths. Pulses could move like bodies in orbit. The trace could show the memory of the relationship. Simple numbers could create complex forms. A small change in pulse count could change the entire shape.
-
-The deeper I went, the more connections appeared.
-
-Music theory, math, physics, visual art, trance, orbit, phase, proportion, repetition: they were all pointing toward the same thing. Different languages for relationship over time.
-
-That was when the project became more than a rhythm tool.
-
-I started seeing that rhythm was part of something larger. It connected to how we perceive time, how systems repeat, how patterns emerge, and how motion becomes form. The same ideas kept appearing in different places: music, geometry, planetary motion, waves, symmetry, meditation, and visual art.
-
-Rhythmic Geometry grew from that discovery.
-
-It is personal because it came from trying to understand what rhythm feels like from the inside. It is technical because the relationships can be measured. It is visual because the structure can be seen. It is musical because it still begins with pulse.
-
-The goal was never just to make something that looked cool.
-
-The goal was to build an instrument for seeing what rhythm is doing.`,
-  },
 ];
 
 const conceptTiles = [
@@ -448,15 +419,9 @@ function WhatIsRhythmicGeometryPage() {
 
       <main className="px-5 pb-16 pt-12 sm:px-8 sm:pb-20 sm:pt-16">
         <section className="mx-auto max-w-6xl text-center">
-          <div className="mx-auto inline-flex w-fit items-center rounded-full border border-[#00ffaa]/20 bg-[#00ffaa]/[0.08] px-4 py-2 text-[11px] font-mono uppercase tracking-[0.32em] text-[#00ffaa] shadow-[0_0_28px_rgba(0,255,170,0.1)]">
-            Rhythm As Structure
-          </div>
-          <h1 className="mx-auto mt-6 max-w-5xl font-serif text-5xl font-light tracking-[-0.05em] leading-[0.95] text-white sm:text-6xl lg:text-[5.4rem]">
-            What is Rhythmic Geometry?
+          <h1 className="mx-auto max-w-5xl font-serif text-5xl font-light tracking-[-0.05em] leading-[0.95] text-white sm:text-6xl lg:text-[5.4rem]">
+            Rhythmic Geometry
           </h1>
-          <p className="mx-auto mt-6 max-w-3xl text-base leading-8 text-white/62 sm:text-lg">
-            A deeper guide to the ideas behind Orbit, Study, and Riff: ratio, phase, alignment, displacement, and the moment rhythm becomes visible form.
-          </p>
           <div className="mx-auto mt-10 grid max-w-4xl gap-3 sm:grid-cols-3">
             {conceptTiles.map((tile) => (
               <div
