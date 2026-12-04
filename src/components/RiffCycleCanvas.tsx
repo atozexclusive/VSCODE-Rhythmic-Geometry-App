@@ -1,3 +1,4 @@
+import { riffBarRingProgress } from '../lib/riffBarRing';
 import { fitModulationSequence, modulationExportStudyAt, type ModulationExportSequence, type ModulationTransitionPlan } from '../lib/modulationSequenceExport';
 import { morphSequenceDuration, morphSequenceStudyAt } from '../lib/morphSequence';
 import { transformedRiffEvents } from '../lib/riffTransformTiming';
@@ -1250,6 +1251,36 @@ export default function RiffCycleCanvas({
       ctx.shadowBlur = 5 * glowMultiplier * pointScale;
       ctx.shadowColor = 'rgba(255,255,255,0.2)';
       ctx.stroke();
+      ctx.restore();
+    }
+
+    if (currentStudy.showBarProgressRing && !currentStudy.morph && !currentStudy.modulation && currentStudy.viewMode !== 'unwrapped') {
+      const ring=riffBarRingProgress(currentStudy,referenceProgress);
+      const radius=Math.min(metrics.outerRadius+9,rect.width/2-6,metrics.circleCenterY-6,rect.height-metrics.circleCenterY-6);
+      const gap=Math.min(0.025,TAU/ring.bars*0.1);
+      const color=currentStudy.riff.color;
+      ctx.save();
+      ctx.lineCap='round';
+      ring.segments.forEach((segment,index)=>{
+        const start=segment.start*TAU-Math.PI/2+gap;
+        const end=segment.end*TAU-Math.PI/2-gap;
+        ctx.beginPath();ctx.arc(metrics.circleCenterX,metrics.circleCenterY,radius,start,end);
+        ctx.lineWidth=3;ctx.strokeStyle=currentStudy.playing && index===ring.bar?`${color}65`:'rgba(191,219,239,0.16)';ctx.stroke();
+        if(ring.bars<=16) {
+          const angle=(start+end)/2;
+          ctx.font='9px monospace';ctx.textAlign='center';ctx.textBaseline='middle';
+          ctx.fillStyle=currentStudy.playing && index===ring.bar?color:'rgba(191,219,239,0.5)';
+          ctx.fillText(String(index+1),metrics.circleCenterX+Math.cos(angle)*(radius+13),metrics.circleCenterY+Math.sin(angle)*(radius+13));
+        }
+      });
+      if (currentStudy.playing) {
+      const active=ring.segments[ring.bar];
+      const start=active.start*TAU-Math.PI/2+gap;
+      const head=Math.max(start,Math.min(active.end*TAU-Math.PI/2-gap,ring.phase/ring.bars*TAU-Math.PI/2));
+      ctx.beginPath();ctx.arc(metrics.circleCenterX,metrics.circleCenterY,radius,start,head);
+      ctx.strokeStyle=color;ctx.lineWidth=4;ctx.shadowColor=color;ctx.shadowBlur=10*glowMultiplier;ctx.stroke();
+      ctx.beginPath();ctx.arc(metrics.circleCenterX+Math.cos(head)*radius,metrics.circleCenterY+Math.sin(head)*radius,3,0,TAU);ctx.fillStyle=color;ctx.fill();
+      }
       ctx.restore();
     }
 

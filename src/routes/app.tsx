@@ -16040,26 +16040,35 @@ function OrbitalPolymeter() {
                       ...(riffCycleStudy.modulation ? [{ label: 'Show riff', icon: <CircleDot size={13} />, active: !riffCycleStudy.modulation.hideRiff, action: () => setRiffCycleStudy(current => current.modulation ? {...current,modulation:{...current.modulation,hideRiff:!current.modulation.hideRiff}} : current) }] : []),
                       { label: 'Contour', icon: <Zap size={13} />, active: Boolean(riffCycleStudy.showStructureView), action: handleToggleRiffStructureView },
                       { label: 'Numbers', icon: <Hash size={13} />, active: Boolean(riffCycleStudy.showStepLabels) && !riffCycleStudy.showCountLabels, action: handleToggleRiffStepLabels },
+                      ...(!riffCycleStudy.morph && !riffCycleStudy.modulation ? [{label:'Bar ring',icon:<svg width="14" height="14" viewBox="0 0 20 20" fill="none" aria-hidden="true"><path d="M11 2a8 8 0 0 1 7 7M18 11a8 8 0 0 1-7 7M9 18a8 8 0 0 1-7-7M2 9a8 8 0 0 1 7-7" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round"/></svg>,active:Boolean(riffCycleStudy.showBarProgressRing),action:()=>setRiffCycleStudy(current=>({...current,showBarProgressRing:!current.showBarProgressRing}))}] : []),
                       { label: 'Grouping', icon: <CircleDot size={13} />, active: Boolean(riffCycleStudy.showPhraseGroupings), action: handleToggleRiffPhraseGroupings },
                       ...(riffCycleStudy.modulation && canConnectModulationGrids(riffCycleStudy) ? [{label:'Connect grids',icon:<Grid3X3 size={13} />,active:Boolean(riffCycleStudy.modulation.connectGrids) && canConnectModulationGrids(riffCycleStudy),action:()=>setRiffCycleStudy(current=>current.modulation && canConnectModulationGrids(current) ? {...current,modulation:{...current.modulation,connectGrids:!current.modulation.connectGrids}} : current),unavailable:!canConnectModulationGrids(riffCycleStudy)}] : []),
                       { label: 'Subdivisions', icon: <Grid3X3 size={13} />, active: Boolean(riffCycleStudy.pulseLayerVisible) && !riffSubdivisionsLocked, action: handleToggleRiffPulseLayer, locked: riffSubdivisionsLocked },
                     ].filter(item => !riffCycleStudy.modulation || item.label !== 'Contour').map((item) => (
                       <Fragment key={item.label}>{item.label === 'Fill' ? <h3 className="col-span-2 mb-0.5 text-[9px] font-mono font-medium uppercase tracking-[0.14em] text-white/40">Visuals</h3> : item.label === 'Numbers' ? <h3 className="col-span-2 mb-0.5 text-[9px] font-mono font-medium uppercase tracking-[0.14em] text-white/40">Timing</h3> : null}<button type="button" aria-pressed={item.active} disabled={'unavailable' in item && item.unavailable} title={'unavailable' in item && item.unavailable ? 'Available when whole riff loops fit the shared tactus cycle' : undefined} aria-label={item.locked ? 'Unlock Subdivisions with Pro' : item.label}
-                        className={`flex items-center gap-2 border px-2.5 py-2 ${item.label === 'Subdivisions' ? 'col-span-2' : ''}`}
+                        className="flex min-w-0 items-center gap-2 border px-2.5 py-2"
                         style={{ color: item.active ? '#B5DCEF' : 'rgba(255,255,255,.55)', background: item.active ? 'rgba(127,215,255,.09)' : 'rgba(255,255,255,.025)', borderColor: item.active ? 'rgba(127,215,255,.18)' : 'rgba(255,255,255,.045)' }}
                         onClick={() => item.locked ? openProPrompt('riff-subdivisions') : item.action()}>
-                        <span className="opacity-65">{item.icon}</span><span>{item.label}</span>
+                        <span className="shrink-0 opacity-65">{item.icon}</span><span className="min-w-0 truncate">{item.label}</span>
                         {item.locked ? <Lock size={10} className="ml-auto opacity-50" /> : <span className="ml-auto h-1 w-1 rounded-full" style={{ background: item.active ? '#9ED9F0' : 'rgba(255,255,255,.15)' }} />}
                       </button></Fragment>
                     ))}
 
                     {!riffCycleStudy.modulation && riffCycleStudy.pulseLayerVisible && !riffSubdivisionsLocked ? (
-                      <div className="col-span-2 grid grid-cols-2 gap-1.5 pt-1">
-                        {(['geometry', 'circle'] as const).map((placement) => (
-                          <button key={placement} type="button" className="border border-white/10 bg-white/[.03] px-2 text-white/60"
-                            aria-pressed={placement === 'circle' ? riffCycleStudy.pulseLayerEnabled : !riffCycleStudy.pulseLayerEnabled}
-                            onClick={() => handleSetRiffPulseLayerPlacement(placement)}>{placement === 'geometry' ? 'Geometry' : 'Circle'}</button>
-                        ))}
+                      <div className="col-span-2 mt-0.5 grid grid-cols-2 gap-1 rounded-lg border border-sky-300/10 bg-sky-300/[.025] p-1.5" role="group" aria-label="Subdivision placement">
+                        <p className="col-span-2 px-1 text-[8px] leading-tight text-white/45">Subdivision placement</p>
+                        {(['geometry', 'circle'] as const).map((placement) => {
+                          const selected=placement === 'circle' ? riffCycleStudy.pulseLayerEnabled : !riffCycleStudy.pulseLayerEnabled;
+                          return <button key={placement} type="button" className="!min-h-7 !h-7 flex min-w-0 items-center justify-center gap-1 !rounded-lg border !px-2 !py-0 !text-[9px] transition-colors focus-visible:outline-2 focus-visible:outline-sky-300"
+                            style={{color:selected?'#bae6fd':'#ffffff70',borderColor:selected?'#7dd3fc40':'transparent',background:selected?'#7dd3fc12':'transparent'}}
+                            aria-pressed={selected} title={placement==='geometry'?'Place subdivisions along the shape':'Place subdivisions on a separate circle'}
+                            onClick={() => handleSetRiffPulseLayerPlacement(placement)}>
+                            <svg width="13" height="13" viewBox="0 0 20 20" fill="none" aria-hidden="true">
+                              {placement==='geometry'?<><path d="M10 2L18 10L10 18L2 10Z" stroke="currentColor"/><circle cx="6" cy="6" r="1.5" fill="currentColor"/><circle cx="14" cy="6" r="1.5" fill="currentColor"/></>:<><circle cx="10" cy="10" r="8" stroke="currentColor"/><circle cx="10" cy="2" r="1.5" fill="currentColor"/><circle cx="18" cy="10" r="1.5" fill="currentColor"/></>}
+                            </svg>
+                            {placement === 'geometry' ? 'On shape' : 'On circle'}
+                          </button>;
+                        })}
                       </div>
                     ) : null}
                   </div>);

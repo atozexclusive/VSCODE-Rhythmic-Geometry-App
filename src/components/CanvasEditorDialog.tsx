@@ -17,6 +17,27 @@ export default function CanvasEditorDialog({ title, color, colorControl, headerA
   const isMobile = useIsMobile();
   const dialogRef = useRef<HTMLDivElement>(null);
   useEffect(() => {
+    if (embedded || !mobileCompact || guideMode || !isMobile || title !== 'Modulate') return;
+    const dialog = dialogRef.current;
+    const mainEditor = dialog?.querySelector<HTMLElement>('[aria-label="Modulate editor"] > fieldset:first-child');
+    if (!dialog || !mainEditor) return;
+    // Fit the initial sheet to the main editor; the remaining sections scroll below it.
+    const fitMainEditor = () => {
+      const padding = parseFloat(getComputedStyle(dialog).paddingBottom) || 0;
+      const height = mainEditor.getBoundingClientRect().bottom - dialog.getBoundingClientRect().top + dialog.scrollTop + padding;
+      dialog.style.maxHeight = `${Math.min(height, (window.visualViewport?.height ?? window.innerHeight) - 24)}px`;
+    };
+    fitMainEditor();
+    const observer = new ResizeObserver(fitMainEditor);
+    observer.observe(mainEditor);
+    window.addEventListener('resize', fitMainEditor);
+    return () => {
+      observer.disconnect();
+      window.removeEventListener('resize', fitMainEditor);
+      dialog.style.removeProperty('max-height');
+    };
+  }, [embedded, mobileCompact, guideMode, isMobile, title]);
+  useEffect(() => {
     if (embedded) return;
     const previous = document.activeElement instanceof HTMLElement ? document.activeElement : null;
     dialogRef.current?.focus({ preventScroll: true });

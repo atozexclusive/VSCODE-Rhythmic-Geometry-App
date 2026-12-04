@@ -31,8 +31,9 @@
 }
 
 /* Primary flow above, quieter reset/exit actions below. */
-[aria-label="Modulate editor"] [data-guide="modulation-return"] { gap: 6px; }
+[aria-label="Modulate editor"] [data-guide="modulation-return"] { gap: 6px; justify-items: start; }
 [aria-label="Modulate editor"] [data-guide="modulation-return"] .instrument-action {
+  width: auto;
   min-height: 30px !important;
   padding: 4px 7px !important;
   gap: 6px;
@@ -105,7 +106,11 @@
 /* Extend the sheet above its heading to cover the dock buttons behind it. */
 @media (max-width:767px) {
  [data-mobile-mode-editor] [data-canvas-editor-dialog]:has([aria-label="Modulate editor"]) {
-   padding-top: 30px;
+   padding-top: 8px;
    max-height: min(48dvh, 332px);
+ }
+ [data-mobile-mode-editor] [data-canvas-editor-dialog]:has([aria-label="Modulate editor"]) > div:first-child {
+   padding-top: 11px;
+   padding-bottom: 16px;
  }
 }

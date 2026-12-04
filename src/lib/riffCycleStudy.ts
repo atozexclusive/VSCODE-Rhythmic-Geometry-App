@@ -205,6 +205,7 @@ export interface RiffCycleStudy {
   landingEditEnabled: boolean;
   landingLength: number;
   landingOverrides: LandingOverrideState[];
+  showBarProgressRing?: boolean;
   showReferenceRing: boolean;
   showPhraseRing: boolean;
   showPhraseFill: boolean;
@@ -1233,6 +1234,7 @@ export function createRiffCycleStudy(
       overrides.landingOverrides,
       defaultLandingLength,
     ),
+    showBarProgressRing: overrides.showBarProgressRing ?? false,
     showReferenceRing: overrides.showReferenceRing ?? true,
     showPhraseRing: overrides.showPhraseRing ?? true,
     showPhraseFill: overrides.showPhraseFill ?? true,
