@@ -343,7 +343,7 @@ export function LandingExperience({ isPro, isSignedIn, onAccountOpen }: LandingE
 
           <section className="rg-section rg-closing"><h2>Start exploring.</h2><p className="rg-eyebrow rg-closing-intro">Set the rhythm. Watch it take shape.</p><div><a className="rg-button rg-primary-button" href="#hero">Choose A Mode<ArrowUpRight size={17} /></a></div></section>
         </main>
-        <footer className="rg-footer"><a className="rg-wordmark" href="/">Rhythmic Geometry™</a><p>Rhythmic Geometry™ is a trademark of Marc DeBlasie. The original rhythm geometry app.</p></footer>
+        <footer className="rg-footer"><a className="rg-wordmark" href="/">Rhythmic Geometry™</a><p>Rhythmic Geometry™ is a trademark of Marc DeBlasie.</p></footer>
       </div>
     </div>
   );
