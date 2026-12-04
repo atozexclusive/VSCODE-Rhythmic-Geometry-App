@@ -1,3 +1,4 @@
+import { modulationExportLayout } from '../lib/modulationExportLayout';
 import { preserveTransitionRiffSettings } from '../lib/riffModulationTransition';
 import { riffBarRingProgress } from '../lib/riffBarRing';
 import { fitModulationSequence, modulationExportStudyAt, modulationSequenceWindows, type ModulationExportSequence, type ModulationTransitionPlan } from '../lib/modulationSequenceExport';
@@ -96,6 +97,7 @@ import {
 } from '../lib/videoExport';
 import {
   createRiffCycleExportAudioStream,
+  getRiffPlaybackVoiceEvents,
   triggerBarMarkerCue,
   triggerBackbeatAccent,
   triggerReferencePulse,
@@ -768,7 +770,18 @@ export default function RiffCycleCanvas({
       },
     );
     if (currentStudy.modulation) {
-      drawRiffModulationGeometry(ctx, currentStudy, referenceProgress, metrics, glowMultiplier, !(exportLayoutMode || exportRecordingMode || exportSnapshot), riffReferenceProgress, riffAttackUntilRef.current, !isMobileRef.current);
+      const showCaptions = !isMobileRef.current;
+      if (exportLayoutMode || exportRecordingMode || exportSnapshot) {
+        const layout = modulationExportLayout(rect.width, rect.height, showCaptions);
+        ctx.save();
+        ctx.scale(layout.scale, layout.scale);
+        drawRiffModulationGeometry(ctx, currentStudy, referenceProgress, layout.metrics, glowMultiplier, false,
+          riffReferenceProgress, undefined, showCaptions, { clockBased: true, labelScale: layout.labelScale });
+        ctx.restore();
+      } else {
+        drawRiffModulationGeometry(ctx, currentStudy, referenceProgress, metrics, glowMultiplier, true,
+          riffReferenceProgress, riffAttackUntilRef.current, showCaptions);
+      }
       return;
     }
     const stepsPerBar = getReferenceStepsPerBar(renderStudy.reference);
@@ -2868,7 +2881,7 @@ export default function RiffCycleCanvas({
         const visibleBarNumber = getVisibleBarNumber(currentStudy, barIndex);
         const cycleStart = isVisibleBarCycleStart(currentStudy, barIndex);
         const markerCueEnabled =
-          currentStudy.showAlignmentMarkers &&
+          !currentStudy.modulation && currentStudy.showAlignmentMarkers &&
           isBarMarkerCueStep(currentStudy, boundaryStep);
         const markerFlashRemaining =
           barMarkerFlashStepRef.current === markerStepWithinDisplay
@@ -3105,7 +3118,7 @@ export default function RiffCycleCanvas({
           }
         }
         if (
-          currentStudy.showAlignmentMarkers &&
+          !currentStudy.modulation && currentStudy.showAlignmentMarkers &&
           isBarMarkerCueStep(currentStudy, currentAbsoluteReferenceStep)
         ) {
           resetFlashUntilRef.current =
@@ -3139,7 +3152,7 @@ export default function RiffCycleCanvas({
           currentStudy,
           riffReferenceStep,
         )?.cell.label;
-        if (!currentStudy.morph && innerClockAudioEnabled) getRiffVoiceEventsForCell(currentStudy, voiceCellLabel).forEach((event) => {
+        if (!currentStudy.morph && innerClockAudioEnabled) getRiffPlaybackVoiceEvents(currentStudy, voiceCellLabel).forEach((event) => {
           const shouldImpact = isRiffVoiceEventAtStep(currentStudy, event, riffReferenceStep);
           if (shouldImpact) {
             voiceImpactUntilRef.current.set(getVoiceImpactKey(event), voiceImpactNow + 500);

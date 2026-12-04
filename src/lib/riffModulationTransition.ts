@@ -28,7 +28,7 @@ export function createModulationTransition(study: RiffCycleStudy, subdivision = 
     // A full shared cycle must be allowed to finish during this preview.
     riff: { ...study.riff, resetMode: 'free' },
     modulation: { ...m, adopted: false, preview: false, implied: false, tempoEstablished: false, riffGrid: m.adopted ? undefined : m.riffGrid,
-      origin: 0, sourceOrigin: 0, transitionOrigin: undefined, subdivisionStart: undefined, stageStart: undefined, sourceSoundEnabled: true, newSoundEnabled: true },
+      origin: 0, sourceOrigin: 0, transitionOrigin: undefined, subdivisionStart: undefined, stageStart: undefined, sourceVoice: 'source', newVoice: 'new', sourceSoundEnabled: true, newSoundEnabled: true },
   };
   if (!canAdoptModulation(original)) return null;
   const repetitions = modulationTransitionRepetitions(repeatCounts ?? m.transitionRepetitions);

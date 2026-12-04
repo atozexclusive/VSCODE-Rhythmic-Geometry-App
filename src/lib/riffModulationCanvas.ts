@@ -13,7 +13,7 @@ const gridLocks = new WeakMap<CanvasRenderingContext2D, { key: string; at: numbe
 
 /** Both regular polygons use one time window and one shared subdivision grid. */
 export function drawRiffModulationGeometry(ctx: CanvasRenderingContext2D, study: RiffCycleStudy, progress: number,
-  metrics: { circleCenterX: number; circleCenterY: number; outerRadius: number; innerRadius: number }, glow = 1, animate = true, riffProgress = progress, riffAttackUntil?: readonly number[], showCaptions = true) {
+  metrics: { circleCenterX: number; circleCenterY: number; outerRadius: number; innerRadius: number }, glow = 1, animate = true, riffProgress = progress, riffAttackUntil?: readonly number[], showCaptions = true, options: { clockBased?: boolean; labelScale?: number } = {}) {
   const m = study.modulation;
   if (!m) return;
   const relation = modulationRelationship(study);
@@ -22,16 +22,18 @@ export function drawRiffModulationGeometry(ctx: CanvasRenderingContext2D, study:
   const { circleCenterX: cx, circleCenterY: cy, outerRadius } = metrics;
   const now = performance.now();
   const sequenced = m.stageStart !== undefined;
+  const clockBased = sequenced || Boolean(options.clockBased);
+  const labelScale = options.labelScale ?? 1;
   const fit = m.riffGrid;
   const lockKey = fit ? `${fit.subdivision}:${fit.stepSteps}:${m.adopted}` : '';
   let lock = gridLocks.get(ctx);
   if (!lock || lock.key !== lockKey || lock.adopted !== m.adopted || lock.direction !== (m.direction ?? 0)) {
     const justAdopted = Boolean(lock && m.adopted && (!lock.adopted || lock.direction !== (m.direction ?? 0)));
-    lock = {key:lockKey,at:justAdopted && fit && !sequenced ? now : -Infinity,adopted:m.adopted,direction:m.direction ?? 0};
+    lock = {key:lockKey,at:justAdopted && fit && !clockBased ? now : -Infinity,adopted:m.adopted,direction:m.direction ?? 0};
     gridLocks.set(ctx,lock);
   }
   const lockAge = now-lock.at;
-  const lockFlash = animate && fit && !sequenced ? Math.max(0,1-lockAge/450) : 0;
+  const lockFlash = animate && fit && !clockBased ? Math.max(0,1-lockAge/450) : 0;
 
   const target = m.adopted ? 1 : 0;
   let transition = transitions.get(ctx);
@@ -40,10 +42,10 @@ export function drawRiffModulationGeometry(ctx: CanvasRenderingContext2D, study:
     return t.from + (t.target - t.from) * u * u * (3 - 2 * u);
   };
   const direction=m.direction ?? 0;
-  if (sequenced || !transition || transition.direction!==direction) transition = { target, from: target, at: now, direction };
+  if (clockBased || !transition || transition.direction!==direction) transition = { target, from: target, at: now, direction };
   else if (transition.target !== target) transition = { target, from: interpolate(transition), at: now, direction };
   transitions.set(ctx, transition);
-  const layout = modulationShapeLayout(animate && !sequenced ? interpolate(transition) : target);
+  const layout = modulationShapeLayout(animate && !clockBased ? interpolate(transition) : target);
   const sourceRadius = outerRadius * layout.sourceRadius, newRadius = outerRadius * layout.newRadius;
   const point = (phase: number, radius: number) => ({ x: cx + Math.cos(phase * TAU - Math.PI / 2) * radius, y: cy + Math.sin(phase * TAU - Math.PI / 2) * radius });
   const dot = (phase: number, radius: number, size: number) => { const p = point(phase, radius); ctx.beginPath(); ctx.arc(p.x,p.y,size,0,TAU); ctx.fill(); };
@@ -81,7 +83,7 @@ export function drawRiffModulationGeometry(ctx: CanvasRenderingContext2D, study:
     ctx.fillStyle = study.showPhraseGroupings && stage !== 'original' ? newColor : '#94a3b8';
     dot(phase,newRadius,1.8);
     ctx.restore();
-    const remaining = animate || sequenced ? modulationSubdivisionBloom(study, absoluteProgress, phase) : 0;
+    const remaining = animate || clockBased ? modulationSubdivisionBloom(study, absoluteProgress, phase) : 0;
     if (remaining > 0) {
       for (const radius of stage === 'preview' ? [sourceRadius, newRadius] : [(m.adopted || m.implied) ? newRadius : sourceRadius]) {
         drawSubdivisionImpact(phase,radius,remaining,radius === newRadius ? newColor : sourceColor);
@@ -113,7 +115,7 @@ export function drawRiffModulationGeometry(ctx: CanvasRenderingContext2D, study:
       }
       if (study.showStepLabels) {
         const label = point(phase,radius + 13);
-        ctx.font = '9px "SF Mono", monospace'; ctx.fillStyle=color;
+        ctx.font = `${9 * labelScale}px "SF Mono", monospace`; ctx.fillStyle=color;
         ctx.fillText(String(i+1),label.x,label.y);
       }
       if (intensity > 0) {
@@ -142,7 +144,7 @@ export function drawRiffModulationGeometry(ctx: CanvasRenderingContext2D, study:
     if (count <= 32 && Number.isFinite(divisions)) {
       ctx.save(); ctx.strokeStyle=groupingColor; ctx.fillStyle=groupingColor;
       ctx.globalAlpha=.72; ctx.shadowColor=groupingColor; ctx.shadowBlur=10*glow;
-      ctx.lineWidth=1.45; ctx.font='9px "SF Mono", monospace';
+      ctx.lineWidth=1.45; ctx.font=`${9 * labelScale}px "SF Mono", monospace`;
       for (let i=0;i<count;i++) {
         const phase=origin/relation.cycleSteps+i/count;
         const arc=getRiffGroupingArc(phase*TAU-Math.PI/2,(phase+1/count)*TAU-Math.PI/2);
@@ -202,7 +204,7 @@ export function drawRiffModulationGeometry(ctx: CanvasRenderingContext2D, study:
   }
   const riffPhase = getPhraseProgressAtReferenceProgress(study,riffProgress)/study.riff.stepCount;
   riffPoints.forEach(p => {
-    const remaining = animate && riffAttackUntil && !sequenced
+    const remaining = animate && riffAttackUntil && !clockBased
       ? study.playing && p.active ? Math.max(0,Math.min(1,((riffAttackUntil[p.index] ?? 0)-now)/riffAttackDuration(p.accented))) : 0
       : modulationRiffBloom(study,riffProgress,p.index).remaining;
     const strength = modulationImpactIntensity(study, remaining);
@@ -225,9 +227,9 @@ export function drawRiffModulationGeometry(ctx: CanvasRenderingContext2D, study:
     }
     ctx.restore();
   }
-  if (animate && !sequenced && grid && lockAge>=0 && lockAge<1000) {
+  if (animate && !clockBased && grid && lockAge>=0 && lockAge<1000) {
     ctx.save();ctx.globalAlpha=Math.min(1,(1000-lockAge)/250);
-    ctx.font='9px "SF Mono", monospace';ctx.textAlign='center';ctx.fillStyle='#bae6fd';
+    ctx.font=`${9 * labelScale}px "SF Mono", monospace`;ctx.textAlign='center';ctx.fillStyle='#bae6fd';
     ctx.shadowColor='#080b12';ctx.shadowBlur=5;ctx.lineWidth=3;ctx.strokeStyle='#080b12';
     const text=`Locked to ${modulationNoteName(grid.subdivision,2,true)}`;
     ctx.strokeText(text,cx,cy+riffRadius+16);ctx.fillText(text,cx,cy+riffRadius+16);ctx.restore();
@@ -239,19 +241,19 @@ export function drawRiffModulationGeometry(ctx: CanvasRenderingContext2D, study:
   if (!showCaptions) { ctx.restore(); return; }
   const color = study.riff.color;
   const riffRadius = outerRadius * .245;
-  ctx.font = '9px "SF Mono", monospace'; ctx.fillStyle = `${color}aa`;
+  ctx.font = `${9 * labelScale}px "SF Mono", monospace`; ctx.fillStyle = `${color}aa`;
   const riffLabel = `RIFF · ${study.riff.stepCount} STEPS`;
   const riffLabelY = cy + riffRadius + 26;
   if (!m.hideRiff) ctx.fillText(riffLabel,cx,riffLabelY);
   if (m.riffGrid && !m.hideRiff) {
     const grid = m.riffGrid;
-    ctx.font = '8px "SF Mono", monospace'; ctx.fillStyle = '#7dd3fc';
+    ctx.font = `${8 * labelScale}px "SF Mono", monospace`; ctx.fillStyle = '#7dd3fc';
     ctx.fillText(`${modulationNoteName(grid.subdivision,2,true).toUpperCase()} · NEW PULSE`,cx,riffLabelY+13);
   }
   const labelY = cy + outerRadius + 25;
-  ctx.font = '11px "SF Mono", monospace'; ctx.fillStyle = '#7dd3fc';
+  ctx.font = `${11 * labelScale}px "SF Mono", monospace`; ctx.fillStyle = '#7dd3fc';
   ctx.fillText(`${stage === 'original' ? 'ORIGINAL PULSE' : stage === 'preview' ? 'BOTH PULSES' : 'MAIN PULSE'} · ${stage !== 'adopted' ? `${Number((60 * getReferenceStepsPerSecond(study.reference) / relation.sourceSteps).toFixed(2))} → ${Number(modulationBpm(study).toFixed(2))}` : Number(modulationBpm(study).toFixed(2))} BPM`,cx,labelY);
-  ctx.font = '9px "SF Mono", monospace'; ctx.fillStyle='rgba(255,255,255,.48)';
+  ctx.font = `${9 * labelScale}px "SF Mono", monospace`; ctx.fillStyle='rgba(255,255,255,.48)';
   ctx.fillText(modulationBeatCaption(study),cx,labelY+17,Math.max(220,outerRadius*2.2));
   ctx.fillText(modulationSharedGridCaption(study),cx,labelY+31,Math.max(220,outerRadius*2.2));
   ctx.restore();

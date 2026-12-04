@@ -3,6 +3,8 @@ import assert from 'node:assert/strict';
 import { createRiffCycleStudy, getReferenceStepsPerSecond } from '../src/lib/riffCycleStudy.ts';
 import { adoptModulation, chooseModulationSteps, chooseModulationSubdivision, currentModulationGrid, currentModulationStepCount, fitModulationRiff, modulationBpm, modulationBeatCaption, modulationClickEvents, modulationSubdivisionEvents, modulationSubdivisionBloom, modulationPlaybackStage, modulationRelationship } from '../src/lib/riffModulation.ts';
 import { createModulationTransition, modulationTransitionStage, modulationTransitionRepetitions, preserveTransitionRiffSettings } from '../src/lib/riffModulationTransition.ts';
+import { getRiffPlaybackVoiceEvents } from '../src/lib/riffCycleAudio.ts';
+import { implyModulation, establishModulationTempo } from '../src/lib/riffModulation.ts';
 import { transformationProgress, transformedRiffEvents } from '../src/lib/riffTransformTiming.ts';
 
 function proposal() {
@@ -192,4 +194,38 @@ test('turning subdivisions on does not resurrect the note before the downbeat',(
   assert.equal(modulationSubdivisionEvents(study,start-1e-6,start)[0],start);
  }
  assert.equal(plan.result.modulation!.subdivisionStart,undefined);
+});
+
+
+test('the outer pulse returns to the original metronome voice after adopting the new tempo',()=>{
+ const plan=createModulationTransition(proposal())!;
+ for(let index=0;index<plan.stages.length;index++) {
+  const stage=plan.stages[index];
+  const after=plan.stageBoundaries[index]-1e-6, through=plan.stageBoundaries[index+1]-1e-6;
+  const events=modulationClickEvents(stage,after,through);
+  const expected=index===3||index===4 ? ['new'] : index===2 ? ['new','source'] : ['source'];
+  assert.deepEqual([...new Set(events.map(event=>event.voice))].sort(),expected);
+  assert.ok(events.every(event=>event.gain===1),'pulse clicks are even, without accents');
+ }
+ const implied=implyModulation(proposal());
+ const established=establishModulationTempo(implied);
+ assert.equal(established.modulation!.sourceVoice,'source');
+ assert.equal(established.modulation!.newVoice,'new');
+ const savedOld={...established,modulation:{...established.modulation!,sourceVoice:'new' as const}};
+ assert.ok(modulationClickEvents(savedOld,-1e-6,24).every(event=>event.voice==='source'),'older adopted scenes also use the reference voice');
+});
+
+test('bar snare accents do not leak into Modulate, while ordinary Riff retains its backing parts',()=>{
+ const base=createRiffCycleStudy({voiceEvents:[
+  {voice:'drums',instrument:'snare',surface:'beat',index:1},
+  {voice:'drums',instrument:'snare',surface:'beat',index:3},
+ ]});
+ assert.equal(getRiffPlaybackVoiceEvents(base).length,2);
+ const start=proposal();
+ const modulated={...start,voiceEvents:base.voiceEvents,backbeatSoundEnabled:true,showAlignmentMarkers:true};
+ const plan=createModulationTransition(modulated)!;
+ for(const stage of [...plan.stages,plan.result]) {
+  assert.deepEqual(getRiffPlaybackVoiceEvents(stage),[]);
+  assert.ok(modulationClickEvents(stage,-1e-6,1000).every(event=>event.gain===1));
+ }
 });

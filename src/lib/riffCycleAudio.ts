@@ -22,7 +22,13 @@ import {
   type RiffCycleSoundSettings,
   type RiffCycleStudy,
   type RiffVoiceInstrument,
+  type RiffSequenceCellLabel,
 } from './riffCycleStudy';
+
+/** Bar-based backing parts do not belong to the unmetered Modulate pulse pair. */
+export function getRiffPlaybackVoiceEvents(study: RiffCycleStudy, cellLabel?: RiffSequenceCellLabel | null) {
+  return study.modulation ? [] : getRiffVoiceEventsForCell(study, cellLabel);
+}
 
 let audioContext: AudioContext | null = null;
 let recordingDestination: MediaStreamAudioDestinationNode | null = null;
@@ -657,7 +663,7 @@ export function createRiffCycleExportAudioStream(
     }
     if (
       study.soundEnabled &&
-      study.showAlignmentMarkers &&
+      !study.modulation && study.showAlignmentMarkers &&
       isExportBarMarkerCueStep(study, referenceStep)
     ) {
       triggerBarMarkerCue(study.soundSettings, atTime, target);
@@ -680,7 +686,7 @@ export function createRiffCycleExportAudioStream(
     }
 
     const activeCellLabel = getRiffSequenceStateAtReferenceStep(study, riffReferenceStep)?.cell.label;
-    if (!study.morph && innerClockAudioEnabled) getRiffVoiceEventsForCell(study, activeCellLabel).forEach((event) => {
+    if (!study.morph && innerClockAudioEnabled) getRiffPlaybackVoiceEvents(study, activeCellLabel).forEach((event) => {
       const shouldPlay = isRiffVoiceEventAtStep(study, event, riffReferenceStep);
       if (study.soundEnabled && shouldPlay) {
         triggerRiffVoiceInstrument(event.instrument, riffStepState.phraseIndex, atTime, target, event.midiNote);

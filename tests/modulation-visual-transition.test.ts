@@ -1,3 +1,4 @@
+import { modulationExportLayout } from '../src/lib/modulationExportLayout.ts';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createRiffCycleStudy } from '../src/lib/riffCycleStudy.ts';
@@ -67,4 +68,37 @@ test('sequence drawing does not depend on prior stage caches or wall-clock easin
     drawRiffModulationGeometry(exported.ctx, stage, progress, metrics, 1, false, progress, [], false);
     assert.deepEqual(exported.arcs, fresh.arcs, `stage ${i} export and live glows share the same clock`);
   }
+});
+
+
+test('Modulate export fills each aspect with readable labels and room for captions',()=>{
+ for(const [width,height] of [[1920,1080],[1080,1920],[1080,1080]]) {
+  for(const captions of [false,true]) {
+   const {scale,labelScale,metrics}=modulationExportLayout(width,height,captions);
+   const radius=metrics.outerRadius*.94*scale;
+   assert.ok(radius*2>=Math.min(width,height)*.74,'shape uses most of the short dimension');
+   const cx=metrics.circleCenterX*scale,cy=metrics.circleCenterY*scale;
+   assert.ok(cx-radius-20*scale>=0);
+   assert.ok(cx+radius+20*scale<=width);
+   assert.ok(cy-radius-20*scale>=0);
+   assert.ok(cy+radius+20*scale<=height);
+   assert.ok(9*labelScale*scale>=28,'beat labels stay legible at 1080px');
+   if(captions)assert.ok((metrics.circleCenterY+metrics.outerRadius+64)*scale<=height);
+  }
+ }
+});
+
+test('ordinary Modulate video export animates subdivisions without a transition sequence',()=>{
+ const transition=plan();
+ const source=transition.stages[1];
+ const study={...source,modulation:{...source.modulation!,stageStart:undefined,transitionOrigin:undefined,subdivisionStart:undefined}};
+ const relation=modulationRelationship(study),progress=relation.gridUnit+.01;
+ const enabled=recordingContext();
+ drawRiffModulationGeometry(enabled.ctx,study,progress,metrics,1,false,progress,undefined,false,{clockBased:true,labelScale:1.2});
+ const disabled=recordingContext();
+ drawRiffModulationGeometry(disabled.ctx,{...study,pulseLayerVisible:false},progress,metrics,1,false,progress,undefined,false,{clockBased:true,labelScale:1.2});
+ assert.ok(enabled.arcs.length>disabled.arcs.length,'recording clock draws subdivision impacts outside sequence mode');
+ const later=recordingContext();
+ drawRiffModulationGeometry(later.ctx,study,progress+relation.gridUnit,metrics,1,false,progress+relation.gridUnit,undefined,false,{clockBased:true,labelScale:1.2});
+ assert.notDeepEqual(enabled.arcs,later.arcs,'subdivision glow advances through export frames');
 });

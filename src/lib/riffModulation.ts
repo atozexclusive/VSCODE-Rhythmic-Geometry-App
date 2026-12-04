@@ -168,7 +168,7 @@ export function implyModulation(study: RiffCycleStudy): RiffCycleStudy {
 export function establishModulationTempo(study: RiffCycleStudy): RiffCycleStudy {
   if (!study.modulation?.implied || !canAdoptModulation(study)) return study;
   const next = nextModulationProposal(adoptModulation(study));
-  return {...next,modulation:{...next.modulation!,preview:false,implied:false,tempoEstablished:true}};
+  return {...next,modulation:{...next.modulation!,preview:false,implied:false,tempoEstablished:true,sourceVoice:'source',newVoice:'new'}};
 }
 
 /** Preview never rebases the pair or moves its grid. */
@@ -280,7 +280,7 @@ export function modulationClickEvents(study: RiffCycleStudy, after: number, thro
   const stage = modulationPlaybackStage(study);
   if (stage !== 'adopted' && stage !== 'implied' && m.sourceSoundEnabled !== false) {
     const interval = modulationRelationship(study).sourceSteps;
-    for (const event of transformationEvents(study,after,through,interval,[m.sourceOrigin ?? 0])) events.push({ time:event.time, role:'source', voice:m.sourceVoice ?? 'source', gain:1 });
+    for (const event of transformationEvents(study,after,through,interval,[m.sourceOrigin ?? 0])) events.push({ time:event.time, role:'source', voice:stage === 'established' ? 'source' : m.sourceVoice ?? 'source', gain:1 });
   }
   if (stage !== 'original' && stage !== 'established' && m.newSoundEnabled !== false) for (const time of modulationEvents(study, after, through)) events.push({ time, role: 'new', voice:m.newVoice ?? 'new', gain: 1 });
   return events.sort((a,b) => a.time-b.time);
