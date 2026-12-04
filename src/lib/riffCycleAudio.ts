@@ -1,3 +1,4 @@
+import { modulationTickSamples } from './modulationTick';
 import type { ModulationExportSequence } from './modulationSequenceExport';
 import { morphSequenceEvents } from './morphSequence';
 import { modulationSubdivisionEvents, modulationClickEvents, type ModulationPulseRole } from './riffModulation';
@@ -55,6 +56,7 @@ interface VoiceTarget {
   reverbAmount?: number;
 }
 
+const modulationTickCache = new WeakMap<AudioContext, AudioBuffer>();
 const reverbImpulseCache = new WeakMap<AudioContext, AudioBuffer>();
 const reverbBusCache = new WeakMap<AudioContext, WeakMap<AudioNode, ConvolverNode>>();
 
@@ -904,6 +906,23 @@ export function triggerModulationPulse(role: ModulationPulseRole, gain = .055, a
     triggerReferencePulse(sound, gain, atTime, target);
     return;
   }
-  withVoice({ type: 'square', frequency: 2300, release: .022, filterFrequency: 4500,
-    gain: clamp(gain, 0, .16), attack: .001, atTime }, target);
+  const context = target?.context ?? getAudioContext();
+  if (!context) return;
+  let buffer = modulationTickCache.get(context);
+  if (!buffer) {
+    const samples = modulationTickSamples(context.sampleRate);
+    buffer = context.createBuffer(1, samples.length, context.sampleRate);
+    buffer.getChannelData(0).set(samples);
+    modulationTickCache.set(context, buffer);
+  }
+  const source = context.createBufferSource();
+  const level = context.createGain();
+  const now = atTime ?? context.currentTime;
+  source.buffer = buffer;
+  level.gain.setValueAtTime(clamp(gain, 0, .16), now);
+  source.connect(level);
+  connectInstrumentOutput(level, context, target);
+  source.onended = () => { source.disconnect(); level.disconnect(); };
+  source.start(now);
+  source.stop(now + buffer.duration);
 }

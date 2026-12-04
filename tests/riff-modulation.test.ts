@@ -188,7 +188,10 @@ test('both pulse streams remain distinct at coincidences and across riff boundar
 test('the original metronome matches the reference voice and the proposed pulse remains distinct', () => {
   const oscillators:Array<{type:string; pitch:number; startTime:number; stopTime:number}>=[];
   const param=()=>({setValueAtTime(){},exponentialRampToValueAtTime(){}});
-  const context={currentTime:2,
+  const bufferVoices:Array<{buffer:AudioBuffer|null;startTime:number;stopTime:number}>=[];
+  const context={currentTime:2,sampleRate:48000,
+    createBuffer(_channels:number,length:number,sampleRate:number){const samples=new Float32Array(length);return {duration:length/sampleRate,getChannelData(){return samples;}};},
+    createBufferSource(){const voice={buffer:null as AudioBuffer|null,startTime:0,stopTime:0};bufferVoices.push(voice);return {get buffer(){return voice.buffer;},set buffer(buffer:AudioBuffer|null){voice.buffer=buffer;},connect(){},disconnect(){},start(time:number){voice.startTime=time;},stop(time:number){voice.stopTime=time;}};},
     createOscillator(){
       const voice={type:'',pitch:0,startTime:0,stopTime:0};oscillators.push(voice);
       return {get type(){return voice.type;},set type(t:string){voice.type=t;},frequency:{setValueAtTime(n:number){voice.pitch=n;}},connect(){},disconnect(){},start(t:number){voice.startTime=t;},stop(t:number){voice.stopTime=t;}};
@@ -199,12 +202,13 @@ test('the original metronome matches the reference voice and the proposed pulse 
   const target={context:context as unknown as AudioContext,outputToSpeakers:false};
   triggerModulationPulse('source',.055,3,target);
   triggerModulationPulse('new',.055,3,target);
-  assert.equal(oscillators[0].startTime,3);assert.equal(oscillators[1].startTime,3);
+  assert.equal(oscillators[0].startTime,3);assert.equal(bufferVoices[0].startTime,3);
   triggerReferencePulse(undefined,.055,3,target);
-  assert.deepEqual(oscillators[0],oscillators[2]);
-  assert.notEqual(oscillators[0].pitch,oscillators[1].pitch);
-  assert.ok(oscillators[1].stopTime<oscillators[0].stopTime);
-  triggerModulationPulse('new',0,3,target);assert.equal(oscillators.length,3);
+  assert.deepEqual(oscillators[0],oscillators[1]);
+  assert.ok(bufferVoices[0].stopTime<oscillators[0].stopTime);
+  triggerModulationPulse('new',.055,3.5,target);
+  assert.equal(bufferVoices[0].buffer,bufferVoices[1].buffer,'every beat reuses exactly the same tick');
+  triggerModulationPulse('new',0,4,target);assert.equal(bufferVoices.length,2);
   for (const palette of ['architectural','deep-architectural','metal-tick','muted-djent','low-pulse','dry-synth'] as const) {
     const sound={...fixture().soundSettings,palette,referenceReverbAmount:0};
     const index=oscillators.length;

@@ -3375,6 +3375,7 @@ export default function RiffCycleCanvas({
         const recorder = new MediaRecorder(stream, {
           mimeType: recordingFormat.mimeType,
           videoBitsPerSecond: CANVAS_RECORDING_VIDEO_BITS_PER_SECOND,
+          ...(studyRef.current.modulation ? { audioBitsPerSecond: 320_000 } : {}),
         });
         const chunks: BlobPart[] = [];
 
