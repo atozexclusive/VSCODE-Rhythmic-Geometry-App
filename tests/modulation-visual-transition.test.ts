@@ -102,3 +102,20 @@ test('ordinary Modulate video export animates subdivisions without a transition 
  drawRiffModulationGeometry(later.ctx,study,progress+relation.gridUnit,metrics,1,false,progress+relation.gridUnit,undefined,false,{clockBased:true,labelScale:1.2});
  assert.notDeepEqual(enabled.arcs,later.arcs,'subdivision glow advances through export frames');
 });
+
+test('primary beat labels stay fully lit and are painted after the impact layer',()=>{
+ const transition=plan(),study=transition.stages[1],relation=modulationRelationship(study);
+ for(const offset of [0,.02,relation.sourceSteps,relation.sourceSteps*2]) {
+  const events:Array<{kind:string;text?:string;alpha?:number;shadow?:number;color?:unknown}>=[];
+  const state:Record<string,unknown>={};
+  const ctx=new Proxy(state,{
+   get:(object,key)=>key==='arc'?()=>events.push({kind:'impact'}):key==='fillText'?(text:string)=>events.push({kind:'label',text,alpha:Number(object.globalAlpha),shadow:Number(object.shadowBlur),color:object.fillStyle}):Reflect.get(object,key)??(()=>{}),
+  }) as unknown as CanvasRenderingContext2D;
+  const progress=transition.stageBoundaries[1]+offset;
+  drawRiffModulationGeometry(ctx,study,progress,metrics,1,false,progress,undefined,false,{clockBased:true,labelScale:1.2});
+  const primary=events.filter(e=>e.kind==='label'&&e.color==='#cbd5e1');
+  assert.deepEqual(primary.map(e=>e.text),['1','2','3']);
+  assert.ok(primary.every(e=>e.alpha===1&&e.shadow===0));
+  assert.ok(events.findIndex(e=>e.kind==='label')>events.map(e=>e.kind).lastIndexOf('impact'));
+ }
+});

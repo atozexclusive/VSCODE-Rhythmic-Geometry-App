@@ -90,6 +90,7 @@ export function drawRiffModulationGeometry(ctx: CanvasRenderingContext2D, study:
       }
     }
   }
+  const beatLabels: Array<{text:string;x:number;y:number;color:string;alpha:number}> = [];
   const drawPulse = (count: number, interval: number, origin: number, radius: number, color: string, opacity: number, main: boolean, moving: boolean) => {
     ctx.globalAlpha = opacity; ctx.strokeStyle = color; ctx.lineWidth = main ? 2 : 1.5;
     ctx.beginPath(); ctx.arc(cx,cy,radius,0,TAU); ctx.globalAlpha = opacity * .18; ctx.stroke(); ctx.globalAlpha = opacity;
@@ -115,8 +116,7 @@ export function drawRiffModulationGeometry(ctx: CanvasRenderingContext2D, study:
       }
       if (study.showStepLabels) {
         const label = point(phase,radius + 13);
-        ctx.font = `${9 * labelScale}px "SF Mono", monospace`; ctx.fillStyle=color;
-        ctx.fillText(String(i+1),label.x,label.y);
+        beatLabels.push({text:String(i+1),x:label.x,y:label.y,color,alpha:main ? 1 : opacity});
       }
       if (intensity > 0) {
         ctx.save(); ctx.globalAlpha *= intensity*.7; ctx.fillStyle='#f0f9ff';
@@ -237,6 +237,16 @@ export function drawRiffModulationGeometry(ctx: CanvasRenderingContext2D, study:
   if(study.playing) {
     ctx.fillStyle=`${color}80`; dot(wrap(riffPhase+study.riff.rotationOffset/360),riffRadius,1.7);
   }
+  }
+  // Labels are the final, steady layer, above every beat bloom and moving marker.
+  for (const label of beatLabels) {
+    ctx.save();
+    ctx.globalAlpha=label.alpha; ctx.shadowBlur=0; ctx.shadowColor='transparent';
+    ctx.font=`${9 * labelScale}px "SF Mono", monospace`;
+    ctx.lineWidth=2.5*labelScale; ctx.strokeStyle='#111116'; ctx.fillStyle=label.color;
+    ctx.strokeText(label.text,label.x,label.y);
+    ctx.fillText(label.text,label.x,label.y);
+    ctx.restore();
   }
   if (!showCaptions) { ctx.restore(); return; }
   const color = study.riff.color;
