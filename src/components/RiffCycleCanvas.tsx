@@ -4,7 +4,7 @@ import { riffBarRingProgress } from '../lib/riffBarRing';
 import { fitModulationSequence, modulationExportStudyAt, modulationSequenceWindows, type ModulationExportSequence, type ModulationTransitionPlan } from '../lib/modulationSequenceExport';
 import { morphSequenceDuration, morphSequenceStudyAt } from '../lib/morphSequence';
 import { transformedRiffEvents } from '../lib/riffTransformTiming';
-import { getVoiceImpactIntensity, drawVoiceImpactBloom, REFERENCE_BEAT_FLASH_DURATION, riffAttackDuration } from '../lib/riffImpact';
+import { drawSubdivisionImpact, impactRemaining as getImpactRemaining, getVoiceImpactIntensity, drawVoiceImpactBloom, REFERENCE_BEAT_FLASH_DURATION, riffAttackDuration } from '../lib/riffImpact';
 import { modulationSubdivisionEvents, modulationClickEvents, modulationRelationship, modulationPlaybackStage, modulationShapeLayout } from '../lib/riffModulation';
 import { hitsRiffShape } from '../lib/riffShapeHit';
 import { drawRiffModulationGeometry } from '../lib/riffModulationCanvas';
@@ -111,7 +111,6 @@ import {
 const TAU = Math.PI * 2;
 const BAR_MARKER_FLASH_DURATION = 520;
 
-const SUBDIVISION_IMPACT_DURATION = REFERENCE_BEAT_FLASH_DURATION;
 
 interface RiffCyclePlaybackState {
   referenceProgress: number;
@@ -582,8 +581,6 @@ export default function RiffCycleCanvas({
   const barMarkerFlashStepRef = useRef<number | null>(null);
   const riffAttackUntilRef = useRef<number[]>([]);
   const voiceImpactUntilRef = useRef<Map<string, number>>(new Map());
-  const subdivisionImpactUntilRef = useRef<Map<number, number>>(new Map());
-  const subdivisionImpactStepRef = useRef<number | null>(null);
   const laneAttackUntilRef = useRef(0);
   const laneAttackReferenceStepRef = useRef<number | null>(null);
   const restartInitializedRef = useRef(false);
@@ -963,24 +960,26 @@ export default function RiffCycleCanvas({
     const flashActive =
       typeof performance !== 'undefined' && performance.now() < resetFlashUntilRef.current;
     const now = typeof performance !== 'undefined' ? performance.now() : Date.now();
-    const subdivisionStepWithinBar =
-      ((meterAbsoluteReferenceStep % stepsPerBar) + stepsPerBar) % stepsPerBar;
-    if (currentStudy.playing && subdivisionImpactStepRef.current !== meterAbsoluteReferenceStep) {
-      subdivisionImpactStepRef.current = meterAbsoluteReferenceStep;
-      subdivisionImpactUntilRef.current.set(
-        subdivisionStepWithinBar,
-        now + SUBDIVISION_IMPACT_DURATION,
-      );
-    }
+    const subdivisionRate = getReferenceStepsPerSecond(currentStudy.reference);
     const getSubdivisionImpactStrength = (index: number) => {
-      return Math.max(
-        0,
-        Math.min(
-          1,
-          ((subdivisionImpactUntilRef.current.get(index) ?? 0) - now) /
-            SUBDIVISION_IMPACT_DURATION,
-        ),
-      );
+      if (!currentStudy.playing) return 0;
+      const lastHit = index + Math.floor((referenceProgress - index) / stepsPerBar) * stepsPerBar;
+      if (lastHit < 0) return 0;
+      return getImpactRemaining((referenceProgress - lastHit) * 1000 / subdivisionRate, REFERENCE_BEAT_FLASH_DURATION);
+    };
+    const drawRiffSubdivision = (point: { x: number; y: number }, index: number, scale: number) => {
+      const active = pulseLayerSteps[index] ?? true;
+      ctx.save();
+      ctx.beginPath();
+      ctx.arc(point.x, point.y, (active ? 1.8 : 1.25) * scale, 0, TAU);
+      ctx.fillStyle = active ? 'rgba(127,215,255,0.3)' : 'rgba(255,255,255,0.07)';
+      ctx.strokeStyle = active ? 'rgba(174,227,255,0.48)' : 'rgba(255,255,255,0.12)';
+      ctx.lineWidth = (active ? 0.95 : 0.7) * shellScale;
+      ctx.fill();
+      ctx.stroke();
+      ctx.restore();
+      if (active) drawSubdivisionImpact(ctx, point.x, point.y, getSubdivisionImpactStrength(index),
+        '#7FD7FF', glowMultiplier, scale);
     };
     const selectedPoint =
       selectedStepRef.current == null ? null : riffPoints[selectedStepRef.current] ?? null;
@@ -1219,10 +1218,6 @@ export default function RiffCycleCanvas({
     if (currentStudy.pulseLayerVisible && currentStudy.pulseLayerEnabled && !currentStudy.modulation) {
       const pulseStepCount = Math.max(1, stepsPerBar);
       const pulseRadius = metrics.outerRadius;
-      const currentPulsePosition =
-        ((referenceProgress % pulseStepCount) + pulseStepCount) % pulseStepCount;
-      const pulseLayerColor = '#7FD7FF';
-
       ctx.save();
       ctx.beginPath();
       ctx.arc(metrics.circleCenterX, metrics.circleCenterY, pulseRadius, 0, TAU);
@@ -1234,47 +1229,11 @@ export default function RiffCycleCanvas({
         if (isReferenceBeatStart(currentStudy, index)) {
           continue;
         }
-        const active = pulseLayerSteps[index];
         const point = getPulseLayerPoint(
-          metrics.circleCenterX,
-          metrics.circleCenterY,
-          pulseRadius,
-          index,
-          pulseStepCount,
+          metrics.circleCenterX, metrics.circleCenterY, pulseRadius, index, pulseStepCount,
         );
-        const nodeImpactStrength = active ? getSubdivisionImpactStrength(index) : 0;
-        const nodeRadius =
-          (active ? 3.15 + nodeImpactStrength * 1.55 : 1.85) * pointScale;
-
-        ctx.beginPath();
-        ctx.arc(point.x, point.y, nodeRadius, 0, TAU);
-        ctx.fillStyle = active
-          ? `rgba(${Math.round(127 + 63 * nodeImpactStrength)}, ${Math.round(215 + 23 * nodeImpactStrength)}, 255, ${0.28 + nodeImpactStrength * 0.5})`
-          : 'rgba(255,255,255,0.075)';
-        ctx.shadowBlur = active
-          ? (1.5 + nodeImpactStrength * 5.5) * glowMultiplier * pointScale
-          : 0;
-        ctx.shadowColor = active ? `${pulseLayerColor}88` : 'transparent';
-        ctx.fill();
-        ctx.lineWidth = active ? 1 * shellScale : 0.7 * shellScale;
-        ctx.strokeStyle = active ? 'rgba(174, 227, 255, 0.5)' : 'rgba(255,255,255,0.13)';
-        ctx.stroke();
+        drawRiffSubdivision(point, index, pointScale);
       }
-
-      const cursorPoint = getPulseLayerPoint(
-        metrics.circleCenterX,
-        metrics.circleCenterY,
-        pulseRadius,
-        currentPulsePosition,
-        pulseStepCount,
-      );
-      ctx.beginPath();
-      ctx.arc(cursorPoint.x, cursorPoint.y, 6.6 * pointScale, 0, TAU);
-      ctx.strokeStyle = 'rgba(255,255,255,0.34)';
-      ctx.lineWidth = 0.95 * shellScale;
-      ctx.shadowBlur = 5 * glowMultiplier * pointScale;
-      ctx.shadowColor = 'rgba(255,255,255,0.2)';
-      ctx.stroke();
       ctx.restore();
     }
 
@@ -1512,27 +1471,7 @@ export default function RiffCycleCanvas({
           if (isReferenceBeatStart(currentStudy, index)) {
             return;
           }
-          const nodeX = point.x;
-          const nodeY = point.y;
-          const active = pulseLayerSteps[index] ?? true;
-          const nodeImpactStrength = active ? getSubdivisionImpactStrength(index) : 0;
-          const nodeRadius = (active ? 2.7 + nodeImpactStrength : 1.75) * shellScale;
-
-          ctx.save();
-          ctx.beginPath();
-          ctx.arc(nodeX, nodeY, nodeRadius, 0, TAU);
-          ctx.fillStyle = active
-            ? `rgba(${Math.round(127 + 63 * nodeImpactStrength)},${Math.round(215 + 23 * nodeImpactStrength)},255,${0.3 + nodeImpactStrength * 0.5})`
-            : 'rgba(255,255,255,0.07)';
-          ctx.strokeStyle = active
-            ? 'rgba(174,227,255,0.48)'
-            : 'rgba(255,255,255,0.12)';
-          ctx.lineWidth = (active ? 0.95 : 0.7) * shellScale;
-          ctx.shadowBlur = nodeImpactStrength * 6 * glowMultiplier * shellScale;
-          ctx.shadowColor = 'rgba(127,215,255,0.48)';
-          ctx.fill();
-          ctx.stroke();
-          ctx.restore();
+          drawRiffSubdivision(point, index, shellScale);
         });
       }
 
@@ -1822,6 +1761,19 @@ export default function RiffCycleCanvas({
     }
 
     if (innerClockVisible) {
+    // Use the same fractional hit times as playback, including unequal Morph groups.
+    const morphReleases = new Map<number, number>();
+    if (currentStudy.morph && currentStudy.playing && !showingPickup) {
+      const rate = getReferenceStepsPerSecond({
+        ...currentStudy.morph.reference, bpm: currentStudy.reference.bpm, clockScale: currentStudy.reference.clockScale,
+      });
+      const from = riffReferenceProgress - rate * REFERENCE_BEAT_FLASH_DURATION / 1000;
+      for (const hit of transformedRiffEvents(currentStudy, from, riffReferenceProgress)) {
+        if (!hit.accented) morphReleases.set(hit.index, getImpactRemaining(
+          (riffReferenceProgress - hit.time) * 1000 / rate, REFERENCE_BEAT_FLASH_DURATION,
+        ));
+      }
+    }
     riffPoints.forEach((point) => {
       const overlayState = currentStudy.overlay?.steps?.[point.index] ?? 'inherit';
       const overlaySoundAndImpact = Boolean(
@@ -1868,14 +1820,12 @@ export default function RiffCycleCanvas({
       if (currentStudy.morph && !point.accented) {
         ctx.save();
         const emphasis = isSelected || isHovered;
-        const intensity=getVoiceImpactIntensity(attackRemaining);
-        ctx.fillStyle=point.active ? 'rgba(210,220,235,0.65)' : 'rgba(210,220,235,0.2)';
-        ctx.shadowColor = activeRiffColor;
-        ctx.shadowBlur = point.active ? intensity * 18 * glowMultiplier : 0;
+        ctx.fillStyle = point.active ? 'rgba(210,220,235,0.65)' : 'rgba(210,220,235,0.2)';
         ctx.beginPath();
-        ctx.arc(point.x, point.y, (emphasis ? 4.5 : 3.2) * nodeScale + attackRemaining, 0, TAU);
+        ctx.arc(point.x, point.y, (emphasis ? 4.5 : 3.2) * nodeScale, 0, TAU);
         ctx.fill();
-        if(point.active && intensity>0){ctx.globalAlpha=intensity;ctx.fillStyle=activeRiffColor;ctx.beginPath();ctx.arc(point.x,point.y,(emphasis?4.5:3.2)*nodeScale+intensity,0,TAU);ctx.fill();ctx.globalAlpha=1;}
+        drawSubdivisionImpact(ctx, point.x, point.y, morphReleases.get(point.index) ?? 0,
+          activeRiffColor, glowMultiplier, nodeScale);
         if (emphasis) {
           ctx.strokeStyle = activeRiffColor;
           ctx.lineWidth = 1;
@@ -2224,28 +2174,48 @@ export default function RiffCycleCanvas({
       ctx.restore();
     }
 
-    if (!currentStudy.morph && !currentStudy.modulation) {
-    ctx.save();
-    ctx.strokeStyle = flashActive ? 'rgba(255,209,102,0.88)' : 'rgba(255,255,255,0.22)';
-    ctx.lineWidth = flashActive ? 2.5 : 1.15;
-    ctx.beginPath();
-    ctx.moveTo(metrics.circleCenterX, metrics.circleCenterY);
-    ctx.lineTo(referenceCursorPoint.x, referenceCursorPoint.y);
-    ctx.stroke();
-    ctx.restore();
+    if (!currentStudy.morph && !currentStudy.modulation && currentStudy.pulseLayerVisible) {
+      if (currentStudy.playing) {
+        const cursor = currentStudy.pulseLayerEnabled
+          ? getPulseLayerPoint(metrics.circleCenterX, metrics.circleCenterY, metrics.outerRadius, stepWithinBar, stepsPerBar)
+          : referenceCursorPoint;
+        ctx.save();
+        ctx.fillStyle = '#7FD7FF';
+        ctx.beginPath();
+        ctx.arc(cursor.x, cursor.y, 3 * pointScale, 0, TAU);
+        ctx.fill();
+        ctx.restore();
+      }
+    } else if (!currentStudy.morph && !currentStudy.modulation) {
+      ctx.save();
+      ctx.strokeStyle = flashActive ? 'rgba(255,209,102,0.88)' : 'rgba(255,255,255,0.22)';
+      ctx.lineWidth = flashActive ? 2.5 : 1.15;
+      ctx.beginPath();
+      ctx.moveTo(metrics.circleCenterX, metrics.circleCenterY);
+      ctx.lineTo(referenceCursorPoint.x, referenceCursorPoint.y);
+      ctx.stroke();
+      ctx.restore();
 
-    ctx.save();
-    ctx.fillStyle = flashActive ? 'rgba(255,209,102,0.95)' : 'rgba(255,255,255,0.88)';
-    ctx.shadowBlur = (flashActive ? 14 : 8) * glowMultiplier;
-    ctx.shadowColor = flashActive ? 'rgba(255,209,102,0.72)' : 'rgba(255,255,255,0.35)';
-    ctx.beginPath();
-    ctx.arc(referenceCursorPoint.x, referenceCursorPoint.y, flashActive ? 5.9 : 4.6, 0, TAU);
-    ctx.fill();
-    ctx.restore();
-
+      ctx.save();
+      ctx.fillStyle = flashActive ? 'rgba(255,209,102,0.95)' : 'rgba(255,255,255,0.88)';
+      ctx.shadowBlur = (flashActive ? 14 : 8) * glowMultiplier;
+      ctx.shadowColor = flashActive ? 'rgba(255,209,102,0.72)' : 'rgba(255,255,255,0.35)';
+      ctx.beginPath();
+      ctx.arc(referenceCursorPoint.x, referenceCursorPoint.y, flashActive ? 5.9 : 4.6, 0, TAU);
+      ctx.fill();
+      ctx.restore();
     }
 
-    if (innerClockMotionVisible) {
+    if (currentStudy.morph) {
+      if (currentStudy.playing && !showingPickup) {
+        ctx.save();
+        ctx.fillStyle = activeRiffColor;
+        ctx.beginPath();
+        ctx.arc(phraseCursorPoint.x, phraseCursorPoint.y, 3 * nodeScale, 0, TAU);
+        ctx.fill();
+        ctx.restore();
+      }
+    } else if (innerClockMotionVisible) {
       const denseClock = visibleRiff.stepCount > 60;
       const clockDetailScale = denseClock ? nodeScale : 1;
       const clockHeadRadius = denseClock ? 6.8 * 0.85 * nodeHeadScale : 4.8;

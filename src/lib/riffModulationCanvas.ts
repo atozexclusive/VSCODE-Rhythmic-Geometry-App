@@ -1,6 +1,6 @@
 import { getRiffGroupingArc } from './riffCycleLayout';
 import { transformationProgress } from './riffTransformTiming';
-import { drawVoiceImpactBloom, riffAttackDuration } from './riffImpact';
+import { drawSubdivisionImpact, drawVoiceImpactBloom, riffAttackDuration } from './riffImpact';
 import type { RiffCycleStudy } from './riffCycleStudy';
 import { getReferenceStepsPerSecond, getRiffPhrasePoints, getPhraseProgressAtReferenceProgress } from './riffCycleStudy';
 import { canConnectModulationGrids, riffPeriod, modulationBpm, modulationRelationship, modulationShapeLayout, modulationPlaybackStage, modulationRiffBloom, modulationSubdivisionBloom, modulationPulseBloom, modulationImpactIntensity, modulationBeatCaption, modulationSharedGridCaption, modulationNoteName } from './riffModulation';
@@ -49,18 +49,6 @@ export function drawRiffModulationGeometry(ctx: CanvasRenderingContext2D, study:
   const sourceRadius = outerRadius * layout.sourceRadius, newRadius = outerRadius * layout.newRadius;
   const point = (phase: number, radius: number) => ({ x: cx + Math.cos(phase * TAU - Math.PI / 2) * radius, y: cy + Math.sin(phase * TAU - Math.PI / 2) * radius });
   const dot = (phase: number, radius: number, size: number) => { const p = point(phase, radius); ctx.beginPath(); ctx.arc(p.x,p.y,size,0,TAU); ctx.fill(); };
-  const drawSubdivisionImpact = (phase:number,radius:number,remaining:number,color:string) => {
-    if (remaining<=0) return;
-    const intensity=modulationImpactIntensity(study, remaining), p=point(phase,radius);
-    ctx.save();
-    drawVoiceImpactBloom(ctx,p.x,p.y,remaining,.72,color, sequenced ? intensity : undefined);
-    ctx.globalAlpha=Math.min(1,.42+intensity*.58);
-    ctx.fillStyle=color; ctx.shadowColor=color;ctx.shadowBlur=(2+intensity*18)*glow;
-    dot(phase,radius,1.8+intensity*2.2);
-    ctx.shadowBlur=0;ctx.globalAlpha=intensity*.85;ctx.fillStyle='#f0f9ff';
-    dot(phase,radius,1+intensity);
-    ctx.restore();
-  };
   const stage = modulationPlaybackStage(study);
   const sourceLive = (stage === 'original' || stage === 'preview' || stage === 'established') && study.playing;
   const newLive = (stage === 'preview' || stage === 'implied' || stage === 'adopted') && study.playing;
@@ -86,7 +74,9 @@ export function drawRiffModulationGeometry(ctx: CanvasRenderingContext2D, study:
     const remaining = animate || clockBased ? modulationSubdivisionBloom(study, absoluteProgress, phase) : 0;
     if (remaining > 0) {
       for (const radius of stage === 'preview' ? [sourceRadius, newRadius] : [(m.adopted || m.implied) ? newRadius : sourceRadius]) {
-        drawSubdivisionImpact(phase,radius,remaining,radius === newRadius ? newColor : sourceColor);
+        const p = point(phase, radius);
+        drawSubdivisionImpact(ctx, p.x, p.y, remaining, radius === newRadius ? newColor : sourceColor,
+          glow, 1, modulationImpactIntensity(study, remaining));
       }
     }
   }

@@ -1379,6 +1379,7 @@ export function getResetBarCount(riff: RiffPhrase): number | null {
 }
 
 export function getEffectiveResetBarCount(study: RiffCycleStudy): number | null {
+  if (study.morph) return null;
   if (study.riffSequenceEnabled) {
     if (study.riffSequenceBarsMode === 'per-cell' && study.riffSequenceRestartBars != null) {
       return normalizeBars(study.riffSequenceRestartBars);

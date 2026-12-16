@@ -2,7 +2,7 @@ import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {type RiffCycleStudy,createRiffCycleStudy,getResetStepCount,getRiffStepIndexAtReferenceStep,getReferenceStepsPerSecond,getPhraseProgressAtReferenceProgress} from '../src/lib/riffCycleStudy.ts';
 import {chooseModulationSpan,adoptModulation,reverseModulation,nextModulationBpm,exitModulation,modulationClickEvents,modulationRelationship,fitModulationRiff,keepModulationRiffTiming,resetModulation,modulationBeatCaption,currentModulationGrid,currentModulationStepCount,chooseModulationSteps,modulationNoteName,modulationNoteEquation,modulationSharedGridCaption,normalizeModulationBeat} from '../src/lib/riffModulation.ts';
-import {startRiffMorph,setRiffMorphLevel,riffMorphEvents} from '../src/lib/riffMorph.ts';
+import {startRiffMorph,stopRiffMorph,setRiffMorphLevel,riffMorphEvents} from '../src/lib/riffMorph.ts';
 import {transformationProgress,transformedRiffEvents} from '../src/lib/riffTransformTiming.ts';
 
 function base(): RiffCycleStudy {
@@ -85,12 +85,17 @@ test('fractional bar boundaries restart the riff exactly instead of waiting for 
   assert.deepEqual(modulationClickEvents(adopted,2.1,2.3).map(e=>e.time),[2.25]);
 });
 
-test('Morph follows the same bar reset while Free keeps crossing riff loop boundaries',()=>{
+test('Morph completes its cycle across a bar and restores Riff restart on exit',()=>{
   const s=base();s.riff.resetMode='per-bar';
   const morph=setRiffMorphLevel(startRiffMorph(s),1);
-  assert.equal(getResetStepCount(morph),16);
-  assert.equal(getRiffStepIndexAtReferenceStep(morph,16),0);
-  assert.deepEqual(riffMorphEvents(morph,15.99,16.01).map(e=>[e.time,e.index]),[[16,0]]);
+  assert.equal(getResetStepCount(morph),null);
+  assert.equal(getRiffStepIndexAtReferenceStep(morph,16),3);
+  assert.deepEqual(riffMorphEvents(morph,15.99,16.01).map(e=>[e.time,e.index]),[[16,3]]);
+  assert.equal(getPhraseProgressAtReferenceProgress(morph,21),0);
+  assert.equal(getResetStepCount(stopRiffMorph(morph)),16);
+});
+
+test('Free modulation keeps crossing riff loop boundaries',()=>{
   const free=adoptModulation(chooseModulationSpan(base(),0,3));
   assert.equal(getResetStepCount(free),null);
   assert.deepEqual(modulationClickEvents(free,5.9,9.1).map(e=>e.time),[6,9]);

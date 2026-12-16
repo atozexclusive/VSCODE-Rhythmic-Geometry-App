@@ -45,3 +45,26 @@ export function drawVoiceImpactBloom(
   ctx.restore();
 }
 
+
+/** Shared marker animation for Modulate's grid and Morph's unaccented hits. */
+export function drawSubdivisionImpact(
+  ctx: CanvasRenderingContext2D, x: number, y: number, remaining: number,
+  color: string, glow: number, scale = 1, intensity = getVoiceImpactIntensity(remaining),
+) {
+  if (remaining <= 0) return;
+  ctx.save();
+  drawVoiceImpactBloom(ctx, x, y, remaining, 0.72 * scale, color, intensity);
+  ctx.globalAlpha = Math.min(1, 0.42 + intensity * 0.58);
+  ctx.fillStyle = ctx.shadowColor = color;
+  ctx.shadowBlur = (2 + intensity * 18) * glow * scale;
+  ctx.beginPath();
+  ctx.arc(x, y, (1.8 + intensity * 2.2) * scale, 0, TAU);
+  ctx.fill();
+  ctx.shadowBlur = 0;
+  ctx.globalAlpha = intensity * 0.85;
+  ctx.fillStyle = '#f0f9ff';
+  ctx.beginPath();
+  ctx.arc(x, y, (1 + intensity) * scale, 0, TAU);
+  ctx.fill();
+  ctx.restore();
+}

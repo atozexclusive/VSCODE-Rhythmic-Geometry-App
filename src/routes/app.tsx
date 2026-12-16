@@ -16044,7 +16044,10 @@ function OrbitalPolymeter() {
                       { label: 'Grouping', icon: <CircleDot size={13} />, active: Boolean(riffCycleStudy.showPhraseGroupings), action: handleToggleRiffPhraseGroupings },
                       ...(riffCycleStudy.modulation && canConnectModulationGrids(riffCycleStudy) ? [{label:'Connect grids',icon:<Grid3X3 size={13} />,active:Boolean(riffCycleStudy.modulation.connectGrids) && canConnectModulationGrids(riffCycleStudy),action:()=>setRiffCycleStudy(current=>current.modulation && canConnectModulationGrids(current) ? {...current,modulation:{...current.modulation,connectGrids:!current.modulation.connectGrids}} : current),unavailable:!canConnectModulationGrids(riffCycleStudy)}] : []),
                       { label: 'Subdivisions', icon: <Grid3X3 size={13} />, active: Boolean(riffCycleStudy.pulseLayerVisible) && !riffSubdivisionsLocked, action: handleToggleRiffPulseLayer, locked: riffSubdivisionsLocked },
-                    ].filter(item => !riffCycleStudy.modulation || item.label !== 'Contour').map((item) => (
+                    ].filter(item =>
+                      (!riffCycleStudy.modulation || item.label !== 'Contour') &&
+                      (!riffCycleStudy.morph || item.label !== 'Subdivisions')
+                    ).map((item) => (
                       <Fragment key={item.label}>{item.label === 'Fill' ? <h3 className="col-span-2 mb-0.5 text-[9px] font-mono font-medium uppercase tracking-[0.14em] text-white/40">Visuals</h3> : item.label === 'Numbers' ? <h3 className="col-span-2 mb-0.5 text-[9px] font-mono font-medium uppercase tracking-[0.14em] text-white/40">Timing</h3> : null}<button type="button" aria-pressed={item.active} disabled={'unavailable' in item && item.unavailable} title={'unavailable' in item && item.unavailable ? 'Available when whole riff loops fit the shared tactus cycle' : undefined} aria-label={item.locked ? 'Unlock Subdivisions with Pro' : item.label}
                         className="flex min-w-0 items-center gap-2 border px-2.5 py-2"
                         style={{ color: item.active ? '#B5DCEF' : 'rgba(255,255,255,.55)', background: item.active ? 'rgba(127,215,255,.09)' : 'rgba(255,255,255,.025)', borderColor: item.active ? 'rgba(127,215,255,.18)' : 'rgba(255,255,255,.045)' }}
@@ -16054,7 +16057,7 @@ function OrbitalPolymeter() {
                       </button></Fragment>
                     ))}
 
-                    {!riffCycleStudy.modulation && riffCycleStudy.pulseLayerVisible && !riffSubdivisionsLocked ? (
+                    {!riffCycleStudy.morph && !riffCycleStudy.modulation && riffCycleStudy.pulseLayerVisible && !riffSubdivisionsLocked ? (
                       <div className="col-span-2 mt-0.5 grid grid-cols-2 gap-1 rounded-lg border border-sky-300/10 bg-sky-300/[.025] p-1.5" role="group" aria-label="Subdivision placement">
                         <p className="col-span-2 px-1 text-[8px] leading-tight text-white/45">Subdivision placement</p>
                         {(['geometry', 'circle'] as const).map((placement) => {
