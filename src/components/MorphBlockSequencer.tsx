@@ -1,40 +1,154 @@
+import { useEffect, type CSSProperties, useRef, useState, type ComponentType } from 'react';
+import { ArrowDown, ArrowUp, ChevronDown, GripVertical, Layers, Minus, Play, Plus, Square, Trash2 } from 'lucide-react';
+import type { RiffCycleStudy } from '../lib/riffCycleStudy';
+import { applyMorphBlock, morphGroupCounts } from '../lib/riffMorph';
+import { arrangeMorph, cellAction, cellNotes, morphCells, morphPreset, morphPresets, validGroups, type MorphCell } from '../lib/morphCells';
 import { morphSequenceDuration } from '../lib/morphSequence';
-import {useState,type CSSProperties} from 'react';
-import {Plus, Trash2, Layers, Play, Square, ArrowLeft, ArrowRight} from 'lucide-react';
-import type {RiffCycleStudy} from '../lib/riffCycleStudy';
-import {applyMorphBlock,morphGroupCounts,type MorphBlock,type MorphBlockEntry} from '../lib/riffMorph';
+import SequenceSave, { type SequenceLibrary } from './SequenceSave';
 import './MorphBlockSequencer.css';
-const colors=['#ffd166','#7dd3fc','#b6a0ff','#72f1b8','#ff88c2','#ffa66b'];
-export default function MorphBlockSequencer({study,onChange}:{study:RiffCycleStudy;onChange:(study:RiffCycleStudy)=>void}){
- const [selected,setSelected]=useState('A');
- const m=study.morph;
- if(!m)return null;
- const a=m.auto;
- const blocks:MorphBlock[]=a?.blocks ?? [{id:'A',groups:morphGroupCounts(study)}];
- const order:MorphBlockEntry[]=a?.order ?? [{blockId:'A',repeats:1}];
- const current=blocks.find(b=>b.id===selected) ?? blocks[0];
- const selectedIndex=blocks.indexOf(current);
- const update=(nextBlocks=blocks,nextOrder=order,enabled=a?.enabled ?? false)=>onChange({...study,morph:{...m,auto:{min:0,max:2,loops:1,...a,blocks:nextBlocks,order:nextOrder,enabled}}});
- const editGroup=(index:number,value:number)=>{
-  if(!Number.isInteger(value)||value<1)return;
-  const groups=current.groups.map((n,i)=>i===index?value:n);
-  const total=groups.reduce((x,y)=>x+y,0);if(total<3||total>96)return;
-  update(blocks.map(b=>b.id===current.id?{...b,groups}:b),order,false);
- };
- return <details className="morph-block-sequence">
-  <summary><Layers size={13}/><span>Cell sequencer</span><small>{a?.enabled?'On':`${blocks.length} cell${blocks.length===1?'':'s'}`}</small></summary>
-  <div className="morph-block-content">
-   <div className="morph-block-heading"><span>Cells</span><button type="button" disabled={blocks.length>=6} onClick={()=>{const id='ABCDEF'.split('').find(id=>!blocks.some(b=>b.id===id))!;update([...blocks,{id,groups:[...current.groups]}],order,false);setSelected(id);}}><Plus size={11}/>New cell</button></div>
-   <div className="morph-block-library">{blocks.map((block,index)=><button type="button" key={block.id} aria-pressed={block.id===current.id} aria-label={`Edit cell ${block.id}, grouping ${block.groups.join('-')}`} style={{'--block-color':colors[index]} as CSSProperties} onClick={()=>setSelected(block.id)}><b>{block.id}</b><span>{block.groups.join(' – ')}</span><small>{block.groups.reduce((x,y)=>x+y,0)} notes</small></button>)}</div>
-   <div className="morph-block-edit" style={{'--block-color':colors[selectedIndex]} as CSSProperties}>
-    <div className="morph-block-heading"><span>Cell {current.id}</span><button type="button" onClick={()=>{const next=applyMorphBlock(study,current.groups);onChange({...next,morph:{...next.morph!,auto:{min:0,max:2,loops:1,...a,blocks,order,enabled:false}}});}}>Audition</button>{blocks.length>1?<button type="button" aria-label={`Delete cell ${current.id}`} onClick={()=>{const next=blocks.filter(b=>b.id!==current.id);const entries=order.filter(e=>e.blockId!==current.id);update(next,entries.length?entries:[{blockId:next[0].id,repeats:1}],false);setSelected(next[0].id);}}><Trash2 size={11}/></button>:null}</div>
-    <button type="button" className="morph-block-append" onClick={()=>update(blocks.map(b=>b.id===current.id?{...b,groups:morphGroupCounts(study)}:b),order,false)}>Save current grouping to {current.id}</button>
-    <div className="morph-block-groups">{current.groups.map((n,index)=><label key={index}>Group {index+1}<input type="number" min="1" max="94" value={n} aria-label={`Block ${current.id} group ${index+1}`} onChange={e=>editGroup(index,Number(e.target.value))}/></label>)}</div>
-   </div>
-   <div className="morph-block-heading"><span>Arrange cells</span><button type="button" aria-pressed={Boolean(a?.enabled)} onClick={()=>update(blocks,order,!a?.enabled)}>{a?.enabled?<Square size={11}/>:<Play size={11}/>} {a?.enabled?'Stop sequence':'Enable sequence'}</button></div>
-   <div className="morph-block-order">{order.map((entry,index)=>{const color=colors[Math.max(0,blocks.findIndex(b=>b.id===entry.blockId))];return <div key={index} className="morph-block-slot" data-active={a?.enabled && a.activeEntry===index} style={{'--block-color':color} as CSSProperties}><button type="button" aria-label={`Move position ${index+1} earlier`} disabled={index===0} onClick={()=>{const next=[...order];[next[index-1],next[index]]=[next[index],next[index-1]];update(blocks,next,false);}}><ArrowLeft size={12}/></button><select aria-label={`Sequence position ${index+1} block`} value={entry.blockId} onChange={e=>update(blocks,order.map((x,i)=>i===index?{...x,blockId:e.target.value}:x),false)}>{blocks.map(b=><option key={b.id} value={b.id}>{b.id}</option>)}</select><label>×<input type="number" min="1" max="16" aria-label={`Sequence position ${index+1} repeats`} value={entry.repeats} onChange={e=>{const repeats=Number(e.target.value);if(Number.isInteger(repeats)&&repeats>=1&&repeats<=16)update(blocks,order.map((x,i)=>i===index?{...x,repeats}:x),false);}}/></label><button type="button" aria-label={`Move position ${index+1} later`} disabled={index===order.length-1} onClick={()=>{const next=[...order];[next[index+1],next[index]]=[next[index],next[index+1]];update(blocks,next,false);}}><ArrowRight size={12}/></button><button type="button" disabled={order.length<=1} aria-label={`Remove sequence position ${index+1}`} onClick={()=>update(blocks,order.filter((_,i)=>i!==index),false)}>×</button></div>})}</div>
-   <button type="button" className="morph-block-append" disabled={order.length>=16} onClick={()=>update(blocks,[...order,{blockId:current.id,repeats:1}],false)}><Plus size={11}/> Add {current.id} to sequence</button>
-   <p>{a?.enabled ? `Full sequence export · ${Number(morphSequenceDuration(study).toFixed(2))} seconds. ` : null}Build cells, then arrange them above. Each repeat is one riff loop. Cells change on loop boundaries; accent timing stays fixed. Press Play to hear it. Export records the full arrangement when enabled.</p>
-  </div>
- </details>;
+
+export default function MorphBlockSequencer({study,onChange,library,restart,glyph:Glyph,fills}: {
+  fills:Set<HTMLElement>;
+  study: RiffCycleStudy; onChange: (study:RiffCycleStudy)=>void; library:SequenceLibrary;
+  restart:()=>void; glyph:ComponentType<{groups:readonly number[]}>;
+}) {
+  const [editing,setEditing] = useState<number|null>(null);
+  const [adding,setAdding] = useState(false);
+  const [drop,setDrop] = useState<number|null>(null);
+  const list = useRef<HTMLOListElement>(null);
+  const fill = useRef<HTMLSpanElement>(null);
+  const m = study.morph;
+  const active = study.playing ? m?.auto?.auditionEntry ?? (m?.auto?.enabled ? m.auto.activeEntry : undefined) : undefined;
+  useEffect(() => {
+    const node = fill.current;
+    if (!node) return;
+    fills.add(node);
+    return () => { fills.delete(node); };
+  }, [active,fills]);
+  if (!m) return null;
+  const rows = morphCells(study);
+  const enabled = Boolean(m.auto?.enabled && m.auto.order?.length);
+  const running = study.playing && (enabled || m.auto?.auditionEntry !== undefined);
+
+  const notes = rows.map(row => cellNotes(row.groups));
+  const cycles = rows.reduce((n,row) => n + row.repeats,0);
+  const duration = morphSequenceDuration(arrangeMorph(study,rows,true));
+  const last = rows[rows.length-1].groups;
+  const choices = [
+    {name:'Expand',groups:last.map(n=>n+1)}, {name:'Contract',groups:last.map(n=>n-1)},
+    {name:'Repeat',groups:last}, {name:'Custom',groups:morphGroupCounts(study)}, {name:'Original',groups:m.groups},
+  ];
+  function edit(next:MorphCell[],index:number|null=null) {
+    setAdding(false);
+    setEditing(index);
+    onChange({...arrangeMorph(study,next,enabled),playing:false});
+  }
+  function move(from:number,to:number) {
+    const copy = [...rows];
+    copy.splice(to,0,...copy.splice(from,1));
+    edit(copy);
+  }
+  function play(index?:number) {
+    setAdding(false);
+    setEditing(null);
+    const arranged = arrangeMorph(study,rows,index === undefined || enabled);
+    const next = index === undefined ? arranged : applyMorphBlock(arranged,rows[index].groups);
+    restart();
+    onChange({...next,playing:true,morph:{...next.morph!,auto:{...next.morph!.auto!,auditionEntry:index}}});
+  }
+  return <details className="morph-block-sequence">
+    <summary><Layers size={14}/>Cell sequencer<small>{rows.length} {rows.length===1?'cell':'cells'} · {enabled?'On':'Off'}</small><ChevronDown size={13}/></summary>
+    <section style={{'--cell-color':study.riff.color} as CSSProperties} className="transition-seq morph-cells" aria-label="Morph sequencer">
+      <div className="ts-bar">
+        <div>
+          <div className="ts-journey">{notes.map((n,i)=><span key={i}>{i>0 && <i>→</i>}<strong aria-current={i===active?'step':undefined}>{n}</strong></span>)}<small>notes</small></div>
+          <small>{cycles} {cycles===1?'cycle':'cycles'} · {Number(duration.toFixed(1))}s</small>
+        </div>
+        {running ?
+          <button type="button" onClick={()=>{restart();onChange({...study,playing:false});}}><Square size={12}/>Stop</button> :
+          <button type="button" className="ts-play" aria-label="Play Morph sequence" onClick={()=>play()}><Play size={13}/>Play</button>}
+      </div>
+      <SequenceSave library={library} suggestion={'Morph · '+notes.join(' → ')}/>
+      <div className="ts-presets" role="group" aria-label="Morph presets">
+        {morphPresets.map(name=>{
+          const preset = morphPreset(m.groups,name);
+          const match = preset.length===rows.length && rows.every((row,i)=>row.groups.join()===preset[i].groups.join());
+          return <button type="button" key={name} disabled={name!=='Custom' && preset.length===1}
+            aria-pressed={match} onClick={()=>edit(preset,name==='Custom'?0:null)}>{name}</button>;
+        })}
+      </div>
+      <ol ref={list}>
+        {rows.map(({groups,repeats},i)=>{
+          const letter = String.fromCharCode(65+i);
+          const open = editing===i;
+          const action = cellAction(groups,rows[i-1]?.groups ?? m.groups,m.groups);
+          const patch = (fields:Partial<MorphCell>)=>edit(rows.map((row,j)=>j===i?{...row,...fields}:row),editing);
+          return <li key={i} aria-current={i===active?'step':undefined} data-drop={drop===i} data-open={open}>
+            <div className="mc-row">
+              {i===active && <span ref={fill} aria-hidden="true" className="mc-fill"/>}
+              <button type="button" className="mc-group" aria-label={'Edit cell '+letter+', '+groups.join(' – ')+', '+repeats+' cycles'} aria-expanded={open}
+                onClick={()=>{setEditing(open?null:i);setAdding(false);}}>
+                <Glyph groups={groups}/>
+                <span className="mc-copy">
+                  <span className="mc-numbers">{groups.map((n,j)=>
+                    <span key={j} data-changed={i>0 && rows[i-1].groups[j]!==n}>{n}</span>)}</span>
+                  <small>{letter} · {action}</small>
+                </span>
+                <span className="mc-repeats">{repeats}×</span>
+                <ChevronDown size={12} aria-hidden/>
+              </button>
+              <button type="button" className="mc-audition" aria-label={'Audition cell '+letter} onClick={()=>play(i)}><Play size={14}/></button>
+            </div>
+            {open && <div className="mc-edit">
+              <div className="mc-tools">
+              <button type="button" className="ts-grip" aria-label={'Reorder cell '+letter}
+                onPointerDown={e=>e.currentTarget.setPointerCapture(e.pointerId)}
+                onPointerMove={e=>{
+                  if(!e.currentTarget.hasPointerCapture(e.pointerId) || !list.current)return;
+                  const j=Array.from(list.current.children).findIndex(item=>{
+                    const bounds=item.getBoundingClientRect();
+                    return bounds.top<=e.clientY && bounds.bottom>e.clientY;
+                  });
+                  setDrop(j<0 || j===i?null:j);
+                }}
+                onPointerCancel={()=>setDrop(null)}
+                onPointerUp={()=>{if(drop!==null)move(i,drop);setDrop(null);}}
+                title="Drag to reorder"><GripVertical size={15}/></button>
+                <span>Cycles</span>
+              <div className="ts-count">
+                <button type="button" disabled={repeats<=1} aria-label={letter+' fewer cycles'} onClick={()=>patch({repeats:repeats-1})}><Minus size={12}/></button>
+                <span>{repeats}</span>
+                <button type="button" disabled={repeats>=16} aria-label={letter+' more cycles'} onClick={()=>patch({repeats:repeats+1})}><Plus size={12}/></button>
+              </div>
+              </div>
+              <div className="mc-groups">{groups.map((value,j)=><label key={j}>Group {j+1}
+                <input type="number" min={1} max={96} value={value} onFocus={e=>e.target.select()}
+                  onChange={e=>{
+                    const next=groups.map((n,k)=>j===k?Number(e.target.value):n);
+                    if(validGroups(next))patch({groups:next});
+                  }}/>
+              </label>)}</div>
+              <div className="ts-bar">
+                <button type="button" onClick={()=>patch({groups:morphGroupCounts(study)})}>Use current</button>
+                <button type="button" disabled={!i} aria-label="Move up" onClick={()=>move(i,i-1)}><ArrowUp size={13}/></button>
+                <button type="button" disabled={i===rows.length-1} aria-label="Move down" onClick={()=>move(i,i+1)}><ArrowDown size={13}/></button>
+                <button type="button" disabled={rows.length===1} aria-label="Delete cell" onClick={()=>edit(rows.filter((_,j)=>j!==i))}><Trash2 size={13}/></button>
+              </div>
+            </div>}
+          </li>;
+        })}
+      </ol>
+      <div className="ts-bar">
+        <button type="button" disabled={rows.length>=16} aria-expanded={adding} onClick={()=>setAdding(!adding)}><Plus size={13}/>New cell</button>
+        <button type="button" role="switch" aria-label="Enable Morph sequence" aria-checked={enabled}
+          onClick={()=>{restart();onChange({...arrangeMorph(study,rows,!enabled),playing:!enabled && study.playing});}}>
+          Sequence {enabled?'on':'off'}<span className="ts-switch"/>
+        </button>
+      </div>
+      {adding && <div className="ts-choices">{choices.map(({name,groups})=>
+        <button type="button" key={name} disabled={!validGroups(groups)}
+          onClick={()=>edit([...rows,{groups:[...groups],repeats:2}],name==='Custom'?rows.length:null)}>{name}</button>)}</div>}
+      <small>{enabled?'Export full sequence':'Export selected clip'} · Each cycle keeps the original accent timing.</small>
+    </section>
+  </details>;
 }

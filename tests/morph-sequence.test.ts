@@ -22,3 +22,35 @@ test('export covers one arrangement without duplicate boundary hits or bar reset
 test('disabled sequencer keeps the selected clip duration behavior',()=>{
  assert.equal(morphSequenceDuration({...sequence,morph:{...sequence.morph,auto:{...sequence.morph.auto,enabled:false}}}),0);
 });
+
+import { arrangeMorph, morphCells, morphPreset, cellNotes } from '../src/lib/morphCells.ts';
+
+test('Pendulum preserves the anchor clock through a saved full-length export', () => {
+  const rows = morphPreset(base.morph!.groups, 'Pendulum');
+  const saved = JSON.parse(JSON.stringify(arrangeMorph(base, rows, true)));
+  assert.deepEqual(morphCells(saved), rows);
+  assert.deepEqual(rows.map(r => cellNotes(r.groups)), [10,13,16,13,10]);
+  assert.equal(morphSequenceDuration(saved),12.5);
+  const events = morphSequenceEvents(saved,100);
+  assert.equal(events.length,124);
+  assert.deepEqual(events.filter(e=>e.accented).map(e=>e.time),
+    Array.from({length:10},(_,i)=>[10*i,10*i+3,10*i+6]).flat());
+});
+
+test('repeated legacy cells become independently editable rows', () => {
+  const old = {...sequence,morph:{...sequence.morph,auto:{...sequence.morph.auto,
+    order:[...sequence.morph.auto.order,{blockId:'A',repeats:3}]}}};
+  const rows = morphCells(old);
+  rows[2].groups[0]++;
+  assert.equal(rows[0].groups[0],3);
+  assert.equal(old.morph.auto.blocks[0].groups[0],3);
+  const edited = arrangeMorph(old,rows,true);
+  assert.deepEqual(morphCells(edited),rows);
+  assert.equal(morphSequenceStudyAt(edited,30).riff.stepCount,11);
+});
+
+test('presets stop at group and note limits', () => {
+  assert.deepEqual(morphPreset([2,2,3],'Pendulum').map(r=>cellNotes(r.groups)),[7,10,13,10,7]);
+  assert.deepEqual(morphPreset([2,2,3],'Contract').map(r=>cellNotes(r.groups)),[7,4]);
+  assert.equal(morphPreset([48,48],'Expand').length,1);
+});

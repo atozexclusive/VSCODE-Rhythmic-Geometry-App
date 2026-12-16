@@ -12,7 +12,7 @@ export interface RiffMorphState {
   level: number;
   subdivisionsEnabled?: boolean;
   groupOffsets?: number[];
-  auto?: { enabled: boolean; min: number; max: number; loops: number; sequence?: number[]; blocks?: MorphBlock[]; order?: MorphBlockEntry[]; activeEntry?: number };
+  auto?: { enabled: boolean; min: number; max: number; loops: number; sequence?: number[]; blocks?: MorphBlock[]; order?: MorphBlockEntry[]; activeEntry?: number; auditionEntry?: number };
 }
 
 export function startRiffMorph(study: RiffCycleStudy): RiffCycleStudy {

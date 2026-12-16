@@ -1,3 +1,4 @@
+import type { SequenceLibrary } from './SequenceSave';
 import MorphBlockSequencer from './MorphBlockSequencer';
 import StepCountControl from './StepCountControl';
 import { ChevronDown, RotateCcw, Power, CircleHelp } from 'lucide-react';
@@ -7,7 +8,9 @@ import InstrumentActionButton from './InstrumentActionButton';
 import './RiffMorphControls.css';
 import { DropdownMenu, DropdownMenuTrigger, DropdownMenuContent, DropdownMenuItem } from './ui/dropdown-menu';
 
-export default function RiffMorphControls({ study, onChange, onOpenGuide }: {
+export default function RiffMorphControls({ study, onChange, onOpenGuide, library, restart, fills }: {
+  fills: Set<HTMLElement>;
+  library: SequenceLibrary; restart: () => void;
   study: RiffCycleStudy; onChange: (study: RiffCycleStudy) => void;
   onOpenGuide?: () => void;
 }) {
@@ -64,7 +67,7 @@ export default function RiffMorphControls({ study, onChange, onOpenGuide }: {
       {locked ? <p className="text-[10px] text-white/40">Use a single riff with Ending and Overlay off.</p> : null}
     </div>}
 
-    {morph ? <MorphBlockSequencer study={study} onChange={onChange} /> : null}
+    {morph ? <MorphBlockSequencer fills={fills} glyph={MorphGroupingGlyph} library={library} restart={restart} study={study} onChange={onChange} /> : null}
 
     {morph ? <details className={foldClass}>
       <summary className="cursor-pointer px-3 py-2.5 text-[10px] text-white/65">Step editor <span className="float-right text-white/35">{study.riff.stepCount} steps</span></summary>

@@ -35,7 +35,7 @@ export const MODULATION_GUIDE = [
   {
     target: 'riff-mode-canvas', title: 'Welcome to Modulation',
     text: 'Metric modulation lets a duration inside your rhythm become the new pulse. You hear the relationship first, then choose whether to adopt it.',
-    notice: 'Play transition performs the whole path: Original → Both pulses → New pulse → Fitted riff. Or explore each stage yourself below.',
+    notice: 'Open the Transition sequencer to arrange the pulses, switch subdivisions on or off, and choose how many full cycles each stage plays.',
   },
   {
     target: 'modulation-grouping', title: '1. Choose the notes that become a pulse',

@@ -1,6 +1,7 @@
 import type { ModulationTransitionPlan } from '../lib/modulationSequenceExport';
 import { randomizeRiffMode, modeRandomTitles } from '../lib/riffModeRandom';
 import { useMorphAutomation } from '../hooks/useMorphAutomation';
+import { arrangeMorph, morphCells } from '../lib/morphCells';
 import { setMorphGroupCount, stopRiffMorph } from '../lib/riffMorph';
 import RiffModulationControls from '../components/RiffModulationControls';
 import ModulationCanvasActions from '../components/ModulationCanvasActions';
@@ -2353,6 +2354,8 @@ interface SavedPolyrhythmScene {
 }
 
 interface SavedRiffCycleScene {
+  morphSequence?: boolean;
+  modulationSequence?: { enabled: boolean };
   folderId?: string | null;
   deletedAt?: string;
   id: string;
@@ -9463,7 +9466,7 @@ function OrbitalPolymeter() {
   }, [effectivePlan, polyrhythmStudy.showContour, polyrhythmStudy.ensembleView, polyrhythmStudy.barMarkerSoundEnabled, polyrhythmStudy.barMarkerVisualEnabled, polyrhythmStudy.playing, polyrhythmStudy.showInactiveSteps, polyrhythmStudy.showStepLabels, polyrhythmStudy.showInnerNumbers]);
 
   const pendingModulationLesson = useRef(false);
-  const modulationExportPlan = useRef<(() => ModulationTransitionPlan | null) | null>(null);
+  const modulationExportPlan = useRef<(() => ModulationTransitionPlan | 'invalid' | null) | null>(null);
   const playModulationLesson = useRef<(() => void) | null>(null);
   const handleLoadRiffCyclePreset = useCallback((presetId: string) => {
     const preset = RIFF_CYCLE_PRESETS.find((entry) => entry.id === presetId);
@@ -11240,6 +11243,10 @@ function OrbitalPolymeter() {
       }
 
       const transitionPlan = modulationExportPlan.current?.() ?? null;
+      if (transitionPlan === 'invalid') {
+        toast.error('Check the tempo of each modulation before exporting the sequence.');
+        return;
+      }
       const originalStudy = riffCycleStudy;
       const originalProgress = riffCyclePlaybackStateRef.current.referenceProgress;
       try {
@@ -11600,19 +11607,21 @@ function OrbitalPolymeter() {
   };
 
 
-  const handleSaveRiffCycleScene = useCallback(() => {
+  const saveRiffScene = useCallback((sequence?: { name: string; study: RiffCycleStudy; enabled: boolean; updateId?: string }) => {
     if (!canUseProFeature(effectivePlan, 'save-scenes')) {
       showProPrompt('save-scenes');
       return;
     }
     const now = new Date().toISOString();
+    const id = sequence ? sequence.updateId : activeRiffCycleSavedSceneId;
     const existingScene =
-      activeRiffCycleSavedSceneId != null
-        ? savedRiffCycleScenes.find((scene) => scene.id === activeRiffCycleSavedSceneId) ?? null
+      id != null
+        ? savedRiffCycleScenes.find((scene) => scene.id === id && !scene.deletedAt) ?? null
         : null;
     const activePreset =
       RIFF_CYCLE_PRESETS.find((preset) => preset.id === activeRiffCyclePresetId) ?? null;
     const sceneName =
+      sequence?.name ??
       existingScene?.name ??
       activePreset?.name ??
       riffCycleStudy.name ??
@@ -11621,10 +11630,13 @@ function OrbitalPolymeter() {
       id: existingScene?.id ?? globalThis.crypto?.randomUUID?.() ?? `riff-scene-${Date.now()}`,
       name: sceneName,
       folderId: existingScene?.folderId ?? null,
-      description: riffCycleStudy.description || activePreset?.description || 'Saved Riff Cycle study.',
+      morphSequence: sequence ? Boolean(sequence.study.morph && !sequence.study.modulation) : existingScene?.morphSequence,
+      modulationSequence: sequence ? (sequence.study.modulation ? { enabled: sequence.enabled } : undefined) : existingScene?.modulationSequence,
+      description: sequence ? (sequence.study.modulation ? "Saved modulation sequence." : "Saved Morph sequence.") : riffCycleStudy.description || activePreset?.description || 'Saved Riff Cycle study.',
       updatedAt: now,
       study: {
-        ...cloneRiffCycleStudy(riffCycleStudy),
+        ...cloneRiffCycleStudy(sequence?.study ?? riffCycleStudy),
+        ...(sequence && { name: sequence.name }),
         playing: false,
       },
     };
@@ -11637,8 +11649,10 @@ function OrbitalPolymeter() {
       console.error(error);
       toast.error('Riff saved on this browser, but account sync failed.');
     });
-    toast.success('Riff scene saved to Saved.');
+    toast.success(sequence ? (sequence.study.modulation ? 'Modulation sequence saved.' : 'Morph sequence saved.') : 'Riff scene saved to Saved.');
+    return true;
   }, [activeRiffCyclePresetId, activeRiffCycleSavedSceneId, effectivePlan, persistRiffCycleSceneToAccount, riffCycleStudy, savedRiffCycleScenes]);
+  const handleSaveRiffCycleScene = useCallback(() => { saveRiffScene(); }, [saveRiffScene]);
   const handleImportRiffCycleScene = useCallback(
     async (file: File) => {
       if (!canUseProFeature(effectivePlan, 'save-scenes')) {
@@ -15711,13 +15725,41 @@ function OrbitalPolymeter() {
       </div>
       <RiffRestartSliderControl study={riffCycleStudy} onUpdateRiff={handleUpdateRiffPhrase} onSetSequenceRestartBars={handleSetRiffSequenceBars} compact />
     </div>;
-  useMorphAutomation(riffCycleStudy,appSurface==='riff-cycle-study' && !recordingVideo,riffCyclePlaybackStateRef,setRiffCycleStudy);
+  const morphProgressFills = useMorphAutomation(riffCycleStudy,appSurface==='riff-cycle-study' && !recordingVideo,riffCyclePlaybackStateRef,setRiffCycleStudy);
   const modulationTransition = useModulationTransition(riffCycleStudy, appSurface === 'riff-cycle-study' && Boolean(riffCycleStudy.modulation),
     riffCyclePlaybackStateRef, setRiffCycleStudy, () => { resumeRiffCycleAudio(); setRiffCycleRestartToken(value => value + 1); }, recordingVideo);
   modulationExportPlan.current = modulationTransition.getExportPlan;
-  playModulationLesson.current = () => modulationTransition.play(riffCycleStudy.modulation?.riffGrid?.subdivision ?? 16);
-  const riffMorphEditor = <RiffMorphControls study={riffCycleStudy} onChange={handleRiffMorphChange} onOpenGuide={() => openStartGuide('morph')} />;
-  const riffModulationEditor = <RiffModulationControls study={riffCycleStudy} transition={modulationTransition} onChange={handleRiffMorphChange} onOpenGuide={() => openStartGuide('modulation')}>
+  playModulationLesson.current = () => modulationTransition.play(modulationTransition.subdivision);
+  const riffMorphEditor = <RiffMorphControls fills={morphProgressFills}
+    restart={() => {
+      resumeRiffCycleAudio();
+      riffCyclePlaybackStateRef.current.referenceProgress = 0;
+      setRiffCycleRestartToken(value => value + 1);
+    }}
+    library={{
+      entries: savedRiffCycleScenes.filter(scene => !scene.deletedAt && scene.morphSequence && scene.study.morph),
+      activeId: activeRiffCycleSavedSceneId,
+      save: (name, updateId) => {
+        const enabled = Boolean(riffCycleStudy.morph?.auto?.enabled);
+        const study = arrangeMorph(riffCycleStudy, morphCells(riffCycleStudy), enabled);
+        return Boolean(saveRiffScene({ name, updateId, study, enabled }));
+      },
+      load: handleLoadSavedRiffCycleScene,
+    }} study={riffCycleStudy} onChange={handleRiffMorphChange} onOpenGuide={() => openStartGuide('morph')} />;
+  const savedSequences = savedRiffCycleScenes.filter(scene => !scene.deletedAt && scene.modulationSequence && scene.study.modulation);
+  const riffModulationEditor = <RiffModulationControls study={riffCycleStudy} transition={{ ...modulationTransition,
+    library: {
+      entries: savedSequences,
+      activeId: activeRiffCycleSavedSceneId,
+      save: (name, updateId) => Boolean(saveRiffScene({ name, updateId, study: modulationTransition.source, enabled: modulationTransition.enabled })),
+      load: id => {
+        const scene = savedSequences.find(item => item.id === id);
+        if (!scene) return;
+        handleLoadSavedRiffCycleScene(id);
+        modulationTransition.setEnabled(Boolean(scene.modulationSequence?.enabled));
+      },
+    },
+  }} onChange={handleRiffMorphChange} onOpenGuide={() => openStartGuide('modulation')}>
     <div className="space-y-2">
       <StepCountControl value={riffCycleStudy.riff.stepCount} color={riffCycleStudy.riff.color}
         label="Riff steps" min={3} max={RIFF_MAX_STEP_COUNT} onChange={handleSetRiffPhraseStepCount} />

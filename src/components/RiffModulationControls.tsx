@@ -94,12 +94,11 @@ export default function RiffModulationControls({ study: suppliedStudy, onChange,
     </fieldset>
     {study.riff.resetMode !== 'free' ? <p className="riff-mod-bar-note px-1 text-[9px] text-white/40">Bar restart paused in Modulate</p> : null}
     {transition ? <details data-modulation-transition className={foldClass}>
-      <summary className="cursor-pointer px-2.5 py-2 text-[10px] text-white/65">Transition <button type="button" role="switch" aria-checked={transition.enabled} aria-label="Enable modulation transition"
+      <summary className="cursor-pointer px-2.5 py-2 text-[10px] text-white/65">Transition sequencer <button type="button" role="switch" aria-checked={transition.enabled} aria-label="Enable modulation transition"
         className="float-right rounded-md border border-white/15 px-2 py-0.5 text-[9px] text-sky-200"
         onClick={event => { event.preventDefault(); event.stopPropagation(); transition.setEnabled(!transition.enabled); }}>{transition.enabled ? 'ON' : 'OFF'}</button></summary>
       <div className="border-t border-white/5 p-2">
-        <p className="mb-2 text-[9px] text-white/45">{transition.enabled ? 'Export includes every stage with your selected repetitions.' : 'Turn on to export the full transition.'}</p>
-        <RiffModulationTransitionControls transition={transition} subdivision={m?.riffGrid?.subdivision}
+        <RiffModulationTransitionControls transition={transition}
           disabled={locked || (!m?.adopted && !canAdoptModulation(draft))} />
       </div>
     </details> : null}

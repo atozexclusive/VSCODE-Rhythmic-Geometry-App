@@ -30,6 +30,9 @@ export interface RiffModulationState {
   /** Visual history begins here for this sequence stage; the musical clock stays continuous. */
   stageStart?: number;
   transitionRepetitions?: number[];
+  transitionRows?: import('./riffModulationTransition').TransitionRow[];
+  transitionFit?: number;
+  nextModulations?: import('./riffModulationTransition').TransitionGroup[];
   sourceVoice?: ModulationPulseRole;
   newVoice?: ModulationPulseRole;
   sourceSoundEnabled?: boolean;
@@ -54,6 +57,8 @@ export function chooseModulationSpan(study: RiffCycleStudy, start: number, end: 
   const span = modulationSpan(base, start, end);
   return { ...base, pulseLayerVisible: study.modulation ? study.pulseLayerVisible : false, modulation: {
     entry: base.modulation?.entry ?? { initialSpan:{start,end,beatValue},reference:{...study.reference},showReferenceRing:study.showReferenceRing,referenceSoundEnabled:study.referenceSoundEnabled,backbeatSoundEnabled:study.backbeatSoundEnabled },
+    nextModulations: base.modulation?.nextModulations, transitionRows: base.modulation?.transitionRows, transitionFit: base.modulation?.transitionFit,
+    transitionRepetitions: base.modulation?.transitionRepetitions,
     riffGrid:base.modulation?.riffGrid,
     resetVersion:base.modulation?.resetVersion,
     direction:base.modulation?.direction,proposalKind:'custom',
@@ -369,7 +374,7 @@ export function resetModulation(study: RiffCycleStudy): RiffCycleStudy {
     Math.min(initial?.start ?? 0, study.riff.stepCount - 1),
     Math.min(initial?.end ?? 3, study.riff.stepCount - 1), initial?.beatValue ?? 4);
   if (!restored.modulation) return study;
-  return { ...restored, modulation: { ...restored.modulation, entry,
+  return { ...restored, modulation: { ...restored.modulation, entry, nextModulations: m.nextModulations, transitionRows: m.transitionRows, transitionFit: m.transitionFit, transitionRepetitions: m.transitionRepetitions,
     resetVersion: (m.resetVersion ?? 0) + 1, direction: (m.direction ?? 0) + 1 } };
 }
 
