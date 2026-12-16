@@ -17679,7 +17679,7 @@ function OrbitalPolymeter() {
       const activePolyrhythmSceneName =
         activePolyrhythmSavedScene?.name ?? activePolyrhythmPreset?.name ?? 'Custom Study';
       return (
-        <MobileOpeningLayout key="study">
+        <MobileOpeningLayout key="study" editOpen={polyrhythmMobileSection === 'edit'} guided={helpOpen || tutorialOpen}>
           <div className="space-y-2">
             <div
               data-opening-stage
@@ -17892,7 +17892,7 @@ function OrbitalPolymeter() {
               </div>
 
               <div
-                data-guide="study-mobile-edit"
+                data-opening-edit data-guide="study-mobile-edit"
                 className="rounded-[20px] border"
                 style={{
                   order: 2,
@@ -19911,7 +19911,7 @@ function OrbitalPolymeter() {
       );
 
       return (
-        <MobileOpeningLayout key="riff">
+        <MobileOpeningLayout key="riff" editOpen={riffMobileSection === 'edit'} guided={helpOpen || tutorialOpen}>
           <div className="flex min-h-[calc(100svh-2.25rem)] flex-col gap-2">
             <div
               data-opening-stage
@@ -20672,7 +20672,7 @@ function OrbitalPolymeter() {
               </div>
 
               <div
-                data-guide="riff-mobile-edit"
+                data-opening-edit data-guide="riff-mobile-edit"
                 className="rounded-[28px] border"
                 style={{
                   order: 2,
@@ -23750,7 +23750,7 @@ function OrbitalPolymeter() {
     }
 
     return (
-      <MobileOpeningLayout key="orbit">
+      <MobileOpeningLayout key="orbit" editOpen={mobileCustomizeOpen} guided={helpOpen || tutorialOpen}>
         <div className="fixed left-5 top-4 z-40">
           <Link to="/" className="group inline-block">
             <div>
@@ -23995,7 +23995,7 @@ function OrbitalPolymeter() {
               </div></div>
 
             <div
-              data-guide="mobile-customize"
+              data-opening-edit data-guide="mobile-customize"
               className="rounded-[20px] border"
               style={{
                 order: 2,

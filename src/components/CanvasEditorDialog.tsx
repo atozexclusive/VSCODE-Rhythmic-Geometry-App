@@ -1,3 +1,4 @@
+import { useCanvasEditorScroll } from './MobileOpeningLayout';
 import MobileOverlayLayer from './MobileOverlayLayer';
 import { useIsMobile } from '../hooks/use-mobile';
 import { createContext, useContext, useEffect, useRef, type ReactNode } from 'react';
@@ -43,15 +44,7 @@ export default function CanvasEditorDialog({ title, color, colorControl, headerA
     dialogRef.current?.focus({ preventScroll: true });
     return () => { if (previous?.isConnected && !window.matchMedia('(max-width: 767px)').matches) previous.focus({ preventScroll: true }); };
   }, [embedded]);
-  useEffect(() => {
-    if (embedded || !mobileCompact || guideMode || !window.matchMedia('(max-width: 767px)').matches) return;
-    const frame = requestAnimationFrame(() => {
-      window.scrollTo({ top: document.documentElement.scrollHeight, behavior: 'instant' });
-    });
-    return () => {
-      cancelAnimationFrame(frame);
-    };
-  }, [embedded, mobileCompact, guideMode]);
+  useCanvasEditorScroll(!embedded && mobileCompact && !guideMode);
   return <MobileOverlayLayer enabled={!embedded && mobileCompact && isMobile} layer={150}><CloseCanvasEditorContext.Provider value={onClose}>
     <div data-canvas-editor-backdrop={embedded ? undefined : true} data-mobile-mode-editor={!embedded && mobileCompact ? true : undefined} className={embedded ? undefined : "fixed inset-0 z-[150] flex items-end justify-end bg-black/10 p-3 pb-24 sm:p-6"} onPointerDown={event => { if (!embedded && event.target === event.currentTarget) onClose(); }}>
       <div ref={dialogRef} data-canvas-editor-dialog={embedded ? undefined : true} data-canvas-editor-inline={embedded ? true : undefined} data-guide={embedded ? undefined : "canvas-editor-dialog"} tabIndex={embedded ? undefined : -1} role={embedded ? "region" : "dialog"} aria-modal={embedded ? undefined : !guideMode} aria-label={title}
