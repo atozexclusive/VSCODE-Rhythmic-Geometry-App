@@ -4,8 +4,9 @@ import { StudyShellButton } from './StudyInstrumentShell';
 import type { RiffCycleStudy } from '../lib/riffCycleStudy';
 import './RiffShapeEditor.css';
 
-export default function RiffShapeEditor({ study, onStepCount, onEndingLength, onToggleEnding, bar, riffSteps, endingSteps, sequencer, patternTools, riffStepLabel = 'Riff Steps', guideTab, morphEditor, modulationEditor, voicesEditor }: {
+export default function RiffShapeEditor({ study, onStepCount, onEndingLength, onToggleEnding, bar, riffSteps, endingSteps, returnWindow, sequencer, patternTools, riffStepLabel = 'Riff Steps', guideTab, morphEditor, modulationEditor, voicesEditor }: {
   study: RiffCycleStudy;
+  returnWindow?: ReactNode;
   voicesEditor?: ReactNode;
   morphEditor?: ReactNode;
   modulationEditor?: ReactNode;
@@ -20,7 +21,7 @@ export default function RiffShapeEditor({ study, onStepCount, onEndingLength, on
   const tab = guideTab ?? selectedTab;
   const accent = tab === 'ending' ? '#7FD7FF' : tab === 'bar' ? '#FF88C2' : study.riff.color;
   const stepControls = <>        <div className={`riff-step-heading flex items-center justify-between text-[10px] text-white ${tab === 'riff' && sequencer ? 'riff-step-heading-with-sequencer' : ''}`}><span>{tab === 'riff' ? riffStepLabel : 'Ending Length'}</span>
-          {tab === 'ending' && <StudyShellButton size="compact" tone="blue" highlighted={study.landingEditEnabled} aria-pressed={study.landingEditEnabled} onClick={onToggleEnding}>{study.landingEditEnabled ? 'On' : 'Off'}</StudyShellButton>}
+          {tab === 'ending' && <StudyShellButton className="riff-ending-power" size="compact" tone="blue" highlighted={study.landingEditEnabled} aria-pressed={study.landingEditEnabled} onClick={onToggleEnding}>{study.landingEditEnabled ? 'On' : 'Off'}</StudyShellButton>}
         </div>
         <StepCountControl value={tab === 'riff' ? study.riff.stepCount : study.landingLength}
           color={accent} label={tab === 'riff' ? 'Riff steps' : 'Ending length'}
@@ -50,5 +51,6 @@ export default function RiffShapeEditor({ study, onStepCount, onEndingLength, on
         <div className="riff-standalone-step-editor space-y-3 rounded-xl border p-3" style={{ borderColor: `${accent}26`, background: `linear-gradient(145deg, ${accent}0d, rgba(17,17,22,.65))` }}>{stepControls}</div>
       ) : stepControls}
     </div>
+    {tab === 'ending' && returnWindow && <div className="mt-1.5">{returnWindow}</div>}
   </div>;
 }

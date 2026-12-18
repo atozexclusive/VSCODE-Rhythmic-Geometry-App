@@ -57,7 +57,7 @@ import PolyrhythmSidebar, { PolyrhythmSceneThumbnail } from '../components/Polyr
 import RiffCycleCanvas from '../components/RiffCycleCanvas';
 import { canMoveSceneFolder, getSceneFolderParent, loadRiffSceneFolders, loadStudySceneFolders, mergeSceneLibraryEntries, normalizeSceneFolder, removeSceneFolder, RIFF_FOLDERS_STORAGE_KEY, STUDY_FOLDERS_STORAGE_KEY, type SceneFolder } from '../lib/sceneFolders';
 import RiffCycleSidebar, { RiffSceneThumbnail } from '../components/RiffCycleSidebar';
-import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '../components/ui/dropdown-menu';
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuRadioGroup, DropdownMenuRadioItem, DropdownMenuTrigger } from '../components/ui/dropdown-menu';
 import InfoTip from '../components/InfoTip';
 import QuickCanvasControls from '../components/QuickCanvasControls';
 import CompactAudioMix from '../components/CompactAudioMix';
@@ -911,7 +911,7 @@ function canvasFirstGuide(base: StartGuideStep[], mode: 'orbital' | 'polyrhythm-
   const welcome = riff ? MOBILE_RIFF_GUIDE[0] : study ? MOBILE_STUDY_GUIDE[0] : MOBILE_START_GUIDE[0];
   return [{ ...welcome, target: canvas }, { ...step(canvas, 'Edit The Canvas', riff ? 'Tap inside the riff shape to open its editor. You can still tap individual nodes directly to edit hits.' : study ? 'Tap a shape or ring to open that layer’s editor. You can still edit nodes directly on the canvas.' : 'Tap an orbit or its moving point to open its editor.', 'Tap the canvas, or use Open Editor below. Next opens the same popup.'), actionId: 'canvas-open-editor', actionLabel: 'Open Editor' },
     ...popupSteps,
-    ...(riff || study ? [step('canvas-editor-tools', 'Pattern Tools', 'Clear removes the hits. Invert swaps hits and rests. Mirror reverses their order, and the arrows shift the pattern one step. These tools work on the selected pattern.', 'Open Pattern tools for quick ways to reshape the rhythm.')] : []),
+    ...(riff || study ? [step('canvas-editor-tools', riff && mobile ? 'Explore' : 'Pattern Tools', 'Clear removes the hits. Invert swaps hits and rests. Mirror reverses their order, and the arrows shift the pattern one step. These tools work on the selected pattern.', riff && mobile ? 'Tap Explore for quick ways to reshape the rhythm.' : 'Open Pattern tools for quick ways to reshape the rhythm.')] : []),
     step('canvas-editor-color', 'Color And Appearance', study ? 'The palette button changes this layer’s color and size. Size has presets and a Custom option.' : 'Use the color controls to change the selected part’s appearance.', 'Use color to make each part easy to follow.'),
     step(secondary, 'Secondary Edit', 'You can edit here as well. This lower panel provides another way to reach the same editing controls.', 'Scroll below Playback whenever you prefer the full editor.'),
     ...base.slice(1).filter(item => !removed.has(item.target)),
@@ -3957,6 +3957,69 @@ function InlineInfoLabel({
   );
 }
 
+function RiffMeterControl({ reference, onChange }: {
+  reference: ReferenceMeter;
+  onChange: (update: Partial<ReferenceMeter>) => void;
+}) {
+  const [draft, setDraft] = useState<string | null>(null);
+  const positionMeterMenu = useCallback((menu: HTMLDivElement | null) => {
+    if (!menu) return;
+    requestAnimationFrame(() => {
+      if (!menu.isConnected) return;
+      const selected = menu.querySelector<HTMLElement>('[aria-checked="true"]');
+      if (!selected) return;
+      selected.focus({ preventScroll: true });
+      menu.scrollTop = selected.offsetTop - (menu.clientHeight - selected.offsetHeight) / 2;
+    });
+  }, []);
+  const arrow = <ChevronDown aria-hidden="true" size={14} className="pointer-events-none absolute right-2 text-white/60" />;
+  return (
+    <div className="grid grid-cols-[1fr_auto_1fr] items-center rounded-lg border border-white/10 bg-white/[.035] text-xs text-white/85">
+      <div className="relative flex min-w-0 items-center">
+        <input aria-label="Meter beats" inputMode="numeric" type="text" maxLength={2} enterKeyHint="done"
+          className="min-w-0 flex-1 rounded-md bg-transparent py-2 text-center focus-visible:outline-sky-300"
+          value={draft ?? reference.numerator}
+          onFocus={event => event.currentTarget.select()}
+          onChange={event => setDraft(event.target.value.replace(/[^0-9]/g, ''))}
+          onKeyDown={event => {
+            if (event.key === 'Enter') event.currentTarget.blur();
+            if (event.key === 'Escape') { event.stopPropagation(); setDraft(null); }
+          }}
+          onBlur={() => {
+            if (draft && Number(draft) !== reference.numerator) onChange({ numerator: Number(draft) });
+            setDraft(null);
+          }} />
+        <DropdownMenu>
+          <DropdownMenuTrigger asChild>
+            <button type="button" aria-label="Choose meter beats" className="relative flex h-8 w-7 shrink-0 items-center rounded-md focus-visible:outline-sky-300">
+              {arrow}
+            </button>
+          </DropdownMenuTrigger>
+          <DropdownMenuContent align="center" aria-label="Meter beats" collisionPadding={8}
+            className="z-[180] w-16 min-w-0 max-h-[min(170px,var(--radix-dropdown-menu-content-available-height))] overscroll-contain rounded-xl border-white/15 bg-[#191b23] text-white/85 [scrollbar-width:thin]"
+            ref={positionMeterMenu}>
+            <DropdownMenuRadioGroup value={String(reference.numerator)} onValueChange={value => onChange({ numerator: Number(value) })}>
+              {Array.from({ length: RIFF_MAX_METER_NUMERATOR - 1 }, (_, i) =>
+                <DropdownMenuRadioItem key={i} value={String(i + 2)}
+                  className="h-8 cursor-pointer justify-center rounded-lg px-0 text-xs tabular-nums focus:bg-white/10 focus:text-white data-[state=checked]:bg-pink-300/15 data-[state=checked]:text-pink-200 [&>span]:hidden">
+                  {i + 2}
+                </DropdownMenuRadioItem>)}
+            </DropdownMenuRadioGroup>
+          </DropdownMenuContent>
+        </DropdownMenu>
+      </div>
+      <span aria-hidden="true" className="text-base text-white/30">/</span>
+      <div className="relative flex min-w-0 items-center">
+        <select aria-label="Meter beat unit" className="h-8 w-full cursor-pointer appearance-none rounded-md bg-transparent pr-7 text-center focus-visible:outline-sky-300"
+          value={reference.denominator} onChange={event => onChange({ denominator: Number(event.target.value) })}>
+          {[4, 8].map(value => <option key={value} className="bg-[#202026]">{value}</option>)}
+        </select>
+        {arrow}
+      </div>
+    </div>
+  );
+}
+
 function RiffRestartSliderControl({
   study,
   onUpdateRiff,
@@ -5234,9 +5297,161 @@ function RiffEndingReturnWindowPanel({
         ];
   const endingStartStep = Math.max(0, stepsPerBar - landingEditableSlots);
 
+  const bars = (
+    <div className={compact ? "space-y-1" : "space-y-2"}>
+      <div className="flex items-center gap-1.5">
+        {visibleBarIndexes.map((barIndex, index) => {
+          if (barIndex === -1) {
+            return (
+              <div
+                key="ending-window-ellipsis"
+                className="flex h-9 w-7 items-center justify-center text-[12px] font-mono tracking-[0.16em] text-white/24"
+              >
+                ...
+              </div>
+            );
+          }
+          const isEndingBar = barIndex === landingWindowBars - 1;
+          const isActiveBar = activeBarIndex === barIndex;
+          return (
+            <div
+              key={`ending-window-bar-${barIndex}-${index}`}
+              className={`flex min-w-0 flex-1 items-center justify-center border font-mono uppercase transition-all ${compact ? 'h-5 text-[10px]' : 'h-9 rounded-xl px-2 text-[9px] tracking-[0.14em]'}`}
+              style={compact ? { border: 0, color: isActiveBar || isEndingBar ? "#7FD7FF" : "#a9b1bf" } : {
+                borderColor: isActiveBar
+                  ? 'rgba(127,215,255,0.52)'
+                  : isEndingBar
+                    ? 'rgba(127,215,255,0.36)'
+                    : 'rgba(255,255,255,0.08)',
+                background: isActiveBar
+                  ? 'rgba(127,215,255,0.18)'
+                  : isEndingBar
+                    ? 'rgba(127,215,255,0.11)'
+                    : 'rgba(255,255,255,0.035)',
+                color: isEndingBar ? '#7FD7FF' : 'rgba(255,255,255,0.58)',
+                boxShadow: isActiveBar
+                  ? '0 0 20px rgba(127,215,255,0.12)'
+                  : isEndingBar
+                    ? 'inset 0 0 0 1px rgba(127,215,255,0.08)'
+                    : 'none',
+              }}
+            >
+              {isEndingBar ? 'End' : `Bar ${barIndex + 1}`}
+            </div>
+          );
+        })}
+      </div>
+
+      <div className="flex items-stretch gap-1.5">
+        {visibleBarIndexes.map((barIndex, index) => {
+          if (barIndex === -1) {
+            return (
+              <div
+                key="ending-window-step-ellipsis"
+                className="flex h-9 w-7 items-center justify-center text-[12px] font-mono tracking-[0.16em] text-white/18"
+              >
+                ...
+              </div>
+            );
+          }
+          const isEndingBar = barIndex === landingWindowBars - 1;
+          const isActiveBar = activeBarIndex === barIndex;
+          const beatDivision = stepsPerBar % 4 === 0 ? Math.max(1, stepsPerBar / 4) : 1;
+          return (
+            <div
+              key={`ending-window-step-bar-${barIndex}-${index}`}
+              className={compact ? "min-w-0 flex-1 rounded-md border px-0.5 py-0.5" : "min-w-0 flex-1 rounded-xl border p-1"}
+              style={{
+                borderColor: isActiveBar
+                  ? 'rgba(127,215,255,0.34)'
+                  : isEndingBar
+                    ? 'rgba(127,215,255,0.24)'
+                    : 'rgba(255,255,255,0.06)',
+                background: isActiveBar
+                  ? 'rgba(127,215,255,0.08)'
+                  : isEndingBar
+                    ? 'rgba(127,215,255,0.055)'
+                    : 'rgba(255,255,255,0.018)',
+              }}
+            >
+              <div
+                className={compact ? "grid h-6" : "grid h-7 gap-[2px]"}
+                style={{ gridTemplateColumns: `repeat(${stepsPerBar}, minmax(0, 1fr))`, columnGap: compact ? "min(2px, 2%)" : undefined }}
+              >
+                {Array.from({ length: stepsPerBar }, (_, stepIndex) => {
+                  const isEndingSlot = isEndingBar && stepIndex >= endingStartStep;
+                  const slotIndex = stepIndex - endingStartStep;
+                  const overrideState = isEndingSlot ? landingOverrides[slotIndex] : null;
+                  const isFilled = isEndingSlot && Boolean(landingActiveSteps[slotIndex]);
+                  const isAccent = isEndingSlot && Boolean(landingAccents[slotIndex]);
+                  const isExplicitRest = overrideState === 'rest';
+                  const isBeatStart = stepIndex % beatDivision === 0;
+                  const isTrackerSlot = isActiveBar && activeStepIndex === stepIndex;
+                  return (
+                    <div
+                      key={`ending-window-step-${barIndex}-${stepIndex}`}
+                      className="relative min-w-0 rounded-[3px] border"
+                      title={
+                        isEndingSlot
+                          ? `Ending slot ${slotIndex + 1}${isAccent ? ' accent' : isFilled ? ' hit' : isExplicitRest ? ' muted' : ''}`
+                          : `Bar ${barIndex + 1}, slot ${stepIndex + 1}`
+                      }
+                      style={{
+                        borderColor: isEndingSlot
+                          ? 'rgba(127,215,255,0.48)'
+                          : isBeatStart
+                            ? 'rgba(255,255,255,0.13)'
+                            : 'rgba(255,255,255,0.055)',
+                        background: isEndingSlot
+                          ? isFilled
+                            ? 'rgba(127,215,255,0.72)'
+                            : isExplicitRest
+                              ? 'rgba(127,215,255,0.06)'
+                              : 'rgba(127,215,255,0.22)'
+                          : isBeatStart
+                            ? 'rgba(255,255,255,0.08)'
+                            : 'rgba(255,255,255,0.035)',
+                        boxShadow: isTrackerSlot
+                          ? '0 0 0 1px rgba(255,255,255,0.9), 0 0 14px rgba(255,255,255,0.34)'
+                          : isEndingSlot
+                            ? isFilled
+                              ? '0 0 12px rgba(127,215,255,0.36)'
+                              : '0 0 8px rgba(127,215,255,0.16)'
+                            : 'none',
+                      }}
+                    >
+                      {isTrackerSlot ? (
+                        <span
+                          className="absolute left-1/2 top-1/2 h-2 w-2 -translate-x-1/2 -translate-y-1/2 rounded-full bg-white"
+                          style={{
+                            boxShadow: '0 0 10px rgba(255,255,255,0.75)',
+                          }}
+                        />
+                      ) : null}
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+          );
+        })}
+      </div>
+    </div>
+  );
+
+  if (compact) return (
+    <section aria-label="Return Window" className={`space-y-0.5 px-1 ${className}`}>
+      <div className="flex items-center justify-between text-[11px]">
+        <span className="font-medium text-[#aee6ff]">Return Window</span>
+        <span className="text-white/60">{freeRestartMode ? 'Free restart' : `${landingWindowBars}-bar restart`}</span>
+      </div>
+      {bars}
+    </section>
+  );
+
   return (
-    <StudyShellPremiumPanel accent="#7FD7FF" className={`${compact ? '!rounded-[20px] !px-2.5 !py-2.5 space-y-2' : 'space-y-3'} ${className}`}>
-      <StudyShellPanel className={compact ? "space-y-2 !rounded-xl !px-2.5 !py-2.5" : "space-y-3"}>
+    <StudyShellPremiumPanel accent="#7FD7FF" className={`space-y-3 ${className}`}>
+      <StudyShellPanel className="space-y-3">
         <div className="flex items-center justify-between gap-3">
           <div className="text-[9px] font-mono uppercase tracking-[0.18em] text-[#7FD7FF]/80">
             Return Window
@@ -5246,7 +5461,7 @@ function RiffEndingReturnWindowPanel({
           </div>
         </div>
 
-        <div className={`rounded-xl border border-[#7FD7FF]/16 bg-[#7FD7FF]/8 text-white/58 ${compact ? 'px-2 py-1.5 text-[9px] leading-[1.5]' : 'px-3 py-2 text-[11px] leading-relaxed'}`}>
+        <div className={`rounded-xl border border-[#7FD7FF]/16 bg-[#7FD7FF]/8 text-white/58 px-3 py-2 text-[11px] leading-relaxed`}>
           The ending only happens at the end of the return cycle. These final slots play right before the riff comes back to beat 1.
           {freeRestartMode
             ? ' In Free restart, the blue ending dots follow the moving return point, so they show where the ending is now instead of one fixed bar.'
@@ -5254,144 +5469,7 @@ function RiffEndingReturnWindowPanel({
         </div>
 
         <div className="space-y-2">
-          <div className="flex items-center gap-1.5">
-            {visibleBarIndexes.map((barIndex, index) => {
-              if (barIndex === -1) {
-                return (
-                  <div
-                    key="ending-window-ellipsis"
-                    className="flex h-9 w-7 items-center justify-center text-[12px] font-mono tracking-[0.16em] text-white/24"
-                  >
-                    ...
-                  </div>
-                );
-              }
-              const isEndingBar = barIndex === landingWindowBars - 1;
-              const isActiveBar = activeBarIndex === barIndex;
-              return (
-                <div
-                  key={`ending-window-bar-${barIndex}-${index}`}
-                  className={`flex min-w-0 flex-1 items-center justify-center border font-mono uppercase transition-all ${compact ? 'h-7 rounded-lg px-1 text-[8px] tracking-[0.08em]' : 'h-9 rounded-xl px-2 text-[9px] tracking-[0.14em]'}`}
-                  style={{
-                    borderColor: isActiveBar
-                      ? 'rgba(127,215,255,0.52)'
-                      : isEndingBar
-                        ? 'rgba(127,215,255,0.36)'
-                        : 'rgba(255,255,255,0.08)',
-                    background: isActiveBar
-                      ? 'rgba(127,215,255,0.18)'
-                      : isEndingBar
-                        ? 'rgba(127,215,255,0.11)'
-                        : 'rgba(255,255,255,0.035)',
-                    color: isEndingBar ? '#7FD7FF' : 'rgba(255,255,255,0.58)',
-                    boxShadow: isActiveBar
-                      ? '0 0 20px rgba(127,215,255,0.12)'
-                      : isEndingBar
-                        ? 'inset 0 0 0 1px rgba(127,215,255,0.08)'
-                        : 'none',
-                  }}
-                >
-                  {isEndingBar ? 'End' : `Bar ${barIndex + 1}`}
-                </div>
-              );
-            })}
-          </div>
-
-          <div className="flex items-stretch gap-1.5">
-            {visibleBarIndexes.map((barIndex, index) => {
-              if (barIndex === -1) {
-                return (
-                  <div
-                    key="ending-window-step-ellipsis"
-                    className="flex h-9 w-7 items-center justify-center text-[12px] font-mono tracking-[0.16em] text-white/18"
-                  >
-                    ...
-                  </div>
-                );
-              }
-              const isEndingBar = barIndex === landingWindowBars - 1;
-              const isActiveBar = activeBarIndex === barIndex;
-              const beatDivision = stepsPerBar % 4 === 0 ? Math.max(1, stepsPerBar / 4) : 1;
-              return (
-                <div
-                  key={`ending-window-step-bar-${barIndex}-${index}`}
-                  className="min-w-0 flex-1 rounded-xl border p-1"
-                  style={{
-                    borderColor: isActiveBar
-                      ? 'rgba(127,215,255,0.34)'
-                      : isEndingBar
-                        ? 'rgba(127,215,255,0.24)'
-                        : 'rgba(255,255,255,0.06)',
-                    background: isActiveBar
-                      ? 'rgba(127,215,255,0.08)'
-                      : isEndingBar
-                        ? 'rgba(127,215,255,0.055)'
-                        : 'rgba(255,255,255,0.018)',
-                  }}
-                >
-                  <div
-                    className="grid h-7 gap-[2px]"
-                    style={{ gridTemplateColumns: `repeat(${stepsPerBar}, minmax(0, 1fr))` }}
-                  >
-                    {Array.from({ length: stepsPerBar }, (_, stepIndex) => {
-                      const isEndingSlot = isEndingBar && stepIndex >= endingStartStep;
-                      const slotIndex = stepIndex - endingStartStep;
-                      const overrideState = isEndingSlot ? landingOverrides[slotIndex] : null;
-                      const isFilled = isEndingSlot && Boolean(landingActiveSteps[slotIndex]);
-                      const isAccent = isEndingSlot && Boolean(landingAccents[slotIndex]);
-                      const isExplicitRest = overrideState === 'rest';
-                      const isBeatStart = stepIndex % beatDivision === 0;
-                      const isTrackerSlot = isActiveBar && activeStepIndex === stepIndex;
-                      return (
-                        <div
-                          key={`ending-window-step-${barIndex}-${stepIndex}`}
-                          className="relative min-w-0 rounded-[3px] border"
-                          title={
-                            isEndingSlot
-                              ? `Ending slot ${slotIndex + 1}${isAccent ? ' accent' : isFilled ? ' hit' : isExplicitRest ? ' muted' : ''}`
-                              : `Bar ${barIndex + 1}, slot ${stepIndex + 1}`
-                          }
-                          style={{
-                            borderColor: isEndingSlot
-                              ? 'rgba(127,215,255,0.48)'
-                              : isBeatStart
-                                ? 'rgba(255,255,255,0.13)'
-                                : 'rgba(255,255,255,0.055)',
-                            background: isEndingSlot
-                              ? isFilled
-                                ? 'rgba(127,215,255,0.72)'
-                                : isExplicitRest
-                                  ? 'rgba(127,215,255,0.06)'
-                                  : 'rgba(127,215,255,0.22)'
-                              : isBeatStart
-                                ? 'rgba(255,255,255,0.08)'
-                                : 'rgba(255,255,255,0.035)',
-                            boxShadow: isTrackerSlot
-                              ? '0 0 0 1px rgba(255,255,255,0.9), 0 0 14px rgba(255,255,255,0.34)'
-                              : isEndingSlot
-                                ? isFilled
-                                  ? '0 0 12px rgba(127,215,255,0.36)'
-                                  : '0 0 8px rgba(127,215,255,0.16)'
-                                : 'none',
-                          }}
-                        >
-                          {isTrackerSlot ? (
-                            <span
-                              className="absolute left-1/2 top-1/2 h-2 w-2 -translate-x-1/2 -translate-y-1/2 rounded-full bg-white"
-                              style={{
-                                boxShadow: '0 0 10px rgba(255,255,255,0.75)',
-                              }}
-                            />
-                          ) : null}
-                        </div>
-                      );
-                    })}
-                  </div>
-                </div>
-              );
-            })}
-          </div>
-
+          {bars}
           <div className="flex items-center justify-between gap-2 text-[8px] font-mono uppercase tracking-[0.14em] text-white/34">
             <span>Each bar shows subdivision slots</span>
             <span className="text-[#7FD7FF]/70">Final slots to Beat 1</span>
@@ -15695,11 +15773,7 @@ function OrbitalPolymeter() {
   const riffTransformationBarEditor = <div className="space-y-3">
       <div className="grid grid-cols-2 gap-3">
         <div className="space-y-2"><InlineInfoLabel infoId="riff_meter" label="Meter" labelClassName="text-[10px] text-white/60" />
-          <div className="flex items-center rounded-lg border border-white/10 bg-white/[.035] px-2">
-            <input aria-label="Meter beats" type="number" min="2" max={RIFF_MAX_METER_NUMERATOR} value={riffEditableReference.numerator} onChange={event => handleUpdateRiffReference({ numerator: Number(event.target.value) })} className="min-w-0 w-full bg-transparent py-2 text-center text-xs text-white/85 outline-none" />
-            <span className="text-white/30">/</span>
-            <select aria-label="Meter beat unit" value={riffEditableReference.denominator} onChange={event => handleUpdateRiffReference({ denominator: Number(event.target.value) })} className="min-w-0 w-full bg-transparent py-2 text-center text-xs text-white/85 outline-none">{[4,8].map(value => <option key={value} className="bg-[#202026]">{value}</option>)}</select>
-          </div>
+          <RiffMeterControl reference={riffEditableReference} onChange={handleUpdateRiffReference} />
         </div>
         <div className="space-y-2"><InlineInfoLabel infoId="riff_subdivision" label="Subdivision" labelClassName="text-[10px] text-white/60" />
           <div className="flex items-center gap-1 rounded-lg border border-sky-200/15 bg-sky-200/[.04] px-2 text-sky-200/80">
@@ -15864,7 +15938,7 @@ function OrbitalPolymeter() {
     </div>}
   /> : null;
   const riffEditorPatternTools = <div className="space-y-2">
-      <RiffPatternToolbar morphStudy={riffCycleStudy} onMorphChange={handleRiffMorphChange} guideTarget="canvas-editor-tools"
+      <RiffPatternToolbar explore={isMobile} morphStudy={riffCycleStudy} onMorphChange={handleRiffMorphChange} guideTarget="canvas-editor-tools"
         patternToolsLocked={riffPatternToolsLocked}
         patternActionsDisabled={activeRiffVoice !== 'riff'}
         clearLabel={activeRiffVoice === 'riff' ? 'Clear riff' : `Clear ${activeRiffVoice === 'guitar' ? 'guitar' : selectedRiffVoiceInstrument}`}
@@ -15880,7 +15954,22 @@ function OrbitalPolymeter() {
         onLockedVoices={() => openProPrompt('riff-voices')}
       />
     </div>;
-  const riffShapeEditor = <RiffShapeEditor voicesEditor={riffVoicesEditor} modulationEditor={riffModulationEditor} morphEditor={riffMorphEditor}
+  const mobileReturnWindow = isMobile ? (
+    <RiffEndingReturnWindowPanel
+      compact
+      landingWindowBars={riffLandingWindowBars}
+      landingEditableSlots={riffEndingEditableSlots}
+      stepsPerBar={riffDesktopStepsPerBar}
+      landingWindowSteps={riffLandingWindowSteps}
+      landingOverrides={riffCycleStudy.landingOverrides}
+      landingActiveSteps={riffLandingRollSteps}
+      landingAccents={riffLandingRollAccents}
+      freeRestartMode={riffCycleStudy.riff.resetMode === 'free'}
+      playing={riffCycleStudy.playing}
+      playbackStateRef={riffCyclePlaybackStateRef}
+    />
+  ) : null;
+  const riffShapeEditor = <RiffShapeEditor returnWindow={mobileReturnWindow} voicesEditor={riffVoicesEditor} modulationEditor={riffModulationEditor} morphEditor={riffMorphEditor}
     guideTab={helpOpen && helpContext === 'surface' ? currentGuideStep?.target === 'canvas-editor-bar' ? 'bar' : currentGuideStep?.target === 'canvas-editor-ending' ? 'ending' : currentGuideStep?.target.startsWith('canvas-editor-') ? 'riff' : undefined : undefined}
     study={riffSelectedSequenceCell ? { ...riffCycleStudy, reference: riffEditableReference, riff: { ...riffCycleStudy.riff, ...riffSelectedSequenceCell } } : riffCycleStudy}
     patternTools={riffEditorPatternTools}
@@ -21125,7 +21214,7 @@ function OrbitalPolymeter() {
                           ) : null}
                           {!inlineMobileCellSteps ? mobileRiffStepEditor : null}
                           <div className="mt-2">
-                            <RiffPatternToolbar morphStudy={riffCycleStudy} onMorphChange={handleRiffMorphChange}
+                            <RiffPatternToolbar explore={isMobile} morphStudy={riffCycleStudy} onMorphChange={handleRiffMorphChange}
                               patternToolsLocked={riffPatternToolsLocked}
                               voicesLocked={riffVoicesLocked}
                               voicesOpen={riffVoicesOpen}
@@ -21259,19 +21348,7 @@ function OrbitalPolymeter() {
                         </div>
 
                         <div data-guide="riff-mobile-ending-lane" style={{ opacity: riffEndingContentOpacity }}>
-                          <RiffEndingReturnWindowPanel
-                            compact
-                            landingWindowBars={riffLandingWindowBars}
-                            landingEditableSlots={riffEndingEditableSlots}
-                            stepsPerBar={riffDesktopStepsPerBar}
-                            landingWindowSteps={riffLandingWindowSteps}
-                            landingOverrides={riffCycleStudy.landingOverrides}
-                            landingActiveSteps={riffLandingRollSteps}
-                            landingAccents={riffLandingRollAccents}
-                            freeRestartMode={riffCycleStudy.riff.resetMode === 'free'}
-                            playing={riffCycleStudy.playing}
-                            playbackStateRef={riffCyclePlaybackStateRef}
-                          />
+                          {mobileReturnWindow}
                         </div>
 
                       </div>

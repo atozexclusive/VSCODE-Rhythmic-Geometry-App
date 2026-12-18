@@ -12,6 +12,9 @@
     overscroll-behavior: contain;
     scrollbar-width: thin;
   }
+  [data-mobile-mode-editor] [data-canvas-editor-dialog]:has(.riff-shape-editor) {
+    max-width: none;
+  }
   [data-mobile-mode-editor="true"] [data-canvas-editor-dialog] > div:first-child {
     padding-bottom: 7px;
     margin-bottom: 7px;

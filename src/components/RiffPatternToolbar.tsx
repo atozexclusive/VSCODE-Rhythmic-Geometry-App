@@ -27,6 +27,7 @@ type RiffPatternToolbarProps = {
   morphStudy?: RiffCycleStudy;
   onMorphChange?: (study: RiffCycleStudy) => void;
   guideTarget?: string;
+  explore?: boolean;
   patternToolsLocked: boolean;
   patternActionsDisabled?: boolean;
   voicesLocked?: boolean;
@@ -45,6 +46,7 @@ type RiffPatternToolbarProps = {
 
 export default function RiffPatternToolbar({
   guideTarget,
+  explore = false,
   morphStudy, onMorphChange,
   patternToolsLocked,
   patternActionsDisabled = false,
@@ -61,6 +63,7 @@ export default function RiffPatternToolbar({
   onLockedPatternTools,
   onLockedVoices,
 }: RiffPatternToolbarProps) {
+  const label = explore ? 'Explore' : 'Pattern tools';
   const openingVoices = useRef(false);
   const runPatternTool = (action: () => void) => {
     if (patternToolsLocked) {
@@ -84,7 +87,7 @@ export default function RiffPatternToolbar({
       data-guide={guideTarget}
       data-pattern-tools
       role="toolbar"
-      aria-label="Pattern tools"
+      aria-label={label}
       className="ml-auto flex w-fit items-center gap-1 rounded-xl border border-white/8 bg-black/15 p-1"
     >
       <DropdownMenu>
@@ -92,10 +95,11 @@ export default function RiffPatternToolbar({
           <button
             type="button"
             className="flex h-8 shrink-0 items-center justify-center gap-2 rounded-lg border border-white/10 bg-white/[0.035] px-2.5 text-[11px] text-white/58 transition hover:border-white/16 hover:bg-white/[0.06] hover:text-white/78 active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/25"
-            aria-label="Pattern tools"
-            title="Pattern tools"
+            aria-label={label}
+            title={label}
+            data-riff-explore={explore || undefined}
           >
-            <span>Pattern tools</span>
+            <span>{label}</span>
             <Wrench size={15} aria-hidden="true" />
           </button>
         </DropdownMenuTrigger>
