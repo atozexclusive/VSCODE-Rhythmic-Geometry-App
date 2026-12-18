@@ -104,7 +104,7 @@ import {
   triggerModulationPulse,
   triggerResetCue,
   triggerRiffPulse,
-  triggerRiffVoiceInstrument,
+  triggerRiffVoiceInstrument, prepareLowGuitar, playLowGuitar, silenceLowGuitar, guitarSettingsAtStep,
   triggerSubdivisionPulse,
 } from '../lib/riffCycleAudio';
 
@@ -138,6 +138,7 @@ interface RiffCycleCanvasProps {
   audioEnabled?: boolean;
   overlayEditMode?: boolean;
   voiceEditMode?: boolean;
+  onCloseVoices?: () => void;
   selectedVoiceInstrument?: RiffVoiceInstrument;
   selectedSequenceCellLabel?: RiffSequenceCellLabel;
   selectedSequencePhraseIndex?: number;
@@ -519,6 +520,7 @@ export default function RiffCycleCanvas({
   audioEnabled = true,
   overlayEditMode = false,
   voiceEditMode = false,
+  onCloseVoices,
   selectedVoiceInstrument,
   selectedSequenceCellLabel,
   selectedSequencePhraseIndex = 0,
@@ -598,6 +600,16 @@ export default function RiffCycleCanvas({
   const voiceEditModeRef = useRef(voiceEditMode);
   const playbackStateHandleRef = useRef(playbackStateRef ?? localPlaybackStateRef);
   const playbackDriverRef = useRef(playbackDriver);
+  const followingGuitar = !!study.lowGuitar && !study.modulation && !study.morph;
+  useEffect(() => {
+    if (!followingGuitar) return;
+    void prepareLowGuitar().catch(() => {});
+  }, [followingGuitar]);
+  useEffect(() => {
+    if (followingGuitar && study.playing && study.soundEnabled && study.riff.soundEnabled && audioEnabled) {
+      return silenceLowGuitar;
+    }
+  }, [followingGuitar, study.playing, study.soundEnabled, study.riff.soundEnabled, audioEnabled, restartToken]);
   const audioEnabledRef = useRef(audioEnabled);
   const overlayEditModeRef = useRef(overlayEditMode);
   const selectedSequencePhraseIndexRef = useRef(selectedSequencePhraseIndex);
@@ -2263,7 +2275,7 @@ export default function RiffCycleCanvas({
       voiceEditModeRef.current && !currentStudy.playing
         ? selectedSequenceCellLabel
         : getRiffSequenceStateAtReferenceStep(currentStudy, currentAbsoluteReferenceStep)?.cell.label;
-    const allVoiceEvents = getRiffVoiceEventsForCell(currentStudy, voiceCellLabel);
+    const allVoiceEvents = getRiffVoiceEventsForCell(currentStudy, voiceCellLabel).filter(event => !currentStudy.lowGuitar || event.instrument !== 'guitar');
     // Export preroll shows the same fixed voice assignments as playback, so
     // instruments do not suddenly appear when recording leaves its first frame.
     const showAssignedVoices = currentStudy.playing || exportLayoutMode || exportRecordingMode || exportSnapshot;
@@ -3140,7 +3152,9 @@ export default function RiffCycleCanvas({
           laneAttackReferenceStepRef.current = riffReferenceStep;
           laneAttackUntilRef.current = attackUntil;
           if (innerClockAudioEnabled && audioEnabledRef.current && currentStudy.soundEnabled && currentStudy.riff.soundEnabled) {
-            triggerRiffPulse({
+            if (currentStudy.lowGuitar) {
+              if (!exportRecordingActiveRef.current) playLowGuitar(guitarSettingsAtStep(currentStudy, currentStudy.lowGuitar, riffReferenceStep, riffStepState.phraseIndex), riffStepState.accented, currentStudy.riff.gain);
+            } else triggerRiffPulse({
               frequency: currentStudy.riff.pitchHz,
               gain: currentStudy.riff.gain,
               accented: riffStepState.accented,
@@ -3301,6 +3315,10 @@ export default function RiffCycleCanvas({
         throw new Error('Video export is not supported in this browser.');
       }
 
+      if (studyRef.current.lowGuitar && !studyRef.current.morph && !studyRef.current.modulation) {
+        await prepareLowGuitar();
+        silenceLowGuitar();
+      }
       modulationExportRef.current = transitionPlan ? fitModulationSequence(transitionPlan, durationSeconds) : null;
       const recordingPreroll = transitionPlan ? 0 : CANVAS_EXPORT_PREROLL_SECONDS;
       const recordingDuration = modulationExportRef.current?.seconds ?? (morphSequenceDuration(studyRef.current) ? morphSequenceDuration(studyRef.current) + CANVAS_EXPORT_PREROLL_SECONDS : durationSeconds);
@@ -4070,7 +4088,7 @@ export default function RiffCycleCanvas({
         <p className="mt-2 text-[9px] text-white/40">Only this group changes. Accent timing stays fixed.</p>
       </CanvasEditorDialog>,document.body)}
     {(guideEditorOpen ?? shapeEditorOpen) && shapeEditor && createPortal(
-      <CanvasEditorDialog mobileCompact headerActions={shapeHeaderActions} guideMode={guideEditorOpen === true || shapeEditorGuideActive} title={study.modulation ? "Modulate" : study.morph ? "Morph" : "Edit Riff"} color={study.riff.color} colorControl={shapeColorControl} onClose={() => setShapeEditorOpen(false)}>
+      <CanvasEditorDialog mobileCompact headerActions={shapeHeaderActions} guideMode={guideEditorOpen === true || shapeEditorGuideActive} title={voiceEditMode ? "Voices" : study.modulation ? "Modulate" : study.morph ? "Morph" : "Edit Riff"} color={study.riff.color} colorControl={shapeColorControl} onClose={() => { if (voiceEditMode) onCloseVoices?.(); setShapeEditorOpen(false); }}>
         {shapeEditor}
       </CanvasEditorDialog>, document.body)}
     {denseCenter != null && isMobile && magnifiedRiff.stepCount > 60 && (

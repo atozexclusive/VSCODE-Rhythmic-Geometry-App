@@ -1,3 +1,5 @@
+import { drumNotes, grooveCell, type CellGrooves, type DrumPart } from './riffVoicePalette';
+import type { LowGuitar } from './lowGuitar';
 import { MORPH_LESSONS } from './morphLessons';
 import { MODULATION_LESSONS } from './modulationLessons';
 import { transformationResetSteps, transformationProgress } from './riffTransformTiming';
@@ -83,6 +85,8 @@ export interface RiffVoiceEvent {
   midiNote?: number;
   /** Accent cycle length in reference-grid steps; restarts with the riff reset. */
   repeatEverySteps?: number;
+  /** Removing this repeat restores silence instead of leaving a manual beat. */
+  repeatOnly?: boolean;
   /** Optional custom hits within the accent cycle. Missing means only step 1. */
   repeatPattern?: boolean[];
   /** Optional, silent completion pulse around the voice symbol. */
@@ -192,6 +196,8 @@ export interface RiffCycleStudy {
   riffSequenceEntryRepeats: number[];
   riffSequenceEntryDurationModes: RiffSequenceEntryDurationMode[];
   riffSequencePhrases: RiffSequencePhrase[];
+  drumGrooves?: CellGrooves;
+  lowGuitar?: LowGuitar;
   voiceEvents?: RiffVoiceEvent[];
   playing: boolean;
   soundEnabled: boolean;
@@ -1218,6 +1224,8 @@ export function createRiffCycleStudy(
       riffSequence,
     ),
     riffSequencePhrases,
+    ...(overrides.drumGrooves && { drumGrooves: structuredClone(overrides.drumGrooves) }),
+    ...(overrides.lowGuitar && { lowGuitar: { ...overrides.lowGuitar } }),
     voiceEvents: (overrides.voiceEvents ?? []).map((event) => ({ ...event, repeatPattern: event.repeatPattern?.slice() })),
     playing: overrides.playing ?? false,
     soundEnabled: overrides.soundEnabled ?? true,
@@ -1323,6 +1331,8 @@ export function cloneRiffCycleStudy(study: RiffCycleStudy): RiffCycleStudy {
       riffSequence,
     ),
     riffSequencePhrases,
+    ...(study.drumGrooves && { drumGrooves: structuredClone(study.drumGrooves) }),
+    ...(study.lowGuitar && { lowGuitar: { ...study.lowGuitar } }),
     voiceEvents: (study.voiceEvents ?? []).map((event) => ({ ...event, repeatPattern: event.repeatPattern?.slice() })),
     showPhraseFill: study.showPhraseFill ?? true,
     showPhraseGroupings: Boolean(study.showPhraseGroupings),
@@ -1555,13 +1565,16 @@ export function getRiffVoiceEventsForCell(
   study: RiffCycleStudy,
   cellLabel: RiffSequenceCellLabel | null | undefined,
 ): RiffVoiceEvent[] {
-  const events = study.voiceEvents ?? [];
-  const fallbackLabel = normalizeRiffSequenceCells(study.riffCells, study.riff)[0]?.label ?? 'A';
-  if (!study.riffSequenceEnabled) {
-    return events.filter((event) => event.cellLabel == null || event.cellLabel === fallbackLabel);
+  const label = grooveCell(study, cellLabel);
+  const manual = (study.voiceEvents ?? []).filter(e => (e.cellLabel ?? study.riffCells[0]?.label ?? 'A') === label);
+  const groove = study.drumGrooves?.[label];
+  if (!groove) return manual;
+  const result = manual.filter(e => !groove[e.instrument as DrumPart]);
+  for (const part of ['kick','snare','tom','cymbal'] as const) {
+    const pattern = groove[part];
+    if (pattern) result.push(...drumNotes(study, label, part, pattern));
   }
-  const effectiveLabel = cellLabel ?? fallbackLabel;
-  return events.filter((event) => (event.cellLabel ?? fallbackLabel) === effectiveLabel);
+  return result;
 }
 
 export function getRiffVoiceRepeatInterval(event: RiffVoiceEvent): number | null {
@@ -2438,7 +2451,8 @@ export function copyRiffSequenceCell(
     { ...getRiffCellTiming(source), name: label },
     source.backbeatOverrideBeats,
   );
-  const voiceEvents = getRiffVoiceEventsForCell(study, sourceLabel).map((event) => ({
+  const voiceEvents = (study.voiceEvents ?? []).filter(event =>
+    (event.cellLabel ?? cells[0]?.label ?? 'A') === sourceLabel).map((event) => ({
     ...event,
     cellLabel: label,
     repeatPattern: event.repeatPattern?.slice(),
@@ -2446,6 +2460,9 @@ export function copyRiffSequenceCell(
   return {
     ...study,
     riffCells: [...cells, copy],
+    ...(study.drumGrooves?.[sourceLabel] && {
+      drumGrooves: {...study.drumGrooves, [label]: {...study.drumGrooves[sourceLabel]}},
+    }),
     voiceEvents: [...(study.voiceEvents ?? []), ...voiceEvents],
   };
 }
@@ -2484,6 +2501,7 @@ export function removeRiffSequenceCell(
   return {
     ...study,
     riffCells: nextCells,
+    ...(study.drumGrooves && {drumGrooves: {...study.drumGrooves, [label]: undefined}}),
     riffSequence: nextSequence,
     riffSequenceEntryBars: normalizeRiffSequenceEntryBars(nextEntryBars, nextSequence, sequenceBars),
     riffSequenceEntryRepeats: normalizeRiffSequenceEntryRepeats(nextEntryRepeats, nextSequence),

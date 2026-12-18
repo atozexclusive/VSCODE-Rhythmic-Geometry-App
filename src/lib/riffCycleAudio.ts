@@ -1,3 +1,4 @@
+import { composeGuitarOffset, GuitarString, loadGuitar, type LowGuitar } from './lowGuitar';
 import { modulationTickSamples } from './modulationTick';
 import type { ModulationExportSequence } from './modulationSequenceExport';
 import { morphSequenceEvents } from './morphSequence';
@@ -11,6 +12,7 @@ import {
 } from './canvasDisplayThemes';
 import {
   getEffectiveRiffStepStateAtReferenceStep,
+  getVisibleRiffPhraseAtReferenceStep,
   getReferenceStepsPerBar,
   getReferenceStepsPerSecond,
   getResetStepCount,
@@ -28,7 +30,8 @@ import {
 
 /** Bar-based backing parts do not belong to the unmetered Modulate pulse pair. */
 export function getRiffPlaybackVoiceEvents(study: RiffCycleStudy, cellLabel?: RiffSequenceCellLabel | null) {
-  return study.modulation ? [] : getRiffVoiceEventsForCell(study, cellLabel);
+  const events = study.modulation ? [] : getRiffVoiceEventsForCell(study, cellLabel);
+  return study.lowGuitar ? events.filter(event => event.instrument !== 'guitar') : events;
 }
 
 let audioContext: AudioContext | null = null;
@@ -527,6 +530,35 @@ function triggerBackbeatPalette(sound: RiffCycleSoundSettings, gain = 0.11, atTi
   triggerBackbeatAccent(undefined, gain, atTime, target);
 }
 
+let liveString: GuitarString | undefined;
+let liveContext: AudioContext | undefined;
+
+export async function prepareLowGuitar() {
+  const context = getAudioContext();
+  if (!context) throw new Error('Guitar audio unavailable');
+  await loadGuitar(context);
+}
+
+export function guitarSettingsAtStep(study: RiffCycleStudy, settings: LowGuitar, step: number, index: number): LowGuitar {
+  if (settings.articulation !== 'compose') return settings;
+  const offset = composeGuitarOffset(getVisibleRiffPhraseAtReferenceStep(study, step), index, step);
+  return { tuning: settings.tuning + offset, articulation: 'auto' };
+}
+
+export function playLowGuitar(settings: LowGuitar, accent: boolean, gain: number) {
+  const context = getAudioContext();
+  if (!context) return;
+  if (!liveString || liveContext !== context) {
+    liveContext = context;
+    liveString = new GuitarString(context, context.destination);
+  }
+  liveString.hit(settings, accent, gain);
+}
+
+export function silenceLowGuitar() {
+  liveString?.stop();
+}
+
 export function resumeRiffCycleAudio(): void {
   const context = getAudioContext();
   if (context && context.state !== 'running' && context.state !== 'closed') {
@@ -642,6 +674,8 @@ export function createRiffCycleExportAudioStream(
     return destination.stream;
   }
 
+  const guitar = study.lowGuitar && !study.morph && !study.modulation
+    ? new GuitarString(context, destination) : undefined;
   for (let referenceStep = 0; referenceStep <= totalSteps; referenceStep += 1) {
     const atTime = scheduleStartTime + referenceStep / stepsPerSecond;
     if (!study.modulation && study.soundEnabled && study.referenceSoundEnabled && study.referenceGain > 0 && isReferenceBeatStart(study, referenceStep)) {
@@ -676,7 +710,8 @@ export function createRiffCycleExportAudioStream(
     const riffStepState = getEffectiveRiffStepStateAtReferenceStep(study, riffReferenceStep);
     const innerClockAudioEnabled = !pickupActive;
     if (!study.morph && !study.modulation && innerClockAudioEnabled && study.soundEnabled && study.riff.soundEnabled && riffStepState.active) {
-      triggerRiffPulse({
+      if (guitar && study.lowGuitar) guitar.hit(guitarSettingsAtStep(study, study.lowGuitar, riffReferenceStep, riffStepState.phraseIndex), riffStepState.accented, study.riff.gain, atTime);
+      else triggerRiffPulse({
         frequency: study.riff.pitchHz,
         gain: study.riff.gain,
         accented: riffStepState.accented,
@@ -705,6 +740,7 @@ export function createRiffCycleExportAudioStream(
     }
   }
 
+  guitar?.stop(scheduleStartTime + (totalSteps + 1) / stepsPerSecond);
   if ((study.morph || study.modulation) && study.soundEnabled && !study.modulation?.hideRiff && study.riff.soundEnabled) {
     const events = morphSequenceEvents(study, totalSteps);
     for (const event of events) {

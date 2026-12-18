@@ -32,6 +32,7 @@ export default function RiffShapeEditor({ study, onStepCount, onEndingLength, on
         {tab === 'riff' && patternTools ? <div className="riff-step-tools">{patternTools}</div> : null}
 </>;
   if (study.modulation && modulationEditor) return <div className="riff-shape-editor">{modulationEditor}</div>;
+  if (voicesEditor && !study.morph && !study.modulation) return <div className="riff-shape-editor">{voicesEditor}</div>;
   if (study.morph && morphEditor) return <div className="riff-shape-editor">{morphEditor}</div>;
   return <div className="riff-shape-editor" style={{ ['--riff-editor-color' as string]: study.riff.color }}>
     <div role="tablist" aria-label="Edit pattern" className="riff-editor-tabs">
@@ -44,7 +45,7 @@ export default function RiffShapeEditor({ study, onStepCount, onEndingLength, on
     <div id={`${id}-panel`} data-guide={`canvas-editor-${tab}`} role="tabpanel" aria-labelledby={`${id}-tab-${tab}`}
       className={`riff-shape-editor-panel mt-3 space-y-3 ${tab === 'riff' && sequencer ? 'riff-shape-editor-sequence' : 'rounded-xl border p-3'}`}
       style={tab === 'riff' && sequencer ? undefined : { borderColor: `${accent}26`, background: `linear-gradient(145deg, ${accent}0d, rgba(17,17,22,.65))` }}>
-      {tab === 'riff' ? voicesEditor : null}
+
       {tab === 'bar' ? bar : tab === 'riff' && sequencer ? sequencer(study.riffSequenceEnabled ? stepControls :
         <div className="riff-standalone-step-editor space-y-3 rounded-xl border p-3" style={{ borderColor: `${accent}26`, background: `linear-gradient(145deg, ${accent}0d, rgba(17,17,22,.65))` }}>{stepControls}</div>
       ) : stepControls}

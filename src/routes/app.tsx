@@ -1,3 +1,4 @@
+import { clearAllRiffVoices, detachDrum, grooveCell, grooveSurface, setDrumPattern } from '../lib/riffVoicePalette';
 import type { ModulationTransitionPlan } from '../lib/modulationSequenceExport';
 import { randomizeRiffMode, modeRandomTitles } from '../lib/riffModeRandom';
 import { useMorphAutomation } from '../hooks/useMorphAutomation';
@@ -55,7 +56,6 @@ import PolyrhythmCanvas from '../components/PolyrhythmCanvas';
 import PolyrhythmSidebar, { PolyrhythmSceneThumbnail } from '../components/PolyrhythmSidebar';
 import RiffCycleCanvas from '../components/RiffCycleCanvas';
 import { canMoveSceneFolder, getSceneFolderParent, loadRiffSceneFolders, loadStudySceneFolders, mergeSceneLibraryEntries, normalizeSceneFolder, removeSceneFolder, RIFF_FOLDERS_STORAGE_KEY, STUDY_FOLDERS_STORAGE_KEY, type SceneFolder } from '../lib/sceneFolders';
-import { RiffVoiceAccentControl } from '../components/RiffVoiceAccentControl';
 import RiffCycleSidebar, { RiffSceneThumbnail } from '../components/RiffCycleSidebar';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '../components/ui/dropdown-menu';
 import InfoTip from '../components/InfoTip';
@@ -272,7 +272,8 @@ import {
   type RiffVoiceInstrument,
   type RiffVoiceSurface,
 } from '../lib/riffCycleStudy';
-import { resumeRiffCycleAudio, triggerRiffVoiceInstrument } from '../lib/riffCycleAudio';
+import { defaultGuitar, type LowGuitar } from '../lib/lowGuitar';
+import { playLowGuitar, prepareLowGuitar, resumeRiffCycleAudio, triggerRiffVoiceInstrument } from '../lib/riffCycleAudio';
 import { buildRiffCycleMidiFile, type RiffMidiExportMode } from '../lib/riffCycleMidi';
 import { buildPolyrhythmMidiFile, type PolyrhythmMidiExportMode } from '../lib/polyrhythmMidi';
 import { buildOrbitMidiFile } from '../lib/orbitMidi';
@@ -8124,7 +8125,8 @@ function OrbitalPolymeter() {
   const [activeRiffVoice, setActiveRiffVoice] = useState<'riff' | RiffVoiceId>('riff');
   const [riffVoiceAccentBeat, setRiffVoiceAccentBeat] = useState(0);
   const [selectedRiffVoiceInstrument, setSelectedRiffVoiceInstrument] =
-    useState<RiffVoiceInstrument>('snare');
+    useState<RiffVoiceInstrument>('kick');
+  const [voiceSurface, setVoiceSurface] = useState<RiffVoiceSurface>('beat');
   const [selectedGuitarMidiNote, setSelectedGuitarMidiNote] = useState(60);
   const [riffGuitarPitchMode, setRiffGuitarPitchMode] = useState(false);
   const [guitarPitchArmed, setGuitarPitchArmed] = useState(false);
@@ -10181,6 +10183,7 @@ function OrbitalPolymeter() {
   }, [riffCycleStudy]);
 
   const handleToggleRiffVoiceEvent = useCallback((surface: RiffVoiceSurface, index: number) => {
+    if (activeRiffVoice === 'guitar' && riffCycleStudy.lowGuitar) return;
     if (surface === 'beat') setRiffVoiceAccentBeat(index);
     if (
       !canUseProFeature(effectivePlan, 'riff-voices') ||
@@ -10191,7 +10194,9 @@ function OrbitalPolymeter() {
     }
     const instrument: RiffVoiceInstrument =
       activeRiffVoice === 'guitar' ? 'guitar' : selectedRiffVoiceInstrument;
-    setRiffCycleStudy((current) => {
+    setVoiceSurface(surface);
+    setRiffCycleStudy((previous) => {
+      const current = detachDrum(previous, grooveCell(previous, selectedRiffSequenceCellLabel), instrument);
       const currentEvents = current.voiceEvents ?? [];
       const cellLabel = current.riffSequenceEnabled ? selectedRiffSequenceCellLabel : undefined;
       const fallbackCellLabel = current.riffCells[0]?.label ?? 'A';
@@ -10201,7 +10206,7 @@ function OrbitalPolymeter() {
           event.instrument === instrument &&
           event.surface === surface &&
           event.index === index &&
-          (!current.riffSequenceEnabled || (event.cellLabel ?? fallbackCellLabel) === cellLabel),
+          (event.cellLabel ?? fallbackCellLabel) === (cellLabel ?? fallbackCellLabel),
       );
       if (activeRiffVoice === 'guitar' && riffGuitarPitchMode) {
         if (existingIndex >= 0) {
@@ -10248,36 +10253,40 @@ function OrbitalPolymeter() {
             }];
       return { ...current, voiceEvents };
     });
-  }, [activeRiffVoice, effectivePlan, guitarPitchArmed, requireEditableRiffCycleStudy, riffGuitarPitchMode, selectedGuitarMidiNote, selectedRiffSequenceCellLabel, selectedRiffVoiceInstrument]);
+  }, [riffCycleStudy.lowGuitar, activeRiffVoice, effectivePlan, guitarPitchArmed, requireEditableRiffCycleStudy, riffGuitarPitchMode, selectedGuitarMidiNote, selectedRiffSequenceCellLabel, selectedRiffVoiceInstrument]);
 
-  const handleSetRiffVoiceRepeat = useCallback((surface: RiffVoiceSurface, index: number, interval: number | undefined, pattern?: boolean[], accentCycleFlash?: boolean, accentSurface?: 'bar' | 'riff') => {
+  const handleSetRiffVoiceRepeat = useCallback((instrument: RiffVoiceInstrument, surface: RiffVoiceSurface, index: number, interval: number | undefined, pattern?: boolean[], accentCycleFlash?: boolean, accentSurface?: 'bar' | 'riff') => {
     if (!canUseProFeature(effectivePlan, 'riff-voices') || activeRiffVoice === 'riff' || !requireEditableRiffCycleStudy()) return;
     if (interval != null && (!Number.isInteger(interval) || interval < 1 || interval > 100)) return;
-    const instrument: RiffVoiceInstrument = activeRiffVoice === 'guitar' ? 'guitar' : selectedRiffVoiceInstrument;
-    setRiffCycleStudy((current) => {
+    setSelectedRiffVoiceInstrument(instrument);
+    setRiffCycleStudy((previous) => {
+      const current = detachDrum(previous, grooveCell(previous, selectedRiffSequenceCellLabel), instrument);
       const events = current.voiceEvents ?? [];
       const cellLabel = current.riffSequenceEnabled ? selectedRiffSequenceCellLabel : undefined;
       const fallback = current.riffCells[0]?.label ?? 'A';
       const existing = events.findIndex((event) => event.voice === activeRiffVoice && event.instrument === instrument &&
         event.surface === surface && event.index === index &&
-        (!current.riffSequenceEnabled || (event.cellLabel ?? fallback) === cellLabel));
+        (event.cellLabel ?? fallback) === (cellLabel ?? fallback));
       if (existing < 0 && interval == null) return current;
       const repeatPattern = interval != null && pattern != null
         ? Array.from({ length: interval }, (_, i) => pattern[i] === true) : undefined;
-      const voiceEvents = existing >= 0
+      const voiceEvents = existing >= 0 && interval == null && events[existing].repeatOnly
+        ? events.filter((_, i) => i !== existing)
+        : existing >= 0
         ? events.map((event, i) => i === existing ? { ...event, repeatEverySteps: interval, repeatPattern, accentCycleFlash: accentCycleFlash ?? event.accentCycleFlash, accentSurface: accentSurface ?? event.accentSurface } : event)
-        : [...events, { voice: activeRiffVoice, instrument, surface, index, cellLabel, repeatEverySteps: interval, repeatPattern, accentCycleFlash, accentSurface,
+        : [...events, { voice: activeRiffVoice, instrument, surface, index, cellLabel, repeatOnly:true, repeatEverySteps: interval, repeatPattern, accentCycleFlash, accentSurface,
             ...(activeRiffVoice === 'guitar' ? { midiNote: selectedGuitarMidiNote } : {}) }];
       return { ...current, voiceEvents };
     });
-  }, [activeRiffVoice, effectivePlan, requireEditableRiffCycleStudy, selectedGuitarMidiNote, selectedRiffSequenceCellLabel, selectedRiffVoiceInstrument]);
+  }, [activeRiffVoice, effectivePlan, requireEditableRiffCycleStudy, selectedGuitarMidiNote, selectedRiffSequenceCellLabel]);
 
   const handleSetSelectedGuitarPitch = useCallback((midiNote: number) => {
     setSelectedGuitarMidiNote(midiNote);
     setGuitarPitchArmed(true);
+    if (muted || !riffCycleStudy.soundEnabled) return;
     resumeRiffCycleAudio();
     triggerRiffVoiceInstrument('guitar', 0, undefined, undefined, midiNote);
-  }, []);
+  }, [muted, riffCycleStudy.soundEnabled]);
 
   const handleToggleGuitarPitchMode = useCallback(() => {
     setRiffGuitarPitchMode((current) => {
@@ -10288,7 +10297,7 @@ function OrbitalPolymeter() {
   }, []);
 
   useEffect(() => {
-    if (activeRiffVoice === 'guitar' && riffVoicesOpen) return;
+    if (riffVoicesOpen) return;
     setRiffGuitarPitchMode(false);
     setGuitarPitchArmed(false);
     setSelectedGuitarPitchTarget(null);
@@ -10315,26 +10324,16 @@ function OrbitalPolymeter() {
   );
 
   const handleClearActiveRiffVoice = useCallback(() => {
-    if (activeRiffVoice === 'riff' || !requireEditableRiffCycleStudy()) return;
-    setRiffCycleStudy((current) => ({
-      ...current,
-      voiceEvents: (current.voiceEvents ?? []).filter(
-        (event) => {
-          const fallbackCellLabel = current.riffCells[0]?.label ?? 'A';
-          const belongsToSelectedCell =
-            !current.riffSequenceEnabled ||
-            (event.cellLabel ?? fallbackCellLabel) === selectedRiffSequenceCellLabel;
-          return !(
-            belongsToSelectedCell &&
-            event.voice === activeRiffVoice &&
-            event.surface === 'subdivision' &&
-            (activeRiffVoice !== 'drums' || event.instrument === selectedRiffVoiceInstrument)
-          );
-        },
-      ),
-    }));
+    if (!canUseProFeature(effectivePlan, 'riff-voices') || activeRiffVoice === 'riff' || !requireEditableRiffCycleStudy()) return;
+    setRiffCycleStudy(previous => {
+      const label = grooveCell(previous, selectedRiffSequenceCellLabel);
+      const instrument = activeRiffVoice === 'guitar' ? 'guitar' : selectedRiffVoiceInstrument;
+      const current = detachDrum(previous, label, instrument, true);
+      return {...current, voiceEvents: (current.voiceEvents ?? []).filter(event =>
+        (event.cellLabel ?? current.riffCells[0]?.label ?? 'A') !== label || event.instrument !== instrument)};
+    });
     setSelectedRiffCycleStep(null);
-  }, [activeRiffVoice, requireEditableRiffCycleStudy, selectedRiffSequenceCellLabel, selectedRiffVoiceInstrument]);
+  }, [activeRiffVoice, effectivePlan, requireEditableRiffCycleStudy, selectedRiffSequenceCellLabel, selectedRiffVoiceInstrument]);
 
   const handleRemoveLastRiffSequenceCell = useCallback(() => {
     if (!requireEditableRiffCycleStudy()) {
@@ -15347,23 +15346,6 @@ function OrbitalPolymeter() {
   );
   const riffAccentBeat = Math.min(riffVoiceAccentBeat, riffCycleStudy.reference.numerator - 1);
   const riffAccentInstrument = activeRiffVoice === 'guitar' ? 'guitar' : selectedRiffVoiceInstrument;
-  const riffAccentEvent = riffEditableVoiceEvents.find((event) => event.voice === activeRiffVoice &&
-    event.instrument === riffAccentInstrument && event.surface === 'beat' && event.index === riffAccentBeat);
-  const riffVoiceAccentControl = activeRiffVoice !== 'riff' ? (
-    <RiffVoiceAccentControl
-      key={`${activeRiffVoice}-${riffAccentInstrument}-${selectedRiffSequenceCellLabel}-${riffAccentBeat}`}
-      beat={riffAccentBeat + 1}
-      instrument={riffAccentInstrument}
-      value={riffAccentEvent?.repeatEverySteps}
-      pattern={riffAccentEvent?.repeatPattern}
-      accentSurface={riffAccentEvent?.accentSurface ?? 'bar'}
-      onAccentSurfaceChange={(surface) => handleSetRiffVoiceRepeat('beat', riffAccentBeat, riffAccentEvent?.repeatEverySteps, riffAccentEvent?.repeatPattern, undefined, surface)}
-      cycleFlash={riffAccentEvent?.accentCycleFlash === true}
-      onCycleFlashChange={(enabled) => handleSetRiffVoiceRepeat('beat', riffAccentBeat, riffAccentEvent?.repeatEverySteps, riffAccentEvent?.repeatPattern, enabled)}
-      onChange={(interval, pattern) => handleSetRiffVoiceRepeat('beat', riffAccentBeat, interval, pattern)}
-    />
-  ) : null;
-
   const riffVoiceActiveSteps = Array.from({ length: riffEditableStepCount }, (_, index) =>
     activeRiffVoice !== 'riff' &&
     riffEditableVoiceEvents.some(
@@ -15436,7 +15418,7 @@ function OrbitalPolymeter() {
       (riffDesktopPatternEditorOpen && riffDesktopEditTab === 'bar') ||
       (riffDesktopPatternEditorOpen && riffDesktopEditTab === 'phrase')
     );
-  const riffCanvasStudy = useMemo<RiffCycleStudy>(() => {
+  const editableCanvasStudy = useMemo<RiffCycleStudy>(() => {
     if (!riffCellEditPreviewActive || !riffSelectedSequenceCell) {
       return riffCycleStudy;
     }
@@ -15444,6 +15426,7 @@ function OrbitalPolymeter() {
       ...riffCycleStudy,
       riffSequenceEnabled: true,
       riffCells: [riffSelectedSequenceCell],
+      drumGrooves: undefined,
       riffSequence: [riffSelectedSequenceCell.label],
       voiceEvents: getRiffVoiceEventsForCell(
         riffCycleStudy,
@@ -15459,6 +15442,8 @@ function OrbitalPolymeter() {
       },
     };
   }, [riffCellEditPreviewActive, riffCycleStudy, riffEditableReference, riffSelectedSequenceCell]);
+  const riffCanvasStudy = riffVoicesLocked && (editableCanvasStudy.lowGuitar || editableCanvasStudy.drumGrooves)
+    ? {...editableCanvasStudy, lowGuitar: undefined, drumGrooves: undefined} : editableCanvasStudy;
   const handleSetRiffEditableColor = useCallback(
     (color: string) => {
       if (riffSelectedSequenceCell) {
@@ -15768,32 +15753,117 @@ function OrbitalPolymeter() {
       onPressStep={index => { handleSelectRiffCycleStep(index); handleToggleRiffCycleStep(index); }} />
     </div>
   </RiffModulationControls>;
+  const closeVoices = () => {
+    setRiffVoicesOpen(false);
+    setActiveRiffVoice('riff');
+    setSelectedRiffCycleStep(null);
+  };
+  const selectVoice = (id: RiffVoiceInstrument) => {
+    const pattern = id !== 'guitar'
+      ? riffCycleStudy.drumGrooves?.[grooveCell(riffCycleStudy, selectedRiffSequenceCellLabel)]?.[id] : undefined;
+    const placed = riffEditableVoiceEvents.filter(event => event.instrument === id);
+    if (pattern) setVoiceSurface(grooveSurface(pattern));
+    else if (placed.length && !placed.some(event => event.surface === voiceSurface)) setVoiceSurface(placed[0].surface);
+    setSelectedRiffVoiceInstrument(id);
+    setActiveRiffVoice(id === 'guitar' ? 'guitar' : 'drums');
+    setSelectedRiffCycleStep(null);
+    if (id === 'guitar') {
+      void prepareLowGuitar().catch(() => toast.error('Could not load low guitar. Select Guitar to retry.'));
+      if (!muted && riffCycleStudy.soundEnabled && !riffCycleStudy.playing) {
+        resumeRiffCycleAudio();
+        playLowGuitar({ ...defaultGuitar, tuning: riffCycleStudy.lowGuitar?.tuning ?? 30 }, false, riffCycleStudy.riff.gain);
+      }
+      return;
+    }
+    if (!muted && riffCycleStudy.soundEnabled) {
+      resumeRiffCycleAudio();
+      triggerRiffVoiceInstrument(id, 0, undefined, undefined, selectedGuitarMidiNote);
+    }
+  };
+  const toggleMobileEditor = () => {
+    if (riffMobileSection === 'edit') closeVoices();
+    else recordTutorialEvent('riff-open-edit');
+    setRiffMobileSection(riffMobileSection === 'edit' ? null : 'edit');
+  };
+  const openVoices = () => {
+    if (riffVoicesLocked) return openProPrompt('riff-voices');
+    setRiffVoicesOpen(true);
+    selectVoice(selectedRiffVoiceInstrument);
+  };
+  const guitar = riffCycleStudy.lowGuitar;
+  const changeGuitar = (next?: LowGuitar) => {
+    if (riffVoicesLocked || !requireEditableRiffCycleStudy()) return;
+    setRiffCycleStudy(current => ({ ...current, lowGuitar: next }));
+  };
   const riffVoicesEditor = riffVoicesOpen && !riffVoicesLocked ? <RiffVoiceOptions
-    voice={activeRiffVoice} instrument={selectedRiffVoiceInstrument} scope={riffEditableLabel}
-    beatCount={riffCycleStudy.reference.numerator} events={riffEditableVoiceEvents}
-    accentControls={riffVoiceAccentControl}
-    onClose={() => { setRiffVoicesOpen(false); setActiveRiffVoice('riff'); setSelectedRiffCycleStep(null); }}
-    onSelectVoice={voice => {
-      setActiveRiffVoice(voice);
-      if (voice === 'guitar') setSelectedRiffVoiceInstrument('guitar');
-      if (voice === 'drums' && selectedRiffVoiceInstrument === 'guitar') setSelectedRiffVoiceInstrument('snare');
+    pitching={riffAccentInstrument === 'guitar' && riffGuitarPitchMode} instrument={riffAccentInstrument} surface={voiceSurface} onSurface={setVoiceSurface}
+    counts={{beat: riffCycleStudy.reference.numerator, 'reference-subdivision': getReferenceStepsPerBar(riffCycleStudy.reference), subdivision: riffEditableStepCount}}
+    events={riffEditableVoiceEvents} onRepeat={(part,beat,loop) => handleSetRiffVoiceRepeat(part,'beat',beat,loop?.steps.length,loop?.steps,loop?.flash,loop?.surface)} accentBeat={riffAccentBeat}
+    cells={riffCycleStudy.riffCells.map(c => c.label)} cell={riffSelectedSequenceCell?.label} onCell={handleSelectRiffSequenceCell}
+    onToggle={handleToggleRiffVoiceEvent} onClear={handleClearActiveRiffVoice}
+    onClearAll={() => {
+      if (riffVoicesLocked || !requireEditableRiffCycleStudy()) return;
+      setRiffCycleStudy(clearAllRiffVoices);
+      setRiffGuitarPitchMode(false);
       setSelectedRiffCycleStep(null);
     }}
-    onSelectInstrument={instrument => { setSelectedRiffVoiceInstrument(instrument); setSelectedRiffCycleStep(null); }}
-    onToggleBeat={handleToggleRiffVoiceBeat}
-    guitarControls={<div className="space-y-2">
+    onSelectInstrument={selectVoice} onClose={closeVoices}
+    study={riffCycleStudy} playback={riffCyclePlaybackStateRef} display={canvasDisplayState.riff}
+    onGroove={(part, pattern) => {
+      if (riffVoicesLocked || !requireEditableRiffCycleStudy()) return;
+      setRiffCycleStudy(current => setDrumPattern(current, grooveCell(current, selectedRiffSequenceCellLabel), part, pattern));
+      if (pattern) setVoiceSurface(grooveSurface(pattern));
+      setSelectedRiffVoiceInstrument(part);
+      setSelectedRiffCycleStep(null);
+    }}
+    following={!!guitar}
+    guitarMode={<>
+      <div className="vd-places vd-guitar-mode" role="group" aria-label="Guitar mode">
+        <button type="button" aria-pressed={!!guitar} onClick={() => {
+          if (guitar) return;
+          resumeRiffCycleAudio();
+          changeGuitar(defaultGuitar);
+        }}><Link2 size={15} aria-hidden="true"/>Follow riff</button>
+        <button type="button" aria-pressed={!guitar} onClick={() => changeGuitar()}><Pencil size={14} aria-hidden="true"/>Manual</button>
+      </div>
+      {guitar && <>
+        <div className="vd-bar vd-tuning vd-guitar-tuning">
+          <span><Music2 size={15} aria-hidden="true"/>Tuning</span>
+          <button type="button" aria-label="Tune down" disabled={guitar.tuning <= 24}
+            onClick={() => changeGuitar({...guitar, tuning: guitar.tuning - 1})}><Minus size={15}/></button>
+          <strong>{getGuitarMidiNoteLabel(guitar.tuning)}</strong>
+          <button type="button" aria-label="Tune up" disabled={guitar.tuning >= 42}
+            onClick={() => changeGuitar({...guitar, tuning: guitar.tuning + 1})}><Plus size={15}/></button>
+        </div>
+        <div className="vd-places vd-articulation" role="group" aria-label="Articulation">
+          {(['auto','mute','open','compose'] as const).map(articulation => <button type="button" key={articulation}
+            aria-pressed={guitar.articulation === articulation}
+            onClick={() => changeGuitar({...guitar, articulation})}>
+            <svg aria-hidden="true" width="36" height="14" viewBox="0 0 36 14" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round">
+              <path d={{
+                auto:'M3 7h10 M19 7h1 M26 7h7',
+                mute:'M3 7h1 M13 7h1 M23 7h1 M32 7h1',
+                open:'M3 7h30',
+                compose:'M3 11h5 M13 6h5 M23 9h3 M30 3h3',
+              }[articulation]}/>
+            </svg>
+            {{auto:'Auto',mute:'Mute',open:'Open',compose:'Compose'}[articulation]}
+          </button>)}
+        </div>
+        <p>{guitar.articulation === 'compose' ? 'Pitch varies by a few frets. Accents still ring.' :
+          guitar.articulation === 'auto' ? 'Accents ring until the next hit. Other hits stay short.' :
+          guitar.articulation === 'open' ? 'Every hit rings until the next one.' : 'Every hit is palm-muted.'}</p>
+      </>}
+    </>}
+    guitarControls={<div className="flex-1 space-y-2">
       <StudyShellButton size="compact" tone="green" highlighted={riffGuitarPitchMode} aria-pressed={riffGuitarPitchMode}
-        onClick={handleToggleGuitarPitchMode} className="w-full !h-8 !rounded-lg !text-[9px]">Pitch</StudyShellButton>
+        onClick={handleToggleGuitarPitchMode} className="w-full !h-8 !rounded-lg !text-[9px]">{riffGuitarPitchMode ? 'Back to sounds' : 'Pitch'}</StudyShellButton>
       {riffGuitarPitchMode ? <>
-        <p className="text-[9px] text-emerald-200/60">{guitarPitchArmed ? 'Tap a step to place or change its note.' : 'Choose a note, then tap a step.'}</p>
         <GuitarPitchPicker midiNote={selectedGuitarMidiNote} onChange={handleSetSelectedGuitarPitch} compact />
       </> : null}
     </div>}
   /> : null;
-  const riffShapeEditor = <RiffShapeEditor voicesEditor={riffVoicesEditor} modulationEditor={riffModulationEditor} morphEditor={riffMorphEditor}
-    guideTab={helpOpen && helpContext === 'surface' ? currentGuideStep?.target === 'canvas-editor-bar' ? 'bar' : currentGuideStep?.target === 'canvas-editor-ending' ? 'ending' : currentGuideStep?.target.startsWith('canvas-editor-') ? 'riff' : undefined : undefined}
-    study={riffSelectedSequenceCell ? { ...riffCycleStudy, reference: riffEditableReference, riff: { ...riffCycleStudy.riff, ...riffSelectedSequenceCell } } : riffCycleStudy}
-    patternTools={<div className="space-y-2">
+  const riffEditorPatternTools = <div className="space-y-2">
       <RiffPatternToolbar morphStudy={riffCycleStudy} onMorphChange={handleRiffMorphChange} guideTarget="canvas-editor-tools"
         patternToolsLocked={riffPatternToolsLocked}
         patternActionsDisabled={activeRiffVoice !== 'riff'}
@@ -15804,16 +15874,16 @@ function OrbitalPolymeter() {
         onOffset={handleRotateRiffCycle}
         onInvert={handleInvertRiffCycle}
         onMirror={handleMirrorRiffCycle}
-        onToggleVoices={() => {
-          setRiffVoicesOpen(open => !open);
-          setActiveRiffVoice('riff');
-          setSelectedRiffCycleStep(null);
-        }}
+        onToggleVoices={riffVoicesOpen ? closeVoices : openVoices}
         onClear={activeRiffVoice === 'riff' ? handleClearRiffCycle : handleClearActiveRiffVoice}
         onLockedPatternTools={() => openProPrompt('riff-pattern-tools')}
         onLockedVoices={() => openProPrompt('riff-voices')}
       />
-    </div>}
+    </div>;
+  const riffShapeEditor = <RiffShapeEditor voicesEditor={riffVoicesEditor} modulationEditor={riffModulationEditor} morphEditor={riffMorphEditor}
+    guideTab={helpOpen && helpContext === 'surface' ? currentGuideStep?.target === 'canvas-editor-bar' ? 'bar' : currentGuideStep?.target === 'canvas-editor-ending' ? 'ending' : currentGuideStep?.target.startsWith('canvas-editor-') ? 'riff' : undefined : undefined}
+    study={riffSelectedSequenceCell ? { ...riffCycleStudy, reference: riffEditableReference, riff: { ...riffCycleStudy.riff, ...riffSelectedSequenceCell } } : riffCycleStudy}
+    patternTools={riffEditorPatternTools}
     riffStepLabel={activeRiffVoice === 'riff' ? riffSelectedSequenceCell ? `Cell ${riffSelectedSequenceCell.label} Steps` : 'Riff Steps' : `${riffRollLabel} Steps`}
     sequencer={RIFF_CELL_SEQUENCE_FEATURE_ENABLED ? (stepEditor) => <div className="space-y-3"><RiffCellSequenceEditor
                               stepEditor={riffCycleStudy.riffSequenceEnabled ? stepEditor : null}
@@ -20000,7 +20070,7 @@ function OrbitalPolymeter() {
                 presentationMode={presentationMode}
                 audioEnabled={!muted}
                 overlayEditMode={riffOverlayEditMode && riffMobilePhrasePanelActive}
-                voiceEditMode={activeRiffVoice !== 'riff' && !presentationMode}
+                voiceEditMode={!!riffVoicesEditor && !presentationMode} onCloseVoices={closeVoices}
                 selectedVoiceInstrument={activeRiffVoice === 'guitar' ? 'guitar' : selectedRiffVoiceInstrument}
                 selectedSequenceCellLabel={selectedRiffSequenceCellLabel}
                 selectedSequencePhraseIndex={selectedRiffSequencePhraseIndex}
@@ -20547,124 +20617,6 @@ function OrbitalPolymeter() {
 	                  </div>
                 </div>
 
-                <div className="hidden">
-                  <StudyShellButton
-                    tone="blue"
-                    highlighted={riffVoicesOpen || activeRiffVoice !== 'riff'}
-                    icon={<SlidersVertical size={15} aria-hidden="true" />}
-                    onClick={() => setRiffVoicesOpen((open) => !open)}
-                    className="w-full !h-9 !rounded-xl !text-[9px]"
-                  >
-                    Voices
-                  </StudyShellButton>
-                  {riffVoicesOpen ? (
-                    <div className="space-y-3 rounded-2xl border border-[#B6A0FF]/20 bg-[#B6A0FF]/[0.045] p-3">
-                      <div className="grid grid-cols-3 gap-1.5">
-                        {([
-                          ['riff', 'Riff'],
-                          ['drums', 'Drums'],
-                          ['guitar', 'Guitar'],
-                        ] as const).map(([voice, label]) => (
-                          <button
-                            key={`mobile-voice-${voice}`}
-                            type="button"
-                            onClick={() => {
-                              setActiveRiffVoice(voice);
-                              if (voice === 'guitar') setSelectedRiffVoiceInstrument('guitar');
-                            }}
-                            className="rounded-xl border px-2 py-2.5 text-center"
-                            style={{
-                              borderColor: activeRiffVoice === voice ? 'rgba(182,160,255,0.5)' : 'rgba(255,255,255,0.08)',
-                              background: activeRiffVoice === voice ? 'rgba(182,160,255,0.14)' : 'rgba(255,255,255,0.025)',
-                              color: activeRiffVoice === voice ? '#D1C5FF' : 'rgba(255,255,255,0.48)',
-                            }}
-                          >
-                            <span className="flex h-[18px] items-center justify-center">
-                              <RiffVoiceLayerGlyph voice={voice} className="h-6 w-6" />
-                            </span>
-                            <span className="mt-1 block text-[8px] font-mono uppercase tracking-[0.1em]">{label}</span>
-                          </button>
-                        ))}
-                      </div>
-                      {activeRiffVoice === 'drums' ? (
-                        <div className="grid grid-cols-4 gap-1.5">
-                          {([
-                            ['snare', 'Snare', '🥁'],
-                            ['tom', 'Tom', '🪘'],
-                            ['kick', 'Kick', '🦶'],
-                            ['cymbal', 'Cymbal', ''],
-                          ] as const).map(([instrument, label]) => (
-                            <button
-                              key={`mobile-instrument-${instrument}`}
-                              type="button"
-                              onClick={() => setSelectedRiffVoiceInstrument(instrument)}
-                              className="rounded-lg border px-1 py-2 text-center"
-                              style={{
-                                borderColor: selectedRiffVoiceInstrument === instrument ? 'rgba(255,209,102,0.5)' : 'rgba(255,255,255,0.08)',
-                                background: selectedRiffVoiceInstrument === instrument ? 'rgba(255,209,102,0.12)' : 'rgba(255,255,255,0.025)',
-                                color: selectedRiffVoiceInstrument === instrument ? '#FFD166' : 'rgba(255,255,255,0.48)',
-                              }}
-                            >
-                              <span className="flex h-[17px] items-center justify-center text-[17px] leading-none">
-                                <RiffVoiceGlyph instrument={instrument} className="h-6 w-6" />
-                              </span>
-                              <span className="mt-1 block text-[7px] font-mono uppercase tracking-[0.07em]">{label}</span>
-                            </button>
-                          ))}
-                        </div>
-                      ) : null}
-                      {activeRiffVoice !== 'riff' ? (
-                        <div className="space-y-2 rounded-xl border border-white/8 bg-black/20 p-2">
-                          {([
-                            ['Beats', 'beat', riffCycleStudy.reference.numerator],
-                            ['Subdivisions', 'subdivision', riffEditableStepCount],
-                          ] as const).map(([label, surface, count]) => (
-                            <div key={`mobile-${surface}`}>
-                              <div className="mb-1 text-[8px] font-mono uppercase tracking-[0.12em] text-white/36">{label}</div>
-                              <div className="flex gap-1 overflow-x-auto pb-1 [scrollbar-width:none]">
-                                {Array.from({ length: count }, (_, index) => {
-                                  const events = riffEditableVoiceEvents.filter(
-                                    (event) => event.voice === activeRiffVoice && event.surface === surface && event.index === index,
-                                  );
-                                  return (
-                                    <button
-                                      key={`mobile-${surface}-${index}`}
-                                      type="button"
-                                      onClick={() => handleToggleRiffVoiceEvent(surface, index)}
-                                      className="flex h-10 min-w-10 shrink-0 flex-col items-center justify-center rounded-lg border"
-                                      style={{
-                                        borderColor: events.length ? 'rgba(182,160,255,0.44)' : 'rgba(255,255,255,0.08)',
-                                        background: events.length ? 'rgba(182,160,255,0.12)' : 'rgba(255,255,255,0.025)',
-                                      }}
-                                    >
-                                      <span className="flex max-w-9 items-center justify-center gap-0.5 truncate text-[12px] leading-none">
-                                        {events.length
-                                          ? events.map((event, eventIndex) => (
-                                              <RiffVoiceGlyph
-                                                key={`${event.instrument}-${eventIndex}`}
-                                                instrument={event.instrument}
-                                                className="h-4 w-4"
-                                              />
-                                            ))
-                                          : '·'}
-                                      </span>
-                                      <span className="mt-0.5 text-[6px] font-mono text-white/32">{index + 1}</span>
-                                    </button>
-                                  );
-                                })}
-                              </div>
-                              {surface === 'beat' ? riffVoiceAccentControl : null}
-                            </div>
-                          ))}
-                          <div className="text-[8px] leading-snug text-[#9FDEFF]/60">
-                            Tap a quarter note, then use Accent to repeat that voice across bar lines.
-                          </div>
-                        </div>
-                      ) : null}
-                    </div>
-                  ) : null}
-                </div>
-
                 <div data-guide="riff-mobile-tempo" className="space-y-2">
                   <div className="rg-transport-tempo-row flex items-center gap-2">
                     <div className="text-[9px] font-mono uppercase tracking-[0.14em]" style={mobileRiffWhiteTitleStyle}>
@@ -20746,15 +20698,7 @@ function OrbitalPolymeter() {
                 >
                   <button
                     type="button"
-                    onClick={() =>
-                      setRiffMobileSection((current) => {
-                        const next = current === 'edit' ? null : 'edit';
-                        if (next === 'edit') {
-                          recordTutorialEvent('riff-open-edit');
-                        }
-                        return next;
-                      })
-                    }
+                    onClick={toggleMobileEditor}
                     className="min-w-0 flex-1 text-left"
                   >
                     <div
@@ -20770,6 +20714,7 @@ function OrbitalPolymeter() {
                         type="button"
                         data-guide="riff-layer-1"
                         onClick={() => {
+                          closeVoices();
                           setRiffMobileEditTab('bar');
                           setRiffMobileSection('edit');
                           recordTutorialEvent('riff-open-edit');
@@ -20814,6 +20759,7 @@ function OrbitalPolymeter() {
                         data-guide="riff-ending"
                         onClick={() => {
                           handleSetRiffEditMode('landing');
+                          closeVoices();
                           setRiffMobileEditTab('return');
                           setRiffMobileSection('edit');
                           recordTutorialEvent('riff-open-edit');
@@ -20833,15 +20779,7 @@ function OrbitalPolymeter() {
                     </div>) : null}
                     <button
                       type="button"
-                      onClick={() =>
-                        setRiffMobileSection((current) => {
-                          const next = current === 'edit' ? null : 'edit';
-                          if (next === 'edit') {
-                            recordTutorialEvent('riff-open-edit');
-                          }
-                          return next;
-                        })
-                      }
+                      onClick={toggleMobileEditor}
                       className="h-7 w-7 rounded-lg flex items-center justify-center shrink-0 active:scale-[0.97]"
                       style={{
                         ...mobileChevronButtonBaseStyle,
@@ -21110,7 +21048,7 @@ function OrbitalPolymeter() {
                       </div>
                     ) : null}
 
-                    {!riffCycleStudy.morph && !riffCycleStudy.modulation && riffMobileEditTab === 'phrase' ? (
+                    {!riffCycleStudy.morph && !riffCycleStudy.modulation && riffMobileEditTab === 'phrase' ? riffVoicesEditor ?? (
                       <div className="space-y-3">
                         <div
                           data-guide="riff-mobile-focus-pattern"
@@ -21195,123 +21133,12 @@ function OrbitalPolymeter() {
                               onOffset={handleRotateRiffCycle}
                               onInvert={handleInvertRiffCycle}
                               onMirror={handleMirrorRiffCycle}
-                              onToggleVoices={() => {
-                                setRiffVoicesOpen((open) => {
-                                  if (open) {
-                                    setActiveRiffVoice('riff');
-                                    setSelectedRiffCycleStep(null);
-                                  }
-                                  return !open;
-                                });
-                              }}
+                              onToggleVoices={riffVoicesOpen ? closeVoices : openVoices}
                               onClear={activeRiffVoice === 'riff' ? handleClearRiffCycle : handleClearActiveRiffVoice}
                               onLockedPatternTools={() => openProPrompt('riff-pattern-tools')}
                               onLockedVoices={() => openProPrompt('riff-voices')}
                             />
                           </div>
-                          {riffVoicesOpen ? (
-                          <div className="mt-2 grid grid-cols-3 gap-1.5">
-                            {([
-                              ['riff', 'Riff'],
-                              ['drums', 'Drums'],
-                              ['guitar', 'Guitar'],
-                            ] as const).map(([voice, label]) => (
-                              <StudyShellButton
-                                key={`pattern-roll-${voice}`}
-                                size="compact"
-                                tone={voice === 'riff' ? 'amber' : voice === 'drums' ? 'blue' : 'green'}
-                                highlighted={activeRiffVoice === voice}
-                                onClick={() => {
-                                  setActiveRiffVoice(voice);
-                                  if (voice === 'guitar') setSelectedRiffVoiceInstrument('guitar');
-                                  setSelectedRiffCycleStep(null);
-                                }}
-                                icon={<RiffVoiceLayerGlyph voice={voice} className="h-5 w-5" />}
-                                className="min-w-0"
-                              >
-                                {label}
-                              </StudyShellButton>
-                            ))}
-                          </div>
-                          ) : null}
-                          {riffVoicesOpen && activeRiffVoice === 'guitar' ? (
-                            <div className="mt-2 space-y-2">
-                              <StudyShellButton
-                                size="compact"
-                                tone="green"
-                                highlighted={riffGuitarPitchMode}
-                                onClick={handleToggleGuitarPitchMode}
-                                className="w-full !h-8 !rounded-lg !text-[9px]"
-                              >
-                                Pitch
-                              </StudyShellButton>
-                              {riffGuitarPitchMode ? (
-                                <>
-                                  <div className="text-center font-mono text-[7px] uppercase tracking-[0.1em] text-[#9BFFD0]/55">
-                                    {guitarPitchArmed ? 'Tap steps to place note' : 'Choose a note'}
-                                  </div>
-                                  <GuitarPitchPicker
-                                    midiNote={selectedGuitarMidiNote}
-                                    onChange={handleSetSelectedGuitarPitch}
-                                    compact
-                                  />
-                                </>
-                              ) : null}
-                            </div>
-                          ) : null}
-                          {riffVoicesOpen && activeRiffVoice === 'drums' ? (
-                            <div className="mt-2 grid grid-cols-4 gap-1.5">
-                              {(['snare', 'tom', 'kick', 'cymbal'] as const).map((instrument) => (
-                                <button
-                                  key={`pattern-roll-instrument-${instrument}`}
-                                  type="button"
-                                  onClick={() => {
-                                    setSelectedRiffVoiceInstrument(instrument);
-                                    setSelectedRiffCycleStep(null);
-                                  }}
-                                  className="flex h-9 items-center justify-center rounded-lg border"
-                                  style={{
-                                    borderColor: selectedRiffVoiceInstrument === instrument ? 'rgba(182,160,255,0.62)' : 'rgba(255,255,255,0.09)',
-                                    background: selectedRiffVoiceInstrument === instrument ? 'rgba(182,160,255,0.15)' : 'rgba(255,255,255,0.025)',
-                                  }}
-                                  aria-label={`Select ${instrument}`}
-                                >
-                                  <RiffVoiceGlyph instrument={instrument} className="h-6 w-6" />
-                                </button>
-                              ))}
-                            </div>
-                          ) : null}
-                          {riffVoicesOpen && activeRiffVoice !== 'riff' ? (
-                            <div className="mt-2 rounded-xl border border-white/8 bg-black/15 p-2">
-                              <div className="mb-1.5 text-[8px] font-mono uppercase tracking-[0.14em] text-white/40">
-                                Quarter Notes
-                              </div>
-                              <div className="grid gap-1.5" style={{ gridTemplateColumns: `repeat(${riffCycleStudy.reference.numerator}, minmax(0, 1fr))` }}>
-                                {Array.from({ length: riffCycleStudy.reference.numerator }, (_, beatIndex) => {
-                                  const instrument = activeRiffVoice === 'guitar' ? 'guitar' : selectedRiffVoiceInstrument;
-                                  const active = riffEditableVoiceEvents.some(
-                                    (event) => event.voice === activeRiffVoice && event.instrument === instrument && event.surface === 'beat' && event.index === beatIndex,
-                                  );
-                                  return (
-                                    <button
-                                      key={`pattern-roll-quarter-${beatIndex}`}
-                                      type="button"
-                                      onClick={() => handleToggleRiffVoiceBeat(beatIndex)}
-                                      className="flex h-10 flex-col items-center justify-center rounded-lg border"
-                                      style={{
-                                        borderColor: active ? 'rgba(182,160,255,0.58)' : 'rgba(255,255,255,0.09)',
-                                        background: active ? 'rgba(182,160,255,0.15)' : 'rgba(255,255,255,0.025)',
-                                      }}
-                                    >
-                                      {active ? <RiffVoiceGlyph instrument={instrument} className="h-4 w-4" /> : <span className="text-white/22">·</span>}
-                                      <span className="mt-0.5 text-[6px] font-mono text-white/36">{beatIndex + 1}</span>
-                                    </button>
-                                  );
-                                })}
-                              </div>
-                              {riffVoiceAccentControl}
-                            </div>
-                          ) : null}
 	                        </div>
                       </div>
                     ) : null}
@@ -21830,7 +21657,7 @@ function OrbitalPolymeter() {
                             selectedSequencePhraseIndex={selectedRiffSequencePhraseIndex}
                             selectedSequenceCellLabel={selectedRiffSequenceCellLabel}
                             audioEnabled={!muted}
-                            voiceEditMode={activeRiffVoice !== 'riff' && !presentationMode}
+                            voiceEditMode={!!riffVoicesEditor && !presentationMode} onCloseVoices={closeVoices}
                             selectedVoiceInstrument={activeRiffVoice === 'guitar' ? 'guitar' : selectedRiffVoiceInstrument}
                             onSelectStep={handleSelectRiffCycleStep}
                             onSetStepActive={handleSetRiffCycleStepActive}
@@ -22363,7 +22190,7 @@ function OrbitalPolymeter() {
             displaySettings={canvasDisplayState.riff}
             presentationMode={presentationMode}
             audioEnabled={!muted}
-            voiceEditMode={activeRiffVoice !== 'riff' && !presentationMode}
+            voiceEditMode={!!riffVoicesEditor && !presentationMode} onCloseVoices={closeVoices}
             selectedVoiceInstrument={activeRiffVoice === 'guitar' ? 'guitar' : selectedRiffVoiceInstrument}
             onReferenceStepChange={isMobile ? handleRiffMobileReferenceStepChange : undefined}
             selectedStep={selectedRiffCycleStep}
@@ -22436,7 +22263,7 @@ function OrbitalPolymeter() {
         {!isMobile && !presentationMode ? (
           <DesktopSidePanel side="left" open={!riffDesktopQuickCollapsed} onOpen={() => setRiffDesktopQuickCollapsed(false)}>
             <StudyShellPremiumPanel accent={riffCycleStudy.riff.color} className="rg-side-menu-panel desktop-composition h-full min-h-0 overflow-y-auto">
- <CanvasEditorDialog embedded title={riffCycleStudy.modulation ? "Modulate" : riffCycleStudy.morph ? "Morph" : "Edit Riff"} color={riffCycleStudy.riff.color} colorControl={riffShapeColorControl} onClose={() => setRiffDesktopQuickCollapsed(true)}>{riffShapeEditor}
+ <CanvasEditorDialog embedded title={riffVoicesEditor ? "Voices" : riffCycleStudy.modulation ? "Modulate" : riffCycleStudy.morph ? "Morph" : "Edit Riff"} color={riffCycleStudy.riff.color} colorControl={riffShapeColorControl} onClose={() => { closeVoices(); setRiffDesktopQuickCollapsed(true); }}>{riffShapeEditor}
 
  </CanvasEditorDialog></StudyShellPremiumPanel>
           </DesktopSidePanel>
@@ -22713,7 +22540,7 @@ function OrbitalPolymeter() {
                   presentationMode
                   audioEnabled={!muted}
                   overlayEditMode={riffOverlayEditMode && riffDesktopEditTab === 'phrase'}
-                  voiceEditMode={activeRiffVoice !== 'riff' && !presentationMode}
+                  voiceEditMode={!!riffVoicesEditor && !presentationMode} onCloseVoices={closeVoices}
                   selectedVoiceInstrument={activeRiffVoice === 'guitar' ? 'guitar' : selectedRiffVoiceInstrument}
                   selectedSequenceCellLabel={selectedRiffSequenceCellLabel}
                   selectedSequencePhraseIndex={selectedRiffSequencePhraseIndex}
@@ -22878,93 +22705,9 @@ function OrbitalPolymeter() {
                 className="absolute bottom-5 right-5 z-20"
                 style={{ width: 'clamp(15rem, calc((100vw - 54rem) / 2 - 1.75rem), 19rem)' }}
               >
-                <StudyShellPremiumPanel accent="#B6A0FF" className="space-y-2.5 px-3 py-3">
-                  <div className="flex items-center justify-between gap-2 pb-2">
-                    <div className="text-[9px] font-mono uppercase tracking-[0.18em] text-[#B6A0FF]">
-                      Voices
-                    </div>
-                    <div className="text-[7px] font-mono uppercase tracking-[0.12em] text-white/32">
-                      {riffSelectedSequenceCell ? `Cell ${riffSelectedSequenceCell.label}` : 'Riff'}
-                    </div>
-                  </div>
-                  <div className="grid grid-cols-3 gap-1.5">
-                    {([
-                      ['riff', 'Riff'],
-                      ['drums', 'Drums'],
-                      ['guitar', 'Guitar'],
-                    ] as const).map(([voice, label]) => (
-                      <StudyShellButton
-                        key={`desktop-focus-voice-${voice}`}
-                        size="compact"
-                        tone={voice === 'riff' ? 'amber' : voice === 'drums' ? 'blue' : 'green'}
-                        highlighted={!riffVoicesLocked && activeRiffVoice === voice}
-                        locked={riffVoicesLocked && voice !== 'riff'}
-                        onLockedClick={() => openProPrompt('riff-voices')}
-                        onClick={() => {
-                          if (riffVoicesLocked && voice !== 'riff') {
-                            openProPrompt('riff-voices');
-                            return;
-                          }
-                          setActiveRiffVoice(voice);
-                          setRiffVoicesOpen(voice !== 'riff');
-                          if (voice === 'guitar') setSelectedRiffVoiceInstrument('guitar');
-                          setSelectedRiffCycleStep(null);
-                        }}
-                        icon={<RiffVoiceLayerGlyph voice={voice} className="h-5 w-5" />}
-                        className="min-w-0"
-                      >
-                        {label}
-                      </StudyShellButton>
-                    ))}
-                  </div>
-                  {activeRiffVoice === 'guitar' && !riffVoicesLocked ? (
-                    <div className="space-y-1.5 border-t border-white/7 pt-2">
-                      <StudyShellButton
-                        size="compact"
-                        tone="green"
-                        highlighted={riffGuitarPitchMode}
-                        onClick={handleToggleGuitarPitchMode}
-                        className="w-full"
-                      >
-                        Pitch
-                      </StudyShellButton>
-                      {riffGuitarPitchMode ? (
-                        <>
-                          <div className="text-center font-mono text-[7px] uppercase tracking-[0.1em] text-[#9BFFD0]/55">
-                            {guitarPitchArmed ? 'Tap steps to place note' : 'Choose a note'}
-                          </div>
-                          <GuitarPitchPicker
-                            midiNote={selectedGuitarMidiNote}
-                            onChange={handleSetSelectedGuitarPitch}
-                            compact
-                          />
-                        </>
-                      ) : null}
-                    </div>
-                  ) : null}
-                  {activeRiffVoice === 'drums' && !riffVoicesLocked ? (
-                    <div className="grid grid-cols-4 gap-1.5 border-t border-white/7 pt-2">
-                      {(['snare', 'tom', 'kick', 'cymbal'] as const).map((instrument) => (
-                        <button
-                          key={`desktop-focus-instrument-${instrument}`}
-                          type="button"
-                          onClick={() => {
-                            setSelectedRiffVoiceInstrument(instrument);
-                            setSelectedRiffCycleStep(null);
-                          }}
-                          className="flex h-9 items-center justify-center rounded-lg border transition active:scale-[0.97]"
-                          style={{
-                            borderColor: selectedRiffVoiceInstrument === instrument ? 'rgba(182,160,255,0.62)' : 'rgba(255,255,255,0.09)',
-                            background: selectedRiffVoiceInstrument === instrument ? 'rgba(182,160,255,0.15)' : 'rgba(255,255,255,0.025)',
-                          }}
-                          aria-label={`Select ${instrument}`}
-                        >
-                          <RiffVoiceGlyph instrument={instrument} className="h-5 w-5" />
-                        </button>
-                      ))}
-                    </div>
-                  ) : null}
-                </StudyShellPremiumPanel>
+                <div className="max-h-[65dvh] overflow-auto rounded-xl bg-[#15161d] p-2">
+                  {riffVoicesEditor ?? riffEditorPatternTools}
+                </div>
               </div>
             ) : null}
 
