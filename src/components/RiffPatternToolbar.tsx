@@ -63,7 +63,7 @@ export default function RiffPatternToolbar({
   onLockedPatternTools,
   onLockedVoices,
 }: RiffPatternToolbarProps) {
-  const label = explore ? 'Explore' : 'Pattern tools';
+  const label = explore ? 'Tools' : 'Pattern tools';
   const openingVoices = useRef(false);
   const runPatternTool = (action: () => void) => {
     if (patternToolsLocked) {

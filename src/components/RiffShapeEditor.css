@@ -111,3 +111,9 @@
     inset: -10px -6px;
   }
 }
+
+@media (max-width: 409px) {
+  .riff-standalone-step-editor .riff-step-notes > div > div {
+    gap: clamp(3px, calc((100vw - 358px) / 6), 8px);
+  }
+}

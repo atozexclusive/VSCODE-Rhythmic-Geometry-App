@@ -911,7 +911,7 @@ function canvasFirstGuide(base: StartGuideStep[], mode: 'orbital' | 'polyrhythm-
   const welcome = riff ? MOBILE_RIFF_GUIDE[0] : study ? MOBILE_STUDY_GUIDE[0] : MOBILE_START_GUIDE[0];
   return [{ ...welcome, target: canvas }, { ...step(canvas, 'Edit The Canvas', riff ? 'Tap inside the riff shape to open its editor. You can still tap individual nodes directly to edit hits.' : study ? 'Tap a shape or ring to open that layer’s editor. You can still edit nodes directly on the canvas.' : 'Tap an orbit or its moving point to open its editor.', 'Tap the canvas, or use Open Editor below. Next opens the same popup.'), actionId: 'canvas-open-editor', actionLabel: 'Open Editor' },
     ...popupSteps,
-    ...(riff || study ? [step('canvas-editor-tools', riff && mobile ? 'Explore' : 'Pattern Tools', 'Clear removes the hits. Invert swaps hits and rests. Mirror reverses their order, and the arrows shift the pattern one step. These tools work on the selected pattern.', riff && mobile ? 'Tap Explore for quick ways to reshape the rhythm.' : 'Open Pattern tools for quick ways to reshape the rhythm.')] : []),
+    ...(riff || study ? [step('canvas-editor-tools', riff && mobile ? 'Tools' : 'Pattern Tools', 'Clear removes the hits. Invert swaps hits and rests. Mirror reverses their order, and the arrows shift the pattern one step. These tools work on the selected pattern.', riff && mobile ? 'Tap Tools for quick ways to reshape the rhythm.' : 'Open Pattern tools for quick ways to reshape the rhythm.')] : []),
     step('canvas-editor-color', 'Color And Appearance', study ? 'The palette button changes this layer’s color and size. Size has presets and a Custom option.' : 'Use the color controls to change the selected part’s appearance.', 'Use color to make each part easy to follow.'),
     step(secondary, 'Secondary Edit', 'You can edit here as well. This lower panel provides another way to reach the same editing controls.', 'Scroll below Playback whenever you prefer the full editor.'),
     ...base.slice(1).filter(item => !removed.has(item.target)),
@@ -15974,7 +15974,9 @@ function OrbitalPolymeter() {
     study={riffSelectedSequenceCell ? { ...riffCycleStudy, reference: riffEditableReference, riff: { ...riffCycleStudy.riff, ...riffSelectedSequenceCell } } : riffCycleStudy}
     patternTools={riffEditorPatternTools}
     riffStepLabel={activeRiffVoice === 'riff' ? riffSelectedSequenceCell ? `Cell ${riffSelectedSequenceCell.label} Steps` : 'Riff Steps' : `${riffRollLabel} Steps`}
-    sequencer={RIFF_CELL_SEQUENCE_FEATURE_ENABLED ? (stepEditor) => <div className="space-y-3"><RiffCellSequenceEditor
+    sequencer={RIFF_CELL_SEQUENCE_FEATURE_ENABLED ? (stepEditor) => <div className="space-y-3">
+      {isMobile && !riffCycleStudy.riffSequenceEnabled ? stepEditor : null}
+      <RiffCellSequenceEditor
                               stepEditor={riffCycleStudy.riffSequenceEnabled ? stepEditor : null}
                     onOpenGuide={() => openStartGuide('cell-sequencer')}
                               study={riffCycleStudy}
@@ -16006,7 +16008,7 @@ function OrbitalPolymeter() {
                               sequenceLocked={riffCellSequencerLocked}
                               onLockedSequenceClick={() => openProPrompt('riff-cell-sequencer')}
                               compact
-                            />{!riffCycleStudy.riffSequenceEnabled ? stepEditor : null}</div> : undefined}
+                            />{!isMobile && !riffCycleStudy.riffSequenceEnabled ? stepEditor : null}</div> : undefined}
     onStepCount={handleSetRiffPhraseStepCount} onEndingLength={handleSetRiffLandingLength} onToggleEnding={handleToggleRiffLandingEdit}
     endingSteps={<RiffRollEditor compact activeSteps={riffLandingRollSteps} accents={riffLandingRollAccents}
       color="#7FD7FF" selectedStepIndex={null} labelPrefix="ending" onPressStep={index => handleSetRiffLandingStepActive(index, !riffLandingRollSteps[index])} onLongPressStep={handleToggleRiffLandingAccent} />}
