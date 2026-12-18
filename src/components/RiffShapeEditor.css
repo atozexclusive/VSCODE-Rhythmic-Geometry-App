@@ -94,16 +94,28 @@
 }
 
 @media (max-width: 767px) {
-  .riff-step-heading button.riff-ending-power {
+  .riff-step-heading button.riff-ending-power,
+  [data-modulation-transition] > summary > button[role="switch"] {
     position: relative;
     width: 34px;
     min-width: 0;
-    height: 21px;
-    min-height: 0;
+    height: 24px;
+    min-height: 24px;
     padding: 0;
-    border-radius: 6px;
-    font-size: 9px;
+    border-radius: 4px;
+    font-size: 8px;
+    font-family: monospace;
     letter-spacing: .06em;
+  }
+  [data-modulation-transition] > summary { line-height: 24px; }
+  [data-modulation-transition] > summary > button[aria-checked="false"] {
+    color: rgb(255 255 255 / 65%);
+    background: rgb(255 255 255 / 4%);
+    border-color: rgb(255 255 255 / 10%);
+  }
+  .riff-shape-editor :is([data-morph-controls] > details, [data-modulation-riff-notes]) > summary > span.float-right {
+    font-size: 9px;
+    color: #9daaba;
   }
   .riff-ending-power::after {
     content: "";

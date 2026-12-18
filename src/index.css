@@ -1330,7 +1330,7 @@ body:has([data-guide-opening="true"]) [data-mobile-opening] [data-opening-stage]
   .desktop-header-modes { display: flex; align-items: center; gap: 3px; padding: 4px; border: 1px solid #ffffff13; border-radius: 13px; background: #090d134d; }
   .desktop-header-modes button { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-width: 84px; height: 36px; border: 1px solid transparent; border-radius: 9px; color: #939daa; font-family: inherit; font-size: 12px; font-weight: 600; line-height: 1; transition: background .15s, color .15s; }
   .desktop-header-modes button[aria-pressed="true"] { color: #e2f4ef; background: color-mix(in srgb,var(--mode-color) 13%,transparent); border-color: color-mix(in srgb,var(--mode-color) 32%,transparent); box-shadow: inset 0 0 0 1px color-mix(in srgb,var(--mode-color) 8%,transparent); }
-  .desktop-header-mode-dot { width: 6px; height: 6px; border-radius: 50%; background: var(--mode-color); }
+  .desktop-header-modes svg { width: 22px; height: 22px; flex-shrink: 0; color: var(--mode-color); }
   .desktop-header-actions { display: flex; align-items: center; justify-content: flex-end; gap: 10px; min-width: 0; }
   .desktop-header-scene { min-width: 0; max-width: 220px; padding: 3px 7px; text-align: right; display: flex; flex-direction: column; gap: 5px; }
   .desktop-header-scene strong { max-width: 100%; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; color: #e2e7ed; font-size: 12px; font-weight: 600; }

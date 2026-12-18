@@ -3,7 +3,7 @@ import ModulationActionGlyph from './ModulationActionGlyph';
 import NoteValueGlyph from './NoteValueGlyph';
 import {DropdownMenu,DropdownMenuTrigger,DropdownMenuContent,DropdownMenuItem} from './ui/dropdown-menu';
 import { useEffect, useId, type ReactNode } from 'react';
-import { Check, RotateCcw, CircleHelp, ChevronDown } from 'lucide-react';
+import { Check, RotateCcw, CircleHelp, ChevronDown, Minus, Plus } from 'lucide-react';
 import './RiffModulationControls.css';
 import InstrumentActionButton from './InstrumentActionButton';
 import RiffModulationTransitionControls, { type ModulationTransitionControls } from './RiffModulationTransitionControls';
@@ -48,10 +48,10 @@ export default function RiffModulationControls({ study: suppliedStudy, onChange,
         <span className="min-w-0 text-[11px] leading-normal text-sky-200" title="These notes on the current grid become one new beat">{modulationNoteEquation(proposal)}</span>
         <output aria-live="polite" className="whitespace-nowrap font-mono text-[13px] leading-snug text-sky-200">{format(study.reference.bpm)} → {format(bpm)}<span className="ml-1 text-[8px] text-white/35">BPM</span></output>
       </div>
-      <div data-guide="modulation-grouping" className="flex items-center gap-1.5">
-        <StudyShellButton size="square" className="!h-8 !w-8 !rounded-lg" aria-label="Decrease modulation grouping" disabled={locked||stepCount<=1} onClick={()=>onChange(chooseModulationSteps(proposal,Math.max(1,Math.floor(stepCount-1e-8))))}>−</StudyShellButton>
+      <div data-guide="modulation-grouping" className="flex items-center gap-2 md:gap-1.5">
+        <StudyShellButton size="square" className="!h-8 !w-8 !rounded-lg" aria-label="Decrease modulation grouping" disabled={locked||stepCount<=1} onClick={()=>onChange(chooseModulationSteps(proposal,Math.max(1,Math.floor(stepCount-1e-8))))}><Minus size={14} /></StudyShellButton>
         <span className="flex min-h-8 min-w-0 flex-1 items-center justify-center gap-2 rounded-lg border border-sky-300/20 bg-sky-300/[0.06] px-3 py-1 text-center font-mono text-[12px] text-sky-200" aria-label="Grouping in current grid steps" title="Steps on the current pulse grid">{format(stepCount)} <span className="text-[9px] text-white/55">{stepLabel}</span></span>
-        <StudyShellButton size="square" className="!h-8 !w-8 !rounded-lg" aria-label="Increase modulation grouping" disabled={locked||stepCount>=RIFF_MAX_STEP_COUNT} onClick={()=>onChange(chooseModulationSteps(proposal,Math.min(RIFF_MAX_STEP_COUNT,Math.ceil(stepCount+1e-8))))}>+</StudyShellButton>
+        <StudyShellButton size="square" className="!h-8 !w-8 !rounded-lg" aria-label="Increase modulation grouping" disabled={locked||stepCount>=RIFF_MAX_STEP_COUNT} onClick={()=>onChange(chooseModulationSteps(proposal,Math.min(RIFF_MAX_STEP_COUNT,Math.ceil(stepCount+1e-8))))}><Plus size={14} /></StudyShellButton>
 
       </div>
       {m ? <div className="riff-mod-timing">

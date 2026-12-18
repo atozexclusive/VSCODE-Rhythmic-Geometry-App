@@ -24,10 +24,7 @@
   }
   [aria-label="Modulate editor"] [data-guide="modulation-return"] .instrument-action-copy strong { font-size: 9px; }
   [aria-label="Modulate editor"] [data-guide="modulation-return"] .instrument-action-copy small { font-size: 7px; }
-  [aria-label="Modulate editor"] [data-guide="modulation-grouping"] > button {
-    width: 28px !important; height: 28px !important; min-height: 28px; padding: 0;
-  }
-  [aria-label="Modulate editor"] [data-guide="modulation-grouping"] > span { min-height: 28px; padding-block: 3px; font-size: 11px; }
+  [aria-label="Modulate editor"] [data-guide="modulation-grouping"] > span { padding-block: 3px; font-size: 11px; }
 }
 
 /* Primary flow above, quieter reset/exit actions below. */

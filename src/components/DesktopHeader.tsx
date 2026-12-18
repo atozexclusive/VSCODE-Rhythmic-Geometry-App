@@ -1,5 +1,6 @@
 import { BookmarkPlus, UserRound } from 'lucide-react';
 import { Link } from '@tanstack/react-router';
+import { ModeIcon } from './ModeSwitcher';
 import type { CSSProperties } from 'react';
 
 export type DesktopMenuRequest = { tab: 'scenes' | 'account'; version: number };
@@ -21,7 +22,7 @@ export default function DesktopHeader({ surface, onSurfaceChange, sceneName, sav
         ['riff-cycle-study', 'Riff', '#FFD166'],
       ] as const).map(([id, label, color]) => <button key={id} type="button" aria-pressed={surface === id}
         onClick={() => onSurfaceChange(id)} style={{ '--mode-color': color } as CSSProperties}>
-        <span className="desktop-header-mode-dot" />{label}
+        <ModeIcon mode={id} />{label}
       </button>)}
     </nav>
     <div className="desktop-header-actions">
